@@ -481,6 +481,124 @@ export default function ShopPage() {
         </div>
       </section>
 
+
+      {/* Website Development Services */}
+      <section className="shop__servicesWrap" aria-label="Website Development Services">
+        <div className="shop__services">
+          <div className="shop__servicesHead">
+            <p className="shop__kicker">Website Development Services</p>
+            <h2 className="shop__servicesTitle">Premium UI/UX • Figma-Style Design • Fully Responsive</h2>
+            <p className="shop__servicesCopy">
+              I design and develop modern, premium websites with a clean, professional, and conversion-focused user
+              experience. Every project follows contemporary Figma-style design principles, smooth animations,
+              responsive layouts, and modern user interface standards.
+            </p>
+          </div>
+
+          <div className="shop__serviceGrid">
+            <article className="shop__serviceCard">
+              <div className="shop__serviceIcon" aria-hidden="true">✦</div>
+              <p className="shop__servicePlan">Starter Website</p>
+              <p className="shop__servicePrice">$99 USD</p>
+              <p className="shop__serviceBest">Perfect for personal brands, freelancers, small businesses, and landing pages.</p>
+              <ul className="shop__serviceList">
+                <li>Up to 3 pages</li>
+                <li>Premium Figma-style UI/UX</li>
+                <li>Mobile, tablet, and desktop responsive</li>
+                <li>Contact form</li>
+                <li>Social media integration</li>
+                <li>Basic SEO setup</li>
+                <li>Modern animations and transitions</li>
+              </ul>
+            </article>
+
+            <article className="shop__serviceCard">
+              <div className="shop__serviceIcon" aria-hidden="true">◆</div>
+              <p className="shop__servicePlan">Business Website</p>
+              <p className="shop__servicePrice">$199 USD</p>
+              <p className="shop__serviceBest">Perfect for restaurants, hotels, agencies, and growing businesses.</p>
+              <ul className="shop__serviceList">
+                <li>Up to 10 pages</li>
+                <li>Premium Figma-style UI/UX</li>
+                <li>Responsive design</li>
+                <li>Gallery and media sections</li>
+                <li>Google Maps integration</li>
+                <li>Contact forms</li>
+                <li>Modern animations</li>
+                <li>SEO-ready structure</li>
+              </ul>
+            </article>
+
+            <article className="shop__serviceCard">
+              <div className="shop__serviceIcon" aria-hidden="true">⬢</div>
+              <p className="shop__servicePlan">Professional Website</p>
+              <p className="shop__servicePrice">$299 USD</p>
+              <p className="shop__serviceBest">Perfect for corporate brands, organizations, high-end businesses, and professional portfolios.</p>
+              <ul className="shop__serviceList">
+                <li>Custom website design</li>
+                <li>Unlimited standard pages</li>
+                <li>Premium Figma-style interface</li>
+                <li>Advanced animations and interactions</li>
+                <li>Blog integration</li>
+                <li>Lead generation forms</li>
+                <li>Enhanced SEO structure</li>
+                <li>Priority support</li>
+              </ul>
+            </article>
+
+            <article className="shop__serviceCard">
+              <div className="shop__serviceIcon" aria-hidden="true">◈</div>
+              <p className="shop__servicePlan">E-Commerce Website</p>
+              <p className="shop__servicePrice">Starting at $499 USD</p>
+              <p className="shop__serviceBest">Perfect for online stores, retail businesses, and product-based brands.</p>
+              <ul className="shop__serviceList">
+                <li>Premium Figma-style store design</li>
+                <li>Product catalog</li>
+                <li>Shopping cart</li>
+                <li>Checkout system</li>
+                <li>Payment integration</li>
+                <li>Mobile-responsive design</li>
+                <li>Product management dashboard</li>
+                <li>Order management system</li>
+              </ul>
+            </article>
+          </div>
+
+          <div className="shop__whyPanel">
+            <div>
+              <p className="shop__panelTitle">Why Choose Me?</p>
+              <p className="shop__panelHint">
+                From simple landing pages to complete e-commerce platforms, every website is crafted with a premium
+                design approach that helps businesses stand out and create a professional online presence.
+              </p>
+            </div>
+
+            <div className="shop__whyGrid">
+              <span>✓ Premium Figma-Style Design</span>
+              <span>✓ Modern UI/UX Standards</span>
+              <span>✓ Mobile-First Development</span>
+              <span>✓ Fast Loading Performance</span>
+              <span>✓ Responsive on All Devices</span>
+              <span>✓ Professional Animations & Transitions</span>
+              <span>✓ SEO-Ready Structure</span>
+              <span>✓ Clean, Scalable Code</span>
+              <span>✓ Business-Focused Design</span>
+            </div>
+
+            <div className="shop__serviceCta">
+              <p className="shop__serviceStart">Starting at Only $99 USD</p>
+              <a
+                className="shop__primaryBtn"
+                href="mailto:chefalex.theglobeasia@gmail.com?subject=Website%20Development%20Services%20Inquiry"
+                aria-label="Inquire about Website Development Services"
+              >
+                Request Website Service
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* Inline styles (scoped to this page only) */}
       <style jsx>{`
         .shop {
@@ -1259,6 +1377,149 @@ export default function ShopPage() {
           margin-top: 10px;
         }
 
+
+        .shop__servicesWrap {
+          padding: 18px 18px 0;
+        }
+
+        .shop__services {
+          max-width: 1200px;
+          margin: 0 auto;
+          display: grid;
+          gap: 16px;
+        }
+
+        .shop__servicesHead {
+          border-radius: 22px;
+          border: 1px solid rgba(0, 0, 0, 0.08);
+          background: radial-gradient(900px 260px at 20% 0%, rgba(255, 212, 0, 0.24), rgba(255, 255, 255, 0.78));
+          backdrop-filter: blur(10px);
+          box-shadow: 0 24px 60px rgba(0, 0, 0, 0.08);
+          padding: 18px;
+        }
+
+        .shop__servicesTitle {
+          margin: 0;
+          font-size: clamp(24px, 2.6vw, 34px);
+          line-height: 1.12;
+          letter-spacing: -0.03em;
+        }
+
+        .shop__servicesCopy {
+          margin: 10px 0 0;
+          max-width: 82ch;
+          font-size: 14px;
+          line-height: 1.7;
+          opacity: 0.8;
+        }
+
+        .shop__serviceGrid {
+          display: grid;
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+          gap: 14px;
+        }
+
+        .shop__serviceCard {
+          border-radius: 22px;
+          border: 1px solid rgba(0, 0, 0, 0.08);
+          background: rgba(255, 255, 255, 0.72);
+          backdrop-filter: blur(10px);
+          box-shadow: 0 24px 60px rgba(0, 0, 0, 0.08);
+          padding: 16px;
+          transition: transform 180ms ease, box-shadow 180ms ease;
+        }
+
+        .shop__serviceCard:hover {
+          transform: translateY(-2px);
+          box-shadow: 0 30px 70px rgba(0, 0, 0, 0.12);
+        }
+
+        .shop__serviceIcon {
+          width: 48px;
+          height: 48px;
+          border-radius: 16px;
+          display: grid;
+          place-items: center;
+          background: linear-gradient(135deg, rgba(255, 212, 0, 0.9), rgba(255, 184, 0, 0.85));
+          border: 1px solid rgba(0, 0, 0, 0.08);
+          box-shadow: 0 16px 34px rgba(0, 0, 0, 0.12);
+          font-size: 22px;
+          font-weight: 900;
+          margin-bottom: 12px;
+        }
+
+        .shop__servicePlan {
+          margin: 0;
+          font-size: 15px;
+          font-weight: 900;
+          letter-spacing: -0.01em;
+        }
+
+        .shop__servicePrice {
+          margin: 8px 0 0;
+          font-size: 22px;
+          font-weight: 900;
+          letter-spacing: -0.03em;
+        }
+
+        .shop__serviceBest {
+          margin: 8px 0 0;
+          font-size: 13px;
+          line-height: 1.55;
+          opacity: 0.76;
+        }
+
+        .shop__serviceList {
+          margin: 12px 0 0;
+          padding-left: 18px;
+          display: grid;
+          gap: 7px;
+          font-size: 12px;
+          line-height: 1.45;
+          opacity: 0.86;
+        }
+
+        .shop__whyPanel {
+          border-radius: 22px;
+          border: 1px solid rgba(0, 0, 0, 0.08);
+          background: rgba(255, 255, 255, 0.72);
+          backdrop-filter: blur(10px);
+          box-shadow: 0 24px 60px rgba(0, 0, 0, 0.08);
+          padding: 16px;
+          display: grid;
+          gap: 14px;
+        }
+
+        .shop__whyGrid {
+          display: grid;
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          gap: 8px;
+        }
+
+        .shop__whyGrid span {
+          border-radius: 999px;
+          border: 1px solid rgba(0, 0, 0, 0.1);
+          background: rgba(255, 255, 255, 0.72);
+          padding: 9px 10px;
+          font-size: 12px;
+          font-weight: 900;
+        }
+
+        .shop__serviceCta {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 12px;
+          flex-wrap: wrap;
+        }
+
+        .shop__serviceStart {
+          margin: 0;
+          font-size: 18px;
+          font-weight: 900;
+          letter-spacing: -0.02em;
+        }
+
         @media (max-width: 980px) {
           .shop__topInner {
             flex-direction: column;
@@ -1271,6 +1532,12 @@ export default function ShopPage() {
             grid-template-columns: 1fr;
           }
           .shop__cards {
+            grid-template-columns: 1fr;
+          }
+          .shop__serviceGrid {
+            grid-template-columns: 1fr;
+          }
+          .shop__whyGrid {
             grid-template-columns: 1fr;
           }
         }
