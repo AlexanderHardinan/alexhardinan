@@ -114,6 +114,10 @@ export default function ShopPage() {
     setItems((prev) => prev.filter((x) => x.productId !== productId));
   }
 
+  function openWebsiteServiceForm(service: string) {
+    window.dispatchEvent(new CustomEvent('open-contact-widget', { detail: { service } }));
+  }
+
   const youtubeEmbedSrc = 'https://www.youtube.com/embed/f6BOYilUJaY';
 
   return (
@@ -587,13 +591,14 @@ export default function ShopPage() {
 
             <div className="shop__serviceCta">
               <p className="shop__serviceStart">Starting at Only $99 USD</p>
-              <a
+              <button
+                type="button"
                 className="shop__primaryBtn"
-                href="mailto:chefalex.theglobeasia@gmail.com?subject=Website%20Development%20Services%20Inquiry"
+                onClick={() => openWebsiteServiceForm('Starter Website')}
                 aria-label="Inquire about Website Development Services"
               >
                 Request Website Service
-              </a>
+              </button>
             </div>
           </div>
         </div>
