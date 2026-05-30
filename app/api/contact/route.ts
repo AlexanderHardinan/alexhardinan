@@ -16,6 +16,7 @@ export async function POST(req: Request) {
     const formData = await req.formData();
     const name = formData.get('name')?.toString().trim() || '';
     const email = formData.get('email')?.toString().trim() || '';
+    const service = formData.get('service')?.toString().trim() || '';
     const message = formData.get('message')?.toString().trim() || '';
 
     if (!name || !email || !message) {
@@ -30,11 +31,18 @@ export async function POST(req: Request) {
     await resend.emails.send({
       from: 'Website Contact <contact@alexhardinan.com>',
       to: 'chefalex.theglobeasia@gmail.com',
-      subject: `New Message from ${name}`,
+      subject: service
+        ? `New Website Service Request: ${service}`
+        : `New Message from ${name}`,
       html: `
         <h2>Website Contact Form</h2>
         <p><strong>Name:</strong> ${escapeHtml(name)}</p>
         <p><strong>Email:</strong> ${escapeHtml(email)}</p>
+        ${
+          service
+            ? `<p><strong>Selected Service:</strong> ${escapeHtml(service)}</p>`
+            : ''
+        }
         <p><strong>Message:</strong></p>
         <p>${escapeHtml(message).replace(/\n/g, '<br />')}</p>
       `,
