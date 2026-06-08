@@ -11,18 +11,18 @@ function clamp(n: number) {
 export default function PerformanceWidget() {
   const languages: Metric[] = [
     { label: 'Tagalog', value: 100, note: 'Native' },
-    { label: 'English', value: 95, note: 'Fluent' },
-    { label: 'Thai', value: 70, note: 'Intermediate' },
-    { label: 'Arabic', value: 35, note: 'Beginner' },
+    { label: 'English', value: 97, note: 'Fluent' },
+    { label: 'Thai', value: 75, note: 'Intermediate' },
+    { label: 'Arabic', value: 45, note: 'Beginner' },
   ];
 
   const expertise: Metric[] = [
-    { label: 'Fine Dining', value: 96 },
-    { label: 'Leadership', value: 94 },
-    { label: 'Operations', value: 92 },
-    { label: 'Menus', value: 93 },
-    { label: 'Mixology', value: 88 },
-    { label: 'Development', value: 86 },
+    { label: 'Fine Dining', value: 98 },
+    { label: 'Leadership', value: 98 },
+    { label: 'Operations', value: 97 },
+    { label: 'Menus', value: 98 },
+    { label: 'Mixology', value: 92 },
+    { label: 'Development', value: 99 },
   ];
 
   const radarPoints = useMemo(() => {
