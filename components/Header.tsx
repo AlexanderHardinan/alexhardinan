@@ -81,7 +81,7 @@ export default function Header() {
             <span className="brand-mark">AH</span>
             <span className="brand-copy">
               <span className="brand-name">My Profile</span>
-              <span className="brand-meta">Editorial Portfolio</span>
+              <span className="brand-meta"></span>
             </span>
           </Link>
 
