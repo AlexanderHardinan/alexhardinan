@@ -1,5 +1,6 @@
 'use client';
 
+import ImageCard from '../../components/ImageCard';
 import RevealOnScroll from '../../components/RevealOnScroll';
 import Link from 'next/link';
 
@@ -7,18 +8,6 @@ type Story = {
   src: string;
   caption: string;
 };
-
-function StoryImage({ src, alt, eager = false }: { src: string; alt: string; eager?: boolean }) {
-  return (
-    <img
-      src={src}
-      alt={alt}
-      loading={eager ? 'eager' : 'lazy'}
-      decoding="async"
-      className="story-image"
-    />
-  );
-}
 
 export default function StoriesOnAPlate() {
   const stories: Story[] = [
@@ -76,64 +65,71 @@ export default function StoriesOnAPlate() {
     { src: '/stories/pumpkin-veloute.png', caption: 'Northern Coconut Pumpkin Velouté — coconut cream, Thai pumpkin, basil foam.' },
   ];
 
+  const featured = stories.slice(0, 4);
+  const archive = stories.slice(4);
+
   return (
     <RevealOnScroll>
       <main className="stories-page">
         <section className="stories-hero">
-          <p className="stories-hero__eyebrow">Culinary Editorial</p>
-          <h1 className="title stories-hero__title">Stories on a Plate</h1>
-          <p className="subtitle stories-hero__subtitle">
-            Each dish tells a story — a memory, a moment, a passion captured in flavor.
-          </p>
-          <div className="stories-hero__line" aria-hidden="true" />
+          <div className="stories-hero__glass">
+            <p className="stories-hero__eyebrow">Culinary Editorial</p>
+            <h1 className="stories-hero__title">
+              Stories
+              <span>on a Plate</span>
+            </h1>
+            <p className="stories-hero__subtitle">
+              Each dish tells a story — a memory, a moment, a passion captured in flavor.
+            </p>
+          </div>
         </section>
 
-        <section className="editorial-feature">
-          <article className="feature-story">
-            <div className="feature-story__image">
-              <StoryImage src={stories[0].src} alt="Featured Story 1" eager />
+        <section className="featured-showcase" aria-label="Featured Stories">
+          <article className="hero-card hero-card--large">
+            <div className="hero-card__media">
+              <ImageCard src={featured[0].src} alt="Featured Story 1" />
             </div>
-            <div className="feature-story__caption">
-              <span className="story-number">01</span>
-              <p className="story-caption story-caption--lead">{stories[0].caption}</p>
+            <div className="caption-panel">
+              <span className="caption-number">01</span>
+              <p className="caption-text caption-text--large">{featured[0].caption}</p>
             </div>
           </article>
 
-          <div className="feature-column">
-            {stories.slice(1, 3).map((item, i) => (
-              <article key={item.src} className="side-story">
-                <div className="side-story__image">
-                  <StoryImage src={item.src} alt={`Featured Story ${i + 2}`} />
+          <div className="hero-stack">
+            {featured.slice(1).map((item, index) => (
+              <article key={item.src} className="hero-card">
+                <div className="hero-card__media">
+                  <ImageCard src={item.src} alt={`Featured Story ${index + 2}`} />
                 </div>
-                <div className="side-story__caption">
-                  <span className="story-number">{String(i + 2).padStart(2, '0')}</span>
-                  <p className="story-caption">{item.caption}</p>
+                <div className="caption-panel">
+                  <span className="caption-number">{String(index + 2).padStart(2, '0')}</span>
+                  <p className="caption-text">{item.caption}</p>
                 </div>
               </article>
             ))}
           </div>
         </section>
 
-        <section className="stories-archive">
-          <div className="stories-archive__head">
+        <section className="archive-board">
+          <div className="archive-board__head">
             <div>
-              <p className="stories-archive__eyebrow">Archive</p>
-              <h2 className="stories-archive__title">The Collection</h2>
+              <p className="archive-board__eyebrow">Visual Archive</p>
+              <h2 className="archive-board__title">The Collection</h2>
             </div>
-            <p className="stories-archive__note">
-              A magazine-style visual archive of signature plates, collaborations, modern gastronomy, and crafted details.
+            <p className="archive-board__note">
+              A premium image-led portfolio collection shaped as an editorial discovery board.
             </p>
           </div>
 
-          <div className="stories-masonry">
-            {stories.map((item, i) => (
-              <article key={`${item.src}-${i}`} className="story-card">
-                <div className="story-card__image">
-                  <StoryImage src={item.src} alt={`Story ${i + 1}`} />
+          <div className="masonry-board">
+            {archive.map((item, index) => (
+              <article key={`${item.src}-${index}`} className="masonry-card">
+                <div className="masonry-card__media">
+                  <ImageCard src={item.src} alt={`Story ${index + 5}`} />
                 </div>
-                <div className="story-card__caption">
-                  <span className="story-number">{String(i + 1).padStart(2, '0')}</span>
-                  <p className="story-caption">{item.caption}</p>
+                <div className="caption-panel caption-panel--masonry">
+                  <span className="caption-number">{String(index + 5).padStart(2, '0')}</span>
+                  <p className="caption-text">{item.caption}</p>
                 </div>
               </article>
             ))}
@@ -160,205 +156,189 @@ export default function StoriesOnAPlate() {
 
         <style jsx>{`
           .stories-page {
-            width: min(1280px, calc(100% - 32px));
+            width: min(1320px, calc(100% - 32px));
             margin: 0 auto;
-            padding: 112px 0 56px;
+            padding: 112px 0 64px;
           }
 
           .stories-hero {
             position: relative;
-            text-align: center;
-            padding: clamp(38px, 6vw, 82px) 18px 36px;
-            margin-bottom: 28px;
-            border-radius: 34px;
-            background:
-              radial-gradient(circle at 18% 0%, rgba(240, 185, 74, 0.16), transparent 32%),
-              radial-gradient(circle at 86% 18%, rgba(214, 161, 58, 0.12), transparent 28%),
-              rgba(255, 255, 255, 0.74);
-            border: 1px solid rgba(214, 161, 58, 0.2);
-            box-shadow: 0 24px 76px rgba(11, 15, 16, 0.1);
             overflow: hidden;
+            min-height: clamp(320px, 42vw, 560px);
+            display: grid;
+            place-items: center;
+            margin-bottom: 24px;
+            border-radius: 36px;
+            border: 1px solid rgba(214, 161, 58, 0.22);
+            background:
+              radial-gradient(circle at 16% 18%, rgba(240, 185, 74, 0.24), transparent 34%),
+              radial-gradient(circle at 86% 26%, rgba(255, 200, 90, 0.18), transparent 30%),
+              linear-gradient(135deg, rgba(255, 255, 255, 0.96), rgba(245, 240, 230, 0.8));
+            box-shadow: 0 32px 90px rgba(11, 15, 16, 0.13);
           }
 
-          .stories-hero__eyebrow {
-            margin: 0 0 10px;
+          .stories-hero::before {
+            content: '';
+            position: absolute;
+            inset: 22px;
+            border-radius: 30px;
+            border: 1px solid rgba(214, 161, 58, 0.16);
+            pointer-events: none;
+          }
+
+          .stories-hero::after {
+            content: '';
+            position: absolute;
+            inset: -40%;
+            background: conic-gradient(
+              from 180deg,
+              transparent,
+              rgba(214, 161, 58, 0.08),
+              rgba(255, 200, 90, 0.16),
+              transparent,
+              rgba(214, 161, 58, 0.08),
+              transparent
+            );
+            animation: storySpin 26s linear infinite;
+            pointer-events: none;
+          }
+
+          .stories-hero__glass {
+            position: relative;
+            z-index: 1;
+            width: min(960px, calc(100% - 40px));
+            padding: clamp(28px, 5vw, 64px);
+            border-radius: 30px;
+            text-align: center;
+            background: rgba(255, 255, 255, 0.56);
+            border: 1px solid rgba(214, 161, 58, 0.18);
+            backdrop-filter: blur(18px);
+            box-shadow: 0 26px 80px rgba(11, 15, 16, 0.1);
+          }
+
+          .stories-hero__eyebrow,
+          .archive-board__eyebrow {
+            margin: 0 0 12px;
             color: #9b6a20;
             font-size: 11px;
-            font-weight: 900;
+            font-weight: 950;
             letter-spacing: 0.18em;
             text-transform: uppercase;
           }
 
           .stories-hero__title {
-            margin-bottom: 8px;
-          }
-
-          .stories-hero__subtitle {
-            max-width: 720px;
-            margin: 0 auto;
-          }
-
-          .stories-hero__line {
-            width: min(360px, 70%);
-            height: 2px;
-            margin: 22px auto 0;
-            border-radius: 999px;
-            background: linear-gradient(90deg, transparent, #d6a13a, transparent);
-          }
-
-          .editorial-feature {
-            display: grid;
-            grid-template-columns: minmax(0, 1.3fr) minmax(320px, 0.7fr);
-            gap: 24px;
-            margin-bottom: 28px;
-            align-items: start;
-          }
-
-          .feature-story,
-          .side-story,
-          .story-card,
-          .stories-archive,
-          .explore-block {
-            background: rgba(255, 255, 255, 0.84);
-            border: 1px solid rgba(214, 161, 58, 0.18);
-            box-shadow: 0 18px 58px rgba(11, 15, 16, 0.1);
-            backdrop-filter: blur(12px);
-          }
-
-          .feature-story {
-            border-radius: 34px;
-            overflow: visible;
-          }
-
-          .feature-column {
-            display: grid;
-            gap: 24px;
-          }
-
-          .side-story {
-            border-radius: 28px;
-            overflow: visible;
-          }
-
-          .feature-story__image,
-          .side-story__image,
-          .story-card__image {
-            width: 100%;
-            overflow: visible;
-            background: rgba(245, 240, 230, 0.42);
-          }
-
-          .feature-story__image {
-            border-radius: 34px 34px 0 0;
-          }
-
-          .side-story__image {
-            border-radius: 28px 28px 0 0;
-          }
-
-          .story-card__image {
-            border-radius: 26px 26px 0 0;
-          }
-
-          .feature-story__caption,
-          .side-story__caption,
-          .story-card__caption {
-            padding: 18px;
-          }
-
-          .stories-archive {
-            border-radius: 34px;
-            padding: clamp(16px, 3vw, 30px);
-          }
-
-          .stories-archive__head {
-            display: grid;
-            grid-template-columns: minmax(0, 0.8fr) minmax(260px, 0.55fr);
-            gap: 18px;
-            align-items: end;
-            margin-bottom: 24px;
-          }
-
-          .stories-archive__eyebrow {
-            margin: 0 0 6px;
-            color: #9b6a20;
-            font-size: 11px;
-            font-weight: 900;
-            letter-spacing: 0.18em;
+            margin: 0;
+            color: #111;
+            font-size: clamp(62px, 11vw, 148px);
+            line-height: 0.78;
+            letter-spacing: -0.09em;
             text-transform: uppercase;
           }
 
-          .stories-archive__title {
-            margin: 0;
-            color: #171d1f;
-            font-size: clamp(30px, 4vw, 56px);
-            line-height: 0.98;
-            letter-spacing: -0.06em;
-          }
-
-          .stories-archive__note {
-            margin: 0;
-            color: rgba(23, 29, 31, 0.64);
-            font-size: 14px;
-            line-height: 1.7;
-            text-align: right;
-          }
-
-          .stories-masonry {
-            columns: 3 300px;
-            column-gap: 24px;
-          }
-
-          .story-card {
-            display: inline-block;
-            width: 100%;
-            margin: 0 0 24px;
-            border-radius: 26px;
-            overflow: visible;
-            break-inside: avoid;
-            page-break-inside: avoid;
-            transition:
-              transform 200ms ease,
-              box-shadow 200ms ease,
-              border-color 200ms ease;
-          }
-
-          .story-card:hover,
-          .feature-story:hover,
-          .side-story:hover {
-            transform: translateY(-3px);
-            border-color: rgba(214, 161, 58, 0.34);
-            box-shadow: 0 26px 76px rgba(11, 15, 16, 0.14);
-          }
-
-          :global(.story-image) {
-            width: 100%;
-            height: auto;
-            object-fit: contain;
+          .stories-hero__title span {
             display: block;
-            border-radius: inherit;
+            margin-top: 12px;
+            font-size: clamp(38px, 6vw, 92px);
+            font-weight: 700;
+            letter-spacing: -0.07em;
+            text-transform: none;
           }
 
-          .story-number {
+          .stories-hero__subtitle {
+            max-width: 680px;
+            margin: 28px auto 0;
+            color: rgba(23, 29, 31, 0.68);
+            font-size: clamp(15px, 1.4vw, 18px);
+            line-height: 1.7;
+          }
+
+          .featured-showcase {
+            display: grid;
+            grid-template-columns: minmax(0, 1.42fr) minmax(300px, 0.58fr);
+            gap: 24px;
+            align-items: start;
+            margin-bottom: 24px;
+          }
+
+          .hero-stack {
+            display: grid;
+            gap: 24px;
+          }
+
+          .hero-card,
+          .masonry-card,
+          .archive-board,
+          .explore-block {
+            position: relative;
+            overflow: visible;
+            background: rgba(255, 255, 255, 0.76);
+            border: 1px solid rgba(214, 161, 58, 0.18);
+            box-shadow: 0 20px 64px rgba(11, 15, 16, 0.11);
+            backdrop-filter: blur(14px);
+          }
+
+          .hero-card,
+          .masonry-card {
+            border-radius: 30px;
+            transition:
+              transform 220ms ease,
+              box-shadow 220ms ease,
+              border-color 220ms ease;
+          }
+
+          .hero-card:hover,
+          .masonry-card:hover {
+            transform: translateY(-4px);
+            border-color: rgba(214, 161, 58, 0.36);
+            box-shadow: 0 34px 86px rgba(11, 15, 16, 0.16);
+          }
+
+          .hero-card__media,
+          .masonry-card__media {
+            width: 100%;
+            overflow: visible;
+            border-radius: 30px 30px 0 0;
+            background:
+              radial-gradient(circle at 20% 0%, rgba(240, 185, 74, 0.12), transparent 34%),
+              rgba(245, 240, 230, 0.5);
+          }
+
+          .hero-card--large {
+            border-radius: 36px;
+          }
+
+          .hero-card--large .hero-card__media {
+            border-radius: 36px 36px 0 0;
+          }
+
+          .caption-panel {
+            padding: clamp(16px, 2vw, 24px);
+          }
+
+          .caption-panel--masonry {
+            padding: 16px;
+          }
+
+          .caption-number {
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            height: 27px;
-            min-width: 38px;
-            margin-bottom: 10px;
-            padding: 0 10px;
+            height: 28px;
+            min-width: 42px;
+            margin-bottom: 12px;
+            padding: 0 11px;
             border-radius: 999px;
             color: #171d1f;
             background: linear-gradient(135deg, #f0b94a, #d6a13a);
-            box-shadow: 0 10px 24px rgba(214, 161, 58, 0.22);
+            box-shadow: 0 10px 24px rgba(214, 161, 58, 0.24);
             font-size: 11px;
             font-weight: 950;
             letter-spacing: 0.08em;
           }
 
-          .story-caption {
+          .caption-text {
             margin: 0;
-            color: rgba(23, 29, 31, 0.82);
+            color: rgba(23, 29, 31, 0.84);
             font-size: 13.5px;
             line-height: 1.72;
             font-weight: 600;
@@ -368,15 +348,72 @@ export default function StoriesOnAPlate() {
             white-space: normal;
           }
 
-          .story-caption--lead {
-            font-size: 15px;
-            line-height: 1.75;
+          .caption-text--large {
+            font-size: clamp(15px, 1.4vw, 18px);
+            line-height: 1.72;
+          }
+
+          .archive-board {
+            border-radius: 36px;
+            padding: clamp(16px, 3vw, 32px);
+          }
+
+          .archive-board__head {
+            display: grid;
+            grid-template-columns: minmax(0, 0.8fr) minmax(260px, 0.52fr);
+            gap: 20px;
+            align-items: end;
+            margin-bottom: 28px;
+          }
+
+          .archive-board__title {
+            margin: 0;
+            color: #171d1f;
+            font-size: clamp(38px, 5vw, 78px);
+            line-height: 0.92;
+            letter-spacing: -0.08em;
+          }
+
+          .archive-board__note {
+            margin: 0;
+            color: rgba(23, 29, 31, 0.62);
+            font-size: 14px;
+            line-height: 1.7;
+            text-align: right;
+          }
+
+          .masonry-board {
+            columns: 3 310px;
+            column-gap: 24px;
+          }
+
+          .masonry-card {
+            display: inline-block;
+            width: 100%;
+            margin: 0 0 24px;
+            break-inside: avoid;
+            page-break-inside: avoid;
+          }
+
+          :global(.hero-card__media .image-card),
+          :global(.masonry-card__media .image-card) {
+            border-radius: inherit;
+            box-shadow: none !important;
+          }
+
+          :global(.hero-card__media img),
+          :global(.masonry-card__media img) {
+            width: 100% !important;
+            height: auto !important;
+            object-fit: contain !important;
+            display: block !important;
+            border-radius: inherit;
           }
 
           .explore-block {
-            margin-top: 28px;
-            padding: 24px;
-            border-radius: 30px;
+            margin-top: 24px;
+            padding: 26px;
+            border-radius: 32px;
             text-align: center;
             background:
               radial-gradient(circle at top right, rgba(240, 185, 74, 0.13), transparent 34%),
@@ -386,8 +423,8 @@ export default function StoriesOnAPlate() {
           .explore-block__title {
             margin: 0 0 14px;
             color: #171d1f;
-            font-size: 22px;
-            letter-spacing: -0.03em;
+            font-size: 24px;
+            letter-spacing: -0.04em;
           }
 
           .explore-block__links {
@@ -397,57 +434,66 @@ export default function StoriesOnAPlate() {
             flex-wrap: wrap;
           }
 
-          @media (max-width: 1020px) {
-            .editorial-feature {
+          @keyframes storySpin {
+            to {
+              transform: rotate(360deg);
+            }
+          }
+
+          @media (max-width: 1080px) {
+            .featured-showcase {
               grid-template-columns: 1fr;
             }
 
-            .feature-column {
-              grid-template-columns: repeat(2, minmax(0, 1fr));
+            .hero-stack {
+              grid-template-columns: repeat(3, minmax(0, 1fr));
             }
 
-            .stories-archive__head {
+            .archive-board__head {
               grid-template-columns: 1fr;
             }
 
-            .stories-archive__note {
+            .archive-board__note {
               text-align: left;
             }
           }
 
-          @media (max-width: 700px) {
+          @media (max-width: 780px) {
             .stories-page {
-              width: min(100% - 24px, 1280px);
+              width: min(100% - 24px, 1320px);
               padding-top: 96px;
             }
 
             .stories-hero,
-            .stories-archive {
+            .archive-board {
+              border-radius: 26px;
+            }
+
+            .stories-hero__glass {
               border-radius: 24px;
             }
 
-            .feature-column {
+            .hero-stack {
               grid-template-columns: 1fr;
             }
 
-            .feature-story,
-            .side-story,
-            .story-card {
-              border-radius: 22px;
+            .hero-card,
+            .masonry-card {
+              border-radius: 24px;
             }
 
-            .feature-story__image,
-            .side-story__image,
-            .story-card__image {
-              border-radius: 22px 22px 0 0;
+            .hero-card__media,
+            .masonry-card__media,
+            .hero-card--large .hero-card__media {
+              border-radius: 24px 24px 0 0;
             }
 
-            .stories-masonry {
+            .masonry-board {
               columns: 1;
             }
 
-            .story-caption,
-            .story-caption--lead {
+            .caption-text,
+            .caption-text--large {
               font-size: 13.5px;
               line-height: 1.72;
             }
