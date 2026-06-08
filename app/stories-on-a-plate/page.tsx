@@ -1,3 +1,5 @@
+'use client';
+
 import ImageCard from '../../components/ImageCard';
 import RevealOnScroll from '../../components/RevealOnScroll';
 import Link from 'next/link';
