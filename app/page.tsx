@@ -1,48 +1,14 @@
-// app/page.tsx
 'use client';
 
 import { useEffect } from 'react';
-
-const countries = [
-  { name: 'Thailand', x: 76, y: 55 },
-  { name: 'Saudi Arabia', x: 58, y: 50 },
-  { name: 'Philippines', x: 82, y: 57 },
-  { name: 'United States', x: 21, y: 40 },
-  { name: 'United Kingdom', x: 46, y: 34 },
-  { name: 'Australia', x: 82, y: 75 },
-  { name: 'Singapore', x: 76, y: 62 },
-  { name: 'Malaysia', x: 75, y: 60 },
-  { name: 'Qatar', x: 60, y: 51 },
-  { name: 'UAE', x: 62, y: 52 },
-  { name: 'Germany', x: 50, y: 36 },
-  { name: 'Japan', x: 86, y: 42 },
-];
-
-const services = [
-  {
-    title: 'Website Development',
-    copy: 'Premium Figma-style websites built for brands, chefs, restaurants, and businesses.',
-  },
-  {
-    title: 'E-Commerce Solutions',
-    copy: 'Conversion-focused product catalogs, carts, checkout flows, and store dashboards.',
-  },
-  {
-    title: 'Hospitality Systems',
-    copy: 'Operational platforms for inventory, costing, recipes, and team management.',
-  },
-  {
-    title: 'SEO & Performance',
-    copy: 'Fast, responsive, SEO-ready builds structured for modern digital visibility.',
-  },
-];
-
-const projects = [
-  'The Globe’s Heritage',
-  'Gastronomist International',
-  'The Culinary World Gazette',
-  'Track Me Solutions',
-];
+import Image from 'next/image';
+import Bubbles from '../components/Bubbles';
+import ImageCard from '../components/ImageCard';
+import PerformanceWidget from '@/components/PerformanceWidget';
+import { Swiper, SwiperSlide } from 'swiper/react';
+import { Autoplay, Pagination } from 'swiper/modules';
+import 'swiper/css';
+import 'swiper/css/pagination';
 
 export default function Page() {
   useEffect(() => {
@@ -52,474 +18,367 @@ export default function Page() {
           if (entry.isIntersecting) entry.target.classList.add('show');
         });
       },
-      { threshold: 0.12 }
+      { threshold: 0.1 }
     );
 
-    document.querySelectorAll('.reveal').forEach((el) => observer.observe(el));
+    document
+      .querySelectorAll('.fade-up, .fade-left, .fade-right')
+      .forEach((el) => observer.observe(el));
 
     return () => observer.disconnect();
   }, []);
 
   return (
-    <main className="home">
-      <section className="hero">
-        <div className="hero__content reveal">
-          <p className="kicker">Executive Chef • Developer • Global Hospitality</p>
-          <h1>
-            Creating Premium <span>Hospitality & Web Solutions</span> Worldwide
-          </h1>
-          <p className="lead">
-            Built from real-world hospitality leadership, modern gastronomy, and full-stack digital execution.
-          </p>
+    <main className="dash">
+      <section className="dash-shell">
+        <div className="dash-grid">
+          {/* =========================
+              LEFT: MAIN CANVAS
+             ========================= */}
+          <div className="dash-main">
+            {/* ===== HERO PANEL (dashboard/editorial) ===== */}
+            <section className="panel panel-hero fade-up" aria-label="Hero Panel">
+              <div className="panel-hero__bg" aria-hidden="true">
+                <Bubbles />
+                <Image src="/hero.png" alt="" fill priority />
+                <div className="panel-hero__shade" />
+              </div>
 
-          <div className="hero__actions">
-            <a href="#services" className="btn btn--gold">Explore Services</a>
-            <a href="/shop" className="btn btn--outline">View Shop</a>
+              <div className="panel-hero__content">
+                <div className="panel-hero__text">
+                  <p className="panel-kicker">Executive Chef • Operations Leader • Full-Stack Developer</p>
+                  <h1 className="panel-title">Alexander Hardinan</h1>
+                  <p className="panel-subtitle">
+                    Fine Dining & Luxury Hospitality • Founder of Gastronomist International •
+                    Independent Full-Stack Developer
+                  </p>
+
+                  <div className="panel-actions">
+                    <a className="btn btn--primary" href="#about">
+                      About
+                    </a>
+                    <a className="btn btn--ghost" href="#gallery">
+                      Gallery
+                    </a>
+                    <a className="btn btn--ghost" href="/blog">
+                      Culinary Journal →
+                    </a>
+                  </div>
+                </div>
+
+                <div className="panel-hero__portrait">
+                  <div className="portrait-frame">
+                    <Image
+                      src="/about-chef-v2.png"
+                      alt="Chef Alex Portrait"
+                      width={520}
+                      height={520}
+                      className="portrait-img"
+                      priority
+                    />
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            {/* ===== ABOUT (as editorial panel) ===== */}
+            <section className="panel fade-up" id="about" aria-label="About Panel">
+              <div className="panel-head">
+                <h2 className="panel-h2">About Chef Alex</h2>
+                <p className="panel-lead">
+                  Executive Chef | Operations Leader | Fine Dining & Luxury Hospitality | Founder of
+                  Gastronomist International | Independent Full-Stack Developer
+                </p>
+              </div>
+
+              <div className="panel-body">
+                <div className="panel-split">
+                  <div className="panel-copy fade-right">
+                    <h3 className="panel-h3">As a Chef</h3>
+                    <p>
+                      Chef Alex is a visionary culinary leader recognized for precision, creativity, and a deep
+                      respect for heritage. His philosophy centers on transforming seasonal, humble ingredients
+                      into refined, luxurious creations—each dish telling a story through technique and flavor.
+                    </p>
+                    <p>
+                      With a strong record in culinary management, Chef Alex successfully led three major brands
+                      in Tabuk, Saudi Arabia, earning regional acclaim for his distinctive approach to fine dining.
+                      He managed a brigade of 39 chefs, overseeing operations from concept to execution with excellence.
+                    </p>
+                    <p>
+                      Chef Alex is also experienced in launching new establishments, collaborating with Michelin-starred
+                      chefs and world-renowned sommeliers. His work reflects an international standard of luxury dining.
+                    </p>
+                    <p>
+                      Currently, he leads <strong>The Globe’s Heritage by Chef Alex</strong> in Pattaya, Thailand,
+                      elevating the city’s gastronomic reputation to rival Bangkok. Learn more at{' '}
+                      <a href="https://www.theglobeasia.com" target="_blank" rel="noreferrer">
+                        www.theglobeasia.com
+                      </a>
+                      .
+                    </p>
+                    <p>
+                      Featured in MSN News among the{' '}
+                      <strong>Top 5 Food Experts Who Are Changing the Way We Eat.</strong>{' '}
+                      <a
+                        href="https://www.msn.com/en-us/health/nutrition/top-5-food-experts-who-are-changing-the-way-we-eat/ar-AA1NDetW"
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        Read the article here.
+                      </a>
+                    </p>
+                    <p>
+                      His aspiration is clear — to earn a Michelin Star as a testament to his team’s dedication and
+                      those who believe in his craft.
+                    </p>
+                  </div>
+
+                  <div className="panel-media fade-left">
+                    <Image
+                      src="/about-manager.png"
+                      alt="Chef Alex Management"
+                      width={720}
+                      height={720}
+                      className="panel-image"
+                    />
+
+                    <div className="panel-gap" aria-hidden="true" />
+
+                    <PerformanceWidget />
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            {/* ===== CINEMATIC MP4 (as a panel) ===== */}
+            <section className="panel fade-up" aria-label="Cinematic Feature Panel">
+              <div className="panel-head">
+                <h2 className="panel-h2">Cinematic Feature</h2>
+                <p className="panel-lead">A short visual moodboard of craft, discipline, and precision.</p>
+              </div>
+
+              <div className="panel-body">
+                <div className="cinema-frame glass">
+                  <video
+                    className="cinema-video"
+                    autoPlay
+                    muted
+                    loop
+                    playsInline
+                    preload="metadata"
+                    poster="/cinema-poster.png"
+                  >
+                    <source src="/cinema.mp4" type="video/mp4" />
+                    Your browser does not support the video tag.
+                  </video>
+
+                  <div className="cinema-overlay" aria-hidden="true" />
+                  <div className="cinema-vignette" aria-hidden="true" />
+                </div>
+              </div>
+            </section>
+
+            {/* ===== ROLE PANELS (dashboard style) ===== */}
+            <section className="panel fade-up" aria-label="Roles Panel">
+              <div className="panel-head">
+                <h2 className="panel-h2">Roles & Focus</h2>
+                <p className="panel-lead">Operational leadership, creative execution, and modern digital craft.</p>
+              </div>
+
+              <div className="panel-body">
+                <div className="role-grid">
+                  <article className="role-card fade-right">
+                    <h3 className="panel-h3">As a General Manager</h3>
+                    <p>
+                      Beyond the kitchen, Chef Alex excels as a strategic business leader. He has managed multi-brand
+                      operations with over 150 employees, establishing systems that drive efficiency and growth.
+                    </p>
+                    <p>
+                      His leadership balances creativity and structure, enabling smooth coordination across departments—
+                      from innovation to expansion.
+                    </p>
+                    <p>
+                      For Chef Alex, excellence in management comes from the same discipline as cooking:{' '}
+                      <strong>precision, structure, and vision.</strong>
+                    </p>
+                  </article>
+
+                  <article className="role-card fade-left">
+                    <h3 className="panel-h3">As a Mixologist</h3>
+                    <p>
+                      Chef Alex’s passion for the culinary arts extends to mixology. His cocktails reflect his cuisine—
+                      infusions of technique, story, and balance. Each drink captures a narrative within the glass.
+                    </p>
+                    <Image
+                      src="/about-mixology.png"
+                      alt="Mixology by Chef Alex"
+                      width={900}
+                      height={600}
+                      className="role-image"
+                    />
+                  </article>
+
+                  <article className="role-card fade-right">
+                    <h3 className="panel-h3">Beyond the Kitchen</h3>
+                    <p>
+                      Outside of his culinary and managerial pursuits, Chef Alex is also a website designer and data
+                      analyst, driven by curiosity and creativity in digital design and analytics.
+                    </p>
+                    <p>
+                      He is the Founder and President of <strong>Gastronomist International</strong>, a global
+                      organization that supports and celebrates chefs worldwide, fostering collaboration and passion
+                      for modern gastronomy.
+                    </p>
+                    <p>
+                      Visit{' '}
+                      <a href="https://www.gastronomistinternational.com" target="_blank" rel="noreferrer">
+                        www.gastronomistinternational.com
+                      </a>{' '}
+                      to learn more.
+                    </p>
+                  </article>
+
+                  <article className="role-card fade-left">
+                    <h3 className="panel-h3">Portrait</h3>
+                    <Image
+                      src="/about-digital.png"
+                      alt="Chef Alex Digital Work"
+                      width={900}
+                      height={900}
+                      className="role-image"
+                    />
+                  </article>
+                </div>
+              </div>
+            </section>
+
+            {/* ===== GALLERY (panel) ===== */}
+            <section className="panel fade-up" id="gallery" aria-label="Gallery Panel">
+              <div className="panel-head">
+                <h2 className="panel-h2">Gallery</h2>
+                <p className="panel-lead">A curated visual selection across cuisine, craft, and detail.</p>
+              </div>
+
+              <div className="panel-body">
+                <Swiper
+                  modules={[Autoplay, Pagination]}
+                  spaceBetween={20}
+                  pagination={{ clickable: true }}
+                  autoplay={{ delay: 2500, disableOnInteraction: false }}
+                  breakpoints={{
+                    320: { slidesPerView: 2 },
+                    768: { slidesPerView: 3 },
+                    1024: { slidesPerView: 6 },
+                  }}
+                  style={{ paddingBottom: '2rem' }}
+                >
+                  {['/g1-v2.png', '/g2-v2.png', '/g3-v2.png', '/g4-v2.png', '/g5-v2.png', '/g6-v2.png'].map((src, i) => (
+                    <SwiperSlide key={i}>
+                      <ImageCard src={src} alt={`Gallery image ${i + 1}`} />
+                    </SwiperSlide>
+                  ))}
+                </Swiper>
+              </div>
+            </section>
           </div>
-        </div>
 
-        <div className="mapCard reveal" aria-label="Animated global map">
-          <div className="mapGrid" />
-          <svg className="world" viewBox="0 0 1000 500" role="img" aria-label="Highlighted global countries">
-            <path className="land" d="M113 185l55-38 84 17 24 55-38 53-91-8-49-39zM311 145l98-50 94 19 32 67-68 72-109-8-58-47zM522 153l75-58 91 22 44 60-42 75-96 7-71-42zM710 196l75-34 93 25 35 67-37 63-92 14-65-53zM196 312l88-23 62 43-13 67-76 28-74-42zM563 296l74-20 55 44-19 77-83 17-48-55zM775 355l87-18 58 45-28 66-83 22-63-44z" />
-            <path className="route route1" d="M500 250 C410 150, 250 130, 210 200" />
-            <path className="route route2" d="M500 250 C570 160, 680 160, 760 240" />
-            <path className="route route3" d="M500 250 C590 300, 700 330, 820 380" />
-            <path className="route route4" d="M500 250 C460 190, 510 150, 550 180" />
+          {/* =========================
+              RIGHT: RAIL WIDGETS
+             ========================= */}
+          <aside className="dash-rail" aria-label="Right Rail">
+            {/* Services widget */}
+            <section className="panel panel-widget fade-up" aria-label="Services Widget">
+              <div className="panel-head">
+                <h2 className="panel-h2">What I Can Do</h2>
+                <p className="panel-lead">Chef-driven execution + modern systems thinking.</p>
+              </div>
 
-            {countries.map((c, i) => (
-              <g key={c.name}>
-                <circle className="pulse" cx={c.x * 10} cy={c.y * 5} r="14" style={{ animationDelay: `${i * 0.18}s` }} />
-                <circle className="pin" cx={c.x * 10} cy={c.y * 5} r="5" />
-              </g>
-            ))}
-          </svg>
+              <div className="panel-body">
+                <ul className="widget-list">
+                  <li className="widget-item">
+                    <span className="widget-title">Culinary Leadership</span>
+                    <span className="widget-meta">Operations • Training • Standards</span>
+                  </li>
+                  <li className="widget-item">
+                    <span className="widget-title">Concept & Menu Development</span>
+                    <span className="widget-meta">Modern gastronomy • Luxury dining</span>
+                  </li>
+                  <li className="widget-item">
+                    <span className="widget-title">Hospitality Systems</span>
+                    <span className="widget-meta">Process • Control • Performance</span>
+                  </li>
+                  <li className="widget-item">
+                    <span className="widget-title">Digital Design & Analytics</span>
+                    <span className="widget-meta">UI • Data • Full-stack builds</span>
+                  </li>
+                </ul>
+              </div>
+            </section>
+
+            {/* Mini portfolio preview */}
+            <section className="panel panel-widget fade-up" aria-label="Portfolio Preview Widget">
+              <div className="panel-head">
+                <h2 className="panel-h2">Quick Preview</h2>
+                <p className="panel-lead">A compact snapshot from the gallery.</p>
+              </div>
+
+              <div className="panel-body">
+                <div className="rail-gallery">
+                  {['/g1-v2.png', '/g2-v2.png', '/g3-v2.png', '/g4-v2.png'].map((src, i) => (
+                    <div key={i} className="rail-thumb">
+                      <Image src={src} alt={`Preview ${i + 1}`} fill />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </section>
+
+            {/* Testimonial widget */}
+            <section className="panel panel-widget fade-up" aria-label="Testimonial Widget">
+              <div className="panel-head">
+                <h2 className="panel-h2">Testimonial</h2>
+                <p className="panel-lead">A short signal of trust and consistency.</p>
+              </div>
+
+              <div className="panel-body">
+                <blockquote className="quote">
+                  “Precision, calm leadership, and a modern standard of execution. Every service runs like a system —
+                  without losing soul.”
+                </blockquote>
+                <div className="quote-by">— Hospitality Partner</div>
+              </div>
+            </section>
+
+            {/* CTA widget */}
+            <section className="panel panel-widget fade-up" aria-label="CTA Widget">
+              <div className="panel-head">
+                <h2 className="panel-h2">Connect</h2>
+                <p className="panel-lead">Select the destination.</p>
+              </div>
+
+              <div className="panel-body">
+                <div className="rail-ctas">
+                  <a className="btn btn--primary" href="/blog">
+                    Culinary Journal →
+                  </a>
+                  <a className="btn btn--ghost" href="https://www.theglobeasia.com" target="_blank" rel="noreferrer">
+                    The Globe Asia →
+                  </a>
+                  <a
+                    className="btn btn--ghost"
+                    href="https://www.gastronomistinternational.com"
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Gastronomist International →
+                  </a>
+                </div>
+              </div>
+            </section>
+          </aside>
         </div>
       </section>
-
-      <section className="countryPanel reveal">
-        <div>
-          <p className="small">Global Footprint</p>
-          <h2>Countries Mentioned & Highlighted</h2>
-        </div>
-        <div className="countryGrid">
-          {countries.map((c) => <span key={c.name}>⌖ {c.name}</span>)}
-        </div>
-      </section>
-
-      <section className="stats reveal">
-        <article><strong>12+</strong><span>Countries</span></article>
-        <article><strong>4</strong><span>Core Projects</span></article>
-        <article><strong>100%</strong><span>Responsive</span></article>
-        <article><strong>Premium</strong><span>UI/UX Standard</span></article>
-      </section>
-
-      <section id="services" className="section reveal">
-        <p className="kicker">What I Do</p>
-        <h2>Solutions That Drive Results</h2>
-
-        <div className="serviceGrid">
-          {services.map((s) => (
-            <article className="card" key={s.title}>
-              <div className="icon">✦</div>
-              <h3>{s.title}</h3>
-              <p>{s.copy}</p>
-            </article>
-          ))}
-        </div>
-      </section>
-
-      <section className="section reveal">
-        <p className="kicker">Projects</p>
-        <h2>Built Around Hospitality, Media, and Technology</h2>
-
-        <div className="projectGrid">
-          {projects.map((p) => (
-            <article className="project" key={p}>
-              <span>◆</span>
-              <h3>{p}</h3>
-            </article>
-          ))}
-        </div>
-      </section>
-
-      <section className="cta reveal">
-        <div>
-          <p className="kicker">Let’s Build</p>
-          <h2>Something premium, functional, and globally ready.</h2>
-          <p>From hospitality platforms to luxury websites, the focus is always clarity, performance, and conversion.</p>
-        </div>
-        <a href="/shop" className="btn btn--gold">Start Project</a>
-      </section>
-
-      <style jsx>{`
-        .home {
-          min-height: 100vh;
-          background:
-            radial-gradient(circle at 20% 0%, rgba(240,185,74,0.13), transparent 32%),
-            radial-gradient(circle at 85% 12%, rgba(255,200,90,0.1), transparent 34%),
-            #0B0F10;
-          color: #F5F0E6;
-          padding: 110px 24px 70px;
-          overflow: hidden;
-        }
-
-        .hero {
-          max-width: 1240px;
-          margin: 0 auto;
-          display: grid;
-          grid-template-columns: 0.9fr 1.15fr;
-          gap: 34px;
-          align-items: center;
-        }
-
-        .kicker,
-        .small {
-          color: #F0B94A;
-          text-transform: uppercase;
-          letter-spacing: 0.16em;
-          font-size: 12px;
-          font-weight: 800;
-          margin: 0 0 12px;
-        }
-
-        h1,
-        h2,
-        h3,
-        p {
-          margin-top: 0;
-        }
-
-        h1 {
-          font-size: clamp(42px, 6vw, 82px);
-          line-height: 0.95;
-          letter-spacing: -0.06em;
-          margin-bottom: 22px;
-        }
-
-        h1 span,
-        h2 span {
-          color: #D6A13A;
-        }
-
-        h2 {
-          font-size: clamp(28px, 3vw, 46px);
-          line-height: 1.05;
-          letter-spacing: -0.04em;
-          margin-bottom: 16px;
-        }
-
-        .lead {
-          color: #C9BFAE;
-          line-height: 1.75;
-          max-width: 620px;
-          font-size: 16px;
-        }
-
-        .hero__actions {
-          display: flex;
-          gap: 12px;
-          flex-wrap: wrap;
-          margin-top: 28px;
-        }
-
-        .btn {
-          min-height: 46px;
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          padding: 0 18px;
-          border-radius: 999px;
-          text-decoration: none;
-          font-weight: 900;
-          font-size: 13px;
-          transition: transform 180ms ease, box-shadow 180ms ease;
-        }
-
-        .btn:hover {
-          transform: translateY(-2px);
-        }
-
-        .btn--gold {
-          color: #0B0F10;
-          background: linear-gradient(135deg, #F0B94A, #D6A13A);
-          box-shadow: 0 16px 42px rgba(255, 200, 90, 0.22);
-        }
-
-        .btn--outline {
-          color: #F5F0E6;
-          border: 1px solid rgba(185, 130, 35, 0.7);
-          background: rgba(23, 29, 31, 0.68);
-        }
-
-        .mapCard {
-          min-height: 520px;
-          position: relative;
-          border-radius: 30px;
-          border: 1px solid rgba(185, 130, 35, 0.5);
-          background:
-            radial-gradient(circle at 50% 50%, rgba(255,200,90,0.1), transparent 34%),
-            linear-gradient(145deg, rgba(23,29,31,0.96), rgba(11,15,16,0.98));
-          box-shadow: 0 30px 100px rgba(0,0,0,0.5);
-          overflow: hidden;
-        }
-
-        .mapGrid {
-          position: absolute;
-          inset: 0;
-          background-image:
-            linear-gradient(rgba(214,161,58,0.06) 1px, transparent 1px),
-            linear-gradient(90deg, rgba(214,161,58,0.06) 1px, transparent 1px);
-          background-size: 34px 34px;
-          mask-image: radial-gradient(circle, #000 20%, transparent 78%);
-          animation: drift 16s linear infinite;
-        }
-
-        .world {
-          width: 100%;
-          height: 100%;
-          position: absolute;
-          inset: 0;
-          padding: 28px;
-        }
-
-        .land {
-          fill: rgba(37, 43, 45, 0.95);
-          stroke: rgba(185, 130, 35, 0.46);
-          stroke-width: 1.2;
-        }
-
-        .route {
-          fill: none;
-          stroke: #D6A13A;
-          stroke-width: 1.4;
-          stroke-dasharray: 8;
-          opacity: 0.75;
-          animation: dash 4s linear infinite;
-          filter: drop-shadow(0 0 8px #FFC85A);
-        }
-
-        .pin {
-          fill: #F0B94A;
-          filter: drop-shadow(0 0 12px #FFC85A);
-        }
-
-        .pulse {
-          fill: rgba(255, 200, 90, 0.2);
-          animation: pulse 2.4s ease-in-out infinite;
-        }
-
-        .countryPanel,
-        .stats,
-        .section,
-        .cta {
-          max-width: 1240px;
-          margin: 34px auto 0;
-        }
-
-        .countryPanel,
-        .stats,
-        .cta {
-          border: 1px solid rgba(185, 130, 35, 0.5);
-          background: rgba(23, 29, 31, 0.84);
-          border-radius: 26px;
-          padding: 24px;
-          box-shadow: 0 24px 80px rgba(0,0,0,0.28);
-        }
-
-        .countryPanel {
-          display: grid;
-          grid-template-columns: 0.45fr 1fr;
-          gap: 24px;
-          align-items: center;
-        }
-
-        .countryGrid {
-          display: grid;
-          grid-template-columns: repeat(4, 1fr);
-          gap: 10px;
-          color: #C9BFAE;
-          font-size: 14px;
-        }
-
-        .countryGrid span {
-          background: rgba(37, 43, 45, 0.82);
-          border: 1px solid rgba(185, 130, 35, 0.26);
-          padding: 10px 12px;
-          border-radius: 999px;
-        }
-
-        .stats {
-          display: grid;
-          grid-template-columns: repeat(4, 1fr);
-          gap: 12px;
-        }
-
-        .stats article {
-          text-align: center;
-          padding: 20px;
-          border-right: 1px solid rgba(185, 130, 35, 0.25);
-        }
-
-        .stats article:last-child {
-          border-right: 0;
-        }
-
-        .stats strong {
-          display: block;
-          color: #F0B94A;
-          font-size: clamp(30px, 4vw, 52px);
-          line-height: 1;
-        }
-
-        .stats span {
-          color: #C9BFAE;
-          font-size: 12px;
-          text-transform: uppercase;
-          letter-spacing: 0.12em;
-        }
-
-        .section {
-          text-align: center;
-          padding-top: 34px;
-        }
-
-        .serviceGrid,
-        .projectGrid {
-          display: grid;
-          grid-template-columns: repeat(4, 1fr);
-          gap: 18px;
-          margin-top: 24px;
-          text-align: left;
-        }
-
-        .card,
-        .project {
-          border: 1px solid rgba(185, 130, 35, 0.46);
-          background: linear-gradient(145deg, #171D1F, #0B0F10);
-          border-radius: 24px;
-          padding: 24px;
-          min-height: 210px;
-          transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
-        }
-
-        .card:hover,
-        .project:hover {
-          transform: translateY(-4px);
-          border-color: #F0B94A;
-          box-shadow: 0 24px 70px rgba(255,200,90,0.12);
-        }
-
-        .icon,
-        .project span {
-          color: #F0B94A;
-          font-size: 38px;
-          display: block;
-          margin-bottom: 18px;
-        }
-
-        .card h3,
-        .project h3 {
-          color: #F5F0E6;
-          margin-bottom: 10px;
-        }
-
-        .card p {
-          color: #C9BFAE;
-          line-height: 1.65;
-          margin: 0;
-        }
-
-        .cta {
-          display: flex;
-          justify-content: space-between;
-          gap: 24px;
-          align-items: center;
-        }
-
-        .cta p {
-          color: #C9BFAE;
-          line-height: 1.6;
-          margin-bottom: 0;
-        }
-
-        .reveal {
-          opacity: 0;
-          transform: translateY(22px);
-          transition: opacity 700ms ease, transform 700ms ease;
-        }
-
-        .reveal.show {
-          opacity: 1;
-          transform: translateY(0);
-        }
-
-        @keyframes pulse {
-          0%, 100% { transform: scale(0.65); opacity: 0.45; }
-          50% { transform: scale(1.65); opacity: 0; }
-        }
-
-        @keyframes dash {
-          to { stroke-dashoffset: -80; }
-        }
-
-        @keyframes drift {
-          to { transform: translate3d(-34px, -34px, 0); }
-        }
-
-        @media (max-width: 980px) {
-          .home {
-            padding: 96px 16px 54px;
-          }
-
-          .hero,
-          .countryPanel,
-          .cta {
-            grid-template-columns: 1fr;
-          }
-
-          .mapCard {
-            min-height: 380px;
-          }
-
-          .countryGrid,
-          .stats,
-          .serviceGrid,
-          .projectGrid {
-            grid-template-columns: repeat(2, 1fr);
-          }
-
-          .cta {
-            display: grid;
-          }
-        }
-
-        @media (max-width: 620px) {
-          h1 {
-            font-size: 42px;
-          }
-
-          .countryGrid,
-          .stats,
-          .serviceGrid,
-          .projectGrid {
-            grid-template-columns: 1fr;
-          }
-
-          .stats article {
-            border-right: 0;
-            border-bottom: 1px solid rgba(185, 130, 35, 0.25);
-          }
-
-          .stats article:last-child {
-            border-bottom: 0;
-          }
-
-          .mapCard {
-            min-height: 300px;
-          }
-        }
-      `}</style>
     </main>
   );
 }
