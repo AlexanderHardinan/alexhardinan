@@ -31,9 +31,6 @@ export default function ImageCard({ src, alt }: { src: string; alt: string }) {
           overflow: hidden;
           background: rgba(0, 0, 0, 0.04);
           transform: translateZ(0);
-          contain: layout paint;
-          content-visibility: auto;
-          contain-intrinsic-size: 400px;
           transition: transform 0.4s ease, box-shadow 0.4s ease;
         }
 
