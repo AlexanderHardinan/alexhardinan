@@ -23,12 +23,12 @@ const journeyCountries = [
   {
     name: 'Thailand',
     coordinates: [100.5018, 13.7563] as [number, number],
-    note: 'The Globe’s Heritage, Pattaya',
+    note: 'Pattaya, Thailand',
   },
   {
     name: 'Saudi Arabia',
     coordinates: [36.565, 28.3835] as [number, number],
-    note: 'Tabuk culinary leadership',
+    note: 'Tabuk, Saudi Arabia',
   },
 ];
 
@@ -54,11 +54,7 @@ export default function Page() {
     <main className="dash">
       <section className="dash-shell">
         <div className="dash-grid">
-          {/* =========================
-              LEFT: MAIN CANVAS
-             ========================= */}
           <div className="dash-main">
-            {/* ===== HERO PANEL (dashboard/editorial) ===== */}
             <section className="panel panel-hero fade-up" aria-label="Hero Panel">
               <div className="panel-hero__bg" aria-hidden="true">
                 <Bubbles />
@@ -103,7 +99,6 @@ export default function Page() {
               </div>
             </section>
 
-            {/* ===== ABOUT (as editorial panel) ===== */}
             <section className="panel fade-up" id="about" aria-label="About Panel">
               <div className="panel-head">
                 <h2 className="panel-h2">About Chef Alex</h2>
@@ -173,24 +168,26 @@ export default function Page() {
               </div>
             </section>
 
-            {/* ===== GLOBAL CULINARY JOURNEY GEO MAP ===== */}
             <section className="panel fade-up journey-panel" aria-label="Global Culinary Journey">
               <div className="panel-head">
                 <h2 className="panel-h2">Global Culinary Journey</h2>
                 <p className="panel-lead">
-                  An editorial view of the countries connected to Chef Alex’s culinary leadership, fine-dining work,
-                  and professional portfolio.
+                  A refined visual journey across places that shaped my culinary path, leadership experience,
+                  and creative direction.
                 </p>
               </div>
 
               <div className="panel-body">
                 <div className="journey-shell">
-                  <div className="journey-map-card fade-right">
+                  <div className="journey-map-card fade-right" aria-label="Animated culinary geo map">
+                    <div className="journey-orbit journey-orbit--one" aria-hidden="true" />
+                    <div className="journey-orbit journey-orbit--two" aria-hidden="true" />
+
                     <ComposableMap
                       projection="geoMercator"
                       projectionConfig={{
-                        scale: 118,
-                        center: [20, 18],
+                        scale: 126,
+                        center: [42, 18],
                       }}
                       className="journey-map"
                     >
@@ -217,27 +214,27 @@ export default function Page() {
                         className="journey-line"
                       />
 
-                      {journeyCountries.map((country) => (
+                      {journeyCountries.map((country, index) => (
                         <Marker key={country.name} coordinates={country.coordinates}>
-                          <circle r={15} className="journey-marker-pulse" />
-                          <circle r={5} className="journey-marker-dot" />
-                          <text
-                            textAnchor="middle"
-                            y={-18}
-                            className="journey-marker-label"
-                          >
-                            {country.name}
-                          </text>
+                          <g className="journey-marker" style={{ animationDelay: `${index * 0.25}s` }}>
+                            <circle r={22} className="journey-marker-aura" />
+                            <circle r={13} className="journey-marker-pulse" />
+                            <circle r={5.5} className="journey-marker-dot" />
+                            <text textAnchor="middle" y={-21} className="journey-marker-label">
+                              {country.name}
+                            </text>
+                          </g>
                         </Marker>
                       ))}
                     </ComposableMap>
                   </div>
 
                   <div className="journey-copy fade-left">
-                    <p className="journey-kicker">Portfolio Map</p>
-                    <h3 className="journey-title">Countries Highlighted</h3>
+                    <p className="journey-kicker">Editorial Map</p>
+                    <h3 className="journey-title">Culinary Path Across Borders</h3>
                     <p className="journey-text">
-                      A visual journey across places that shaped my culinary path, leadership experience, and creative direction.
+                      From Tabuk to Pattaya, this visual piece reflects movement, discipline, inspiration,
+                      and the destinations that shaped a refined hospitality journey.
                     </p>
 
                     <div className="journey-list">
@@ -256,7 +253,6 @@ export default function Page() {
               </div>
             </section>
 
-            {/* ===== CINEMATIC MP4 (as a panel) ===== */}
             <section className="panel fade-up" aria-label="Cinematic Feature Panel">
               <div className="panel-head">
                 <h2 className="panel-h2">Cinematic Feature</h2>
@@ -284,7 +280,6 @@ export default function Page() {
               </div>
             </section>
 
-            {/* ===== ROLE PANELS (dashboard style) ===== */}
             <section className="panel fade-up" aria-label="Roles Panel">
               <div className="panel-head">
                 <h2 className="panel-h2">Roles & Focus</h2>
@@ -358,7 +353,6 @@ export default function Page() {
               </div>
             </section>
 
-            {/* ===== GALLERY (panel) ===== */}
             <section className="panel fade-up" id="gallery" aria-label="Gallery Panel">
               <div className="panel-head">
                 <h2 className="panel-h2">Gallery</h2>
@@ -388,11 +382,7 @@ export default function Page() {
             </section>
           </div>
 
-          {/* =========================
-              RIGHT: RAIL WIDGETS
-             ========================= */}
           <aside className="dash-rail" aria-label="Right Rail">
-            {/* Services widget */}
             <section className="panel panel-widget fade-up" aria-label="Services Widget">
               <div className="panel-head">
                 <h2 className="panel-h2">What I Can Do</h2>
@@ -421,7 +411,6 @@ export default function Page() {
               </div>
             </section>
 
-            {/* Mini portfolio preview */}
             <section className="panel panel-widget fade-up" aria-label="Portfolio Preview Widget">
               <div className="panel-head">
                 <h2 className="panel-h2">Quick Preview</h2>
@@ -439,7 +428,6 @@ export default function Page() {
               </div>
             </section>
 
-            {/* Testimonial widget */}
             <section className="panel panel-widget fade-up" aria-label="Testimonial Widget">
               <div className="panel-head">
                 <h2 className="panel-h2">Testimonial</h2>
@@ -455,7 +443,6 @@ export default function Page() {
               </div>
             </section>
 
-            {/* CTA widget */}
             <section className="panel panel-widget fade-up" aria-label="CTA Widget">
               <div className="panel-head">
                 <h2 className="panel-h2">Connect</h2>
@@ -488,6 +475,7 @@ export default function Page() {
       <style jsx>{`
         .journey-panel {
           overflow: hidden;
+          position: relative;
         }
 
         .journey-shell {
@@ -502,20 +490,66 @@ export default function Page() {
           border-radius: 22px;
           border: 1px solid rgba(214, 161, 58, 0.24);
           background:
-            radial-gradient(circle at 35% 20%, rgba(240, 185, 74, 0.14), transparent 34%),
-            linear-gradient(135deg, rgba(255, 255, 255, 0.92), rgba(245, 240, 230, 0.7));
+            radial-gradient(circle at 30% 18%, rgba(240, 185, 74, 0.16), transparent 30%),
+            radial-gradient(circle at 82% 72%, rgba(255, 200, 90, 0.12), transparent 28%),
+            linear-gradient(135deg, rgba(255, 255, 255, 0.95), rgba(245, 240, 230, 0.74));
           box-shadow: 0 22px 60px rgba(11, 15, 16, 0.1);
           overflow: hidden;
           position: relative;
+          animation: journeyCardFloat 7s ease-in-out infinite;
         }
 
-        .journey-map {
+        .journey-map-card::before {
+          content: '';
+          position: absolute;
+          inset: -25%;
+          background: conic-gradient(
+            from 180deg,
+            transparent,
+            rgba(214, 161, 58, 0.08),
+            rgba(255, 200, 90, 0.14),
+            transparent,
+            rgba(214, 161, 58, 0.08),
+            transparent
+          );
+          animation: journeyGlowSpin 18s linear infinite;
+          pointer-events: none;
+        }
+
+        .journey-orbit {
+          position: absolute;
+          border-radius: 999px;
+          border: 1px solid rgba(214, 161, 58, 0.16);
+          box-shadow: 0 0 24px rgba(255, 200, 90, 0.16);
+          pointer-events: none;
+        }
+
+        .journey-orbit--one {
+          width: 220px;
+          height: 220px;
+          right: -62px;
+          top: -66px;
+          animation: journeyOrbitOne 9s ease-in-out infinite;
+        }
+
+        .journey-orbit--two {
+          width: 160px;
+          height: 160px;
+          left: -44px;
+          bottom: -42px;
+          animation: journeyOrbitTwo 8s ease-in-out infinite;
+        }
+
+        :global(.journey-map) {
           width: 100%;
           height: 100%;
           min-height: 390px;
+          position: relative;
+          z-index: 1;
+          animation: journeyMapBreathe 9s ease-in-out infinite;
         }
 
-        .journey-country {
+        :global(.journey-country) {
           fill: rgba(37, 43, 45, 0.18);
           stroke: rgba(155, 106, 32, 0.18);
           stroke-width: 0.45;
@@ -523,47 +557,59 @@ export default function Page() {
           transition: fill 180ms ease, stroke 180ms ease, filter 180ms ease;
         }
 
-        .journey-country:hover {
+        :global(.journey-country:hover) {
           fill: rgba(214, 161, 58, 0.24);
           stroke: rgba(155, 106, 32, 0.45);
         }
 
-        .journey-country.is-highlighted {
-          fill: rgba(214, 161, 58, 0.42);
-          stroke: rgba(155, 106, 32, 0.75);
-          filter: drop-shadow(0 0 8px rgba(255, 200, 90, 0.4));
+        :global(.journey-country.is-highlighted) {
+          fill: rgba(214, 161, 58, 0.5);
+          stroke: rgba(155, 106, 32, 0.9);
+          filter: drop-shadow(0 0 10px rgba(255, 200, 90, 0.45));
+          animation: journeyCountryGlow 3.6s ease-in-out infinite;
         }
 
-        .journey-line {
+        :global(.journey-line) {
           stroke: #d6a13a;
-          stroke-width: 1.8;
+          stroke-width: 2;
           stroke-linecap: round;
-          stroke-dasharray: 8;
+          stroke-dasharray: 10 10;
           fill: none;
-          animation: journeyDash 4s linear infinite;
-          filter: drop-shadow(0 0 7px rgba(255, 200, 90, 0.55));
+          animation: journeyDash 3.1s linear infinite;
+          filter: drop-shadow(0 0 9px rgba(255, 200, 90, 0.7));
         }
 
-        .journey-marker-pulse {
+        :global(.journey-marker) {
+          animation: journeyMarkerFloat 3.8s ease-in-out infinite;
+        }
+
+        :global(.journey-marker-aura) {
+          fill: rgba(255, 200, 90, 0.09);
+          stroke: rgba(214, 161, 58, 0.28);
+          stroke-width: 1;
+          animation: journeyAura 3s ease-in-out infinite;
+        }
+
+        :global(.journey-marker-pulse) {
           fill: rgba(240, 185, 74, 0.25);
           transform-box: fill-box;
           transform-origin: center;
-          animation: journeyPulse 2.4s ease-in-out infinite;
+          animation: journeyPulse 2.2s ease-in-out infinite;
         }
 
-        .journey-marker-dot {
+        :global(.journey-marker-dot) {
           fill: #d6a13a;
           stroke: #fff;
           stroke-width: 1.5;
-          filter: drop-shadow(0 0 8px rgba(255, 200, 90, 0.85));
+          filter: drop-shadow(0 0 10px rgba(255, 200, 90, 0.92));
         }
 
-        .journey-marker-label {
+        :global(.journey-marker-label) {
           fill: #171d1f;
           font-size: 12px;
           font-weight: 800;
           paint-order: stroke;
-          stroke: rgba(255, 255, 255, 0.88);
+          stroke: rgba(255, 255, 255, 0.9);
           stroke-width: 4px;
           stroke-linejoin: round;
         }
@@ -648,18 +694,96 @@ export default function Page() {
         @keyframes journeyPulse {
           0%,
           100% {
-            transform: scale(0.75);
-            opacity: 0.45;
+            transform: scale(0.72);
+            opacity: 0.55;
           }
           50% {
-            transform: scale(1.75);
+            transform: scale(1.95);
             opacity: 0;
+          }
+        }
+
+        @keyframes journeyAura {
+          0%,
+          100% {
+            transform: scale(0.92);
+            opacity: 0.58;
+          }
+          50% {
+            transform: scale(1.18);
+            opacity: 0.24;
           }
         }
 
         @keyframes journeyDash {
           to {
-            stroke-dashoffset: -80;
+            stroke-dashoffset: -120;
+          }
+        }
+
+        @keyframes journeyMarkerFloat {
+          0%,
+          100% {
+            transform: translateY(0);
+          }
+          50% {
+            transform: translateY(-4px);
+          }
+        }
+
+        @keyframes journeyCountryGlow {
+          0%,
+          100% {
+            filter: drop-shadow(0 0 7px rgba(255, 200, 90, 0.32));
+          }
+          50% {
+            filter: drop-shadow(0 0 15px rgba(255, 200, 90, 0.62));
+          }
+        }
+
+        @keyframes journeyMapBreathe {
+          0%,
+          100% {
+            transform: scale(1) translate3d(0, 0, 0);
+          }
+          50% {
+            transform: scale(1.025) translate3d(-4px, -3px, 0);
+          }
+        }
+
+        @keyframes journeyCardFloat {
+          0%,
+          100% {
+            transform: translateY(0);
+          }
+          50% {
+            transform: translateY(-5px);
+          }
+        }
+
+        @keyframes journeyGlowSpin {
+          to {
+            transform: rotate(360deg);
+          }
+        }
+
+        @keyframes journeyOrbitOne {
+          0%,
+          100% {
+            transform: translate3d(0, 0, 0) scale(1);
+          }
+          50% {
+            transform: translate3d(-14px, 18px, 0) scale(1.08);
+          }
+        }
+
+        @keyframes journeyOrbitTwo {
+          0%,
+          100% {
+            transform: translate3d(0, 0, 0) scale(1);
+          }
+          50% {
+            transform: translate3d(18px, -12px, 0) scale(1.08);
           }
         }
 
@@ -669,14 +793,14 @@ export default function Page() {
           }
 
           .journey-map-card,
-          .journey-map {
+          :global(.journey-map) {
             min-height: 340px;
           }
         }
 
         @media (max-width: 560px) {
           .journey-map-card,
-          .journey-map {
+          :global(.journey-map) {
             min-height: 280px;
           }
 
@@ -684,7 +808,7 @@ export default function Page() {
             padding: 16px;
           }
 
-          .journey-marker-label {
+          :global(.journey-marker-label) {
             font-size: 10px;
           }
         }
