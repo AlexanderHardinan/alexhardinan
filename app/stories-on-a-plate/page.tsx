@@ -220,8 +220,9 @@ export default function StoriesOnAPlate() {
           }
 
           .magazine-lead__image {
-            aspect-ratio: 16 / 10;
-            overflow: hidden;
+            width:100%;
+            height:auto;
+            object-fit:contain;
           }
 
           .magazine-lead__copy,
@@ -241,8 +242,9 @@ export default function StoriesOnAPlate() {
           }
 
           .magazine-side-card__image {
-            aspect-ratio: 16 / 10;
-            overflow: hidden;
+            width:100%;
+            height:auto;
+            object-fit:contain;
           }
 
           .stories-archive {
