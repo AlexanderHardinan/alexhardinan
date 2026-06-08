@@ -237,8 +237,7 @@ export default function Page() {
                     <p className="journey-kicker">Portfolio Map</p>
                     <h3 className="journey-title">Countries Highlighted</h3>
                     <p className="journey-text">
-                      This map highlights locations directly mentioned in the professional profile, keeping the
-                      presentation editorial, clean, and aligned with the existing homepage style.
+                      A visual journey across places that shaped my culinary path, leadership experience, and creative direction.
                     </p>
 
                     <div className="journey-list">
