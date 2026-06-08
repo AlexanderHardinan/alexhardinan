@@ -1,3 +1,5 @@
+'use client';
+
 import RevealOnScroll from '../../components/RevealOnScroll';
 import Link from 'next/link';
 
