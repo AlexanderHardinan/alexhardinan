@@ -7,8 +7,30 @@ import ImageCard from '../components/ImageCard';
 import PerformanceWidget from '@/components/PerformanceWidget';
 import { Swiper, SwiperSlide } from 'swiper/react';
 import { Autoplay, Pagination } from 'swiper/modules';
+import {
+  ComposableMap,
+  Geographies,
+  Geography,
+  Marker,
+  Line,
+} from 'react-simple-maps';
 import 'swiper/css';
 import 'swiper/css/pagination';
+
+const geoUrl = 'https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json';
+
+const journeyCountries = [
+  {
+    name: 'Thailand',
+    coordinates: [100.5018, 13.7563] as [number, number],
+    note: 'The Globe’s Heritage, Pattaya',
+  },
+  {
+    name: 'Saudi Arabia',
+    coordinates: [36.565, 28.3835] as [number, number],
+    note: 'Tabuk culinary leadership',
+  },
+];
 
 export default function Page() {
   useEffect(() => {
@@ -146,6 +168,90 @@ export default function Page() {
                     <div className="panel-gap" aria-hidden="true" />
 
                     <PerformanceWidget />
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            {/* ===== GLOBAL CULINARY JOURNEY GEO MAP ===== */}
+            <section className="panel fade-up journey-panel" aria-label="Global Culinary Journey">
+              <div className="panel-head">
+                <h2 className="panel-h2">Global Culinary Journey</h2>
+                <p className="panel-lead">
+                  An editorial view of the countries connected to Chef Alex’s culinary leadership, fine-dining work,
+                  and professional portfolio.
+                </p>
+              </div>
+
+              <div className="panel-body">
+                <div className="journey-shell">
+                  <div className="journey-map-card fade-right">
+                    <ComposableMap
+                      projection="geoMercator"
+                      projectionConfig={{
+                        scale: 118,
+                        center: [20, 18],
+                      }}
+                      className="journey-map"
+                    >
+                      <Geographies geography={geoUrl}>
+                        {({ geographies }) =>
+                          geographies.map((geo) => {
+                            const geoName = String(geo.properties.name || '');
+                            const isHighlighted = journeyCountries.some((item) => item.name === geoName);
+
+                            return (
+                              <Geography
+                                key={geo.rsmKey}
+                                geography={geo}
+                                className={isHighlighted ? 'journey-country is-highlighted' : 'journey-country'}
+                              />
+                            );
+                          })
+                        }
+                      </Geographies>
+
+                      <Line
+                        from={journeyCountries[1].coordinates}
+                        to={journeyCountries[0].coordinates}
+                        className="journey-line"
+                      />
+
+                      {journeyCountries.map((country) => (
+                        <Marker key={country.name} coordinates={country.coordinates}>
+                          <circle r={15} className="journey-marker-pulse" />
+                          <circle r={5} className="journey-marker-dot" />
+                          <text
+                            textAnchor="middle"
+                            y={-18}
+                            className="journey-marker-label"
+                          >
+                            {country.name}
+                          </text>
+                        </Marker>
+                      ))}
+                    </ComposableMap>
+                  </div>
+
+                  <div className="journey-copy fade-left">
+                    <p className="journey-kicker">Portfolio Map</p>
+                    <h3 className="journey-title">Countries Highlighted</h3>
+                    <p className="journey-text">
+                      This map highlights locations directly mentioned in the professional profile, keeping the
+                      presentation editorial, clean, and aligned with the existing homepage style.
+                    </p>
+
+                    <div className="journey-list">
+                      {journeyCountries.map((country) => (
+                        <div className="journey-item" key={country.name}>
+                          <span className="journey-dot" />
+                          <div>
+                            <strong>{country.name}</strong>
+                            <small>{country.note}</small>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 </div>
               </div>
@@ -379,6 +485,211 @@ export default function Page() {
           </aside>
         </div>
       </section>
+
+      <style jsx>{`
+        .journey-panel {
+          overflow: hidden;
+        }
+
+        .journey-shell {
+          display: grid;
+          grid-template-columns: minmax(0, 1.35fr) minmax(260px, 0.65fr);
+          gap: 18px;
+          align-items: stretch;
+        }
+
+        .journey-map-card {
+          min-height: 390px;
+          border-radius: 22px;
+          border: 1px solid rgba(214, 161, 58, 0.24);
+          background:
+            radial-gradient(circle at 35% 20%, rgba(240, 185, 74, 0.14), transparent 34%),
+            linear-gradient(135deg, rgba(255, 255, 255, 0.92), rgba(245, 240, 230, 0.7));
+          box-shadow: 0 22px 60px rgba(11, 15, 16, 0.1);
+          overflow: hidden;
+          position: relative;
+        }
+
+        .journey-map {
+          width: 100%;
+          height: 100%;
+          min-height: 390px;
+        }
+
+        .journey-country {
+          fill: rgba(37, 43, 45, 0.18);
+          stroke: rgba(155, 106, 32, 0.18);
+          stroke-width: 0.45;
+          outline: none;
+          transition: fill 180ms ease, stroke 180ms ease, filter 180ms ease;
+        }
+
+        .journey-country:hover {
+          fill: rgba(214, 161, 58, 0.24);
+          stroke: rgba(155, 106, 32, 0.45);
+        }
+
+        .journey-country.is-highlighted {
+          fill: rgba(214, 161, 58, 0.42);
+          stroke: rgba(155, 106, 32, 0.75);
+          filter: drop-shadow(0 0 8px rgba(255, 200, 90, 0.4));
+        }
+
+        .journey-line {
+          stroke: #d6a13a;
+          stroke-width: 1.8;
+          stroke-linecap: round;
+          stroke-dasharray: 8;
+          fill: none;
+          animation: journeyDash 4s linear infinite;
+          filter: drop-shadow(0 0 7px rgba(255, 200, 90, 0.55));
+        }
+
+        .journey-marker-pulse {
+          fill: rgba(240, 185, 74, 0.25);
+          transform-box: fill-box;
+          transform-origin: center;
+          animation: journeyPulse 2.4s ease-in-out infinite;
+        }
+
+        .journey-marker-dot {
+          fill: #d6a13a;
+          stroke: #fff;
+          stroke-width: 1.5;
+          filter: drop-shadow(0 0 8px rgba(255, 200, 90, 0.85));
+        }
+
+        .journey-marker-label {
+          fill: #171d1f;
+          font-size: 12px;
+          font-weight: 800;
+          paint-order: stroke;
+          stroke: rgba(255, 255, 255, 0.88);
+          stroke-width: 4px;
+          stroke-linejoin: round;
+        }
+
+        .journey-copy {
+          border-radius: 22px;
+          border: 1px solid rgba(214, 161, 58, 0.22);
+          background:
+            radial-gradient(circle at top right, rgba(240, 185, 74, 0.12), transparent 36%),
+            rgba(255, 255, 255, 0.78);
+          padding: 20px;
+          display: flex;
+          flex-direction: column;
+          justify-content: center;
+          box-shadow: 0 18px 46px rgba(11, 15, 16, 0.08);
+        }
+
+        .journey-kicker {
+          margin: 0 0 8px;
+          color: #9b6a20;
+          font-size: 11px;
+          font-weight: 900;
+          letter-spacing: 0.16em;
+          text-transform: uppercase;
+        }
+
+        .journey-title {
+          margin: 0 0 10px;
+          color: #171d1f;
+          font-size: clamp(22px, 2.2vw, 34px);
+          line-height: 1.05;
+          letter-spacing: -0.04em;
+        }
+
+        .journey-text {
+          margin: 0;
+          color: rgba(23, 29, 31, 0.72);
+          font-size: 14px;
+          line-height: 1.65;
+        }
+
+        .journey-list {
+          display: grid;
+          gap: 10px;
+          margin-top: 18px;
+        }
+
+        .journey-item {
+          display: flex;
+          gap: 10px;
+          align-items: flex-start;
+          border-radius: 16px;
+          border: 1px solid rgba(214, 161, 58, 0.18);
+          background: rgba(255, 255, 255, 0.62);
+          padding: 12px;
+        }
+
+        .journey-dot {
+          width: 10px;
+          height: 10px;
+          border-radius: 999px;
+          margin-top: 5px;
+          background: #d6a13a;
+          box-shadow: 0 0 14px rgba(255, 200, 90, 0.72);
+          flex: 0 0 auto;
+        }
+
+        .journey-item strong {
+          display: block;
+          color: #171d1f;
+          font-size: 14px;
+        }
+
+        .journey-item small {
+          display: block;
+          color: rgba(23, 29, 31, 0.62);
+          font-size: 12px;
+          margin-top: 3px;
+          line-height: 1.4;
+        }
+
+        @keyframes journeyPulse {
+          0%,
+          100% {
+            transform: scale(0.75);
+            opacity: 0.45;
+          }
+          50% {
+            transform: scale(1.75);
+            opacity: 0;
+          }
+        }
+
+        @keyframes journeyDash {
+          to {
+            stroke-dashoffset: -80;
+          }
+        }
+
+        @media (max-width: 980px) {
+          .journey-shell {
+            grid-template-columns: 1fr;
+          }
+
+          .journey-map-card,
+          .journey-map {
+            min-height: 340px;
+          }
+        }
+
+        @media (max-width: 560px) {
+          .journey-map-card,
+          .journey-map {
+            min-height: 280px;
+          }
+
+          .journey-copy {
+            padding: 16px;
+          }
+
+          .journey-marker-label {
+            font-size: 10px;
+          }
+        }
+      `}</style>
     </main>
   );
 }
