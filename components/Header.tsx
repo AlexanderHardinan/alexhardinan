@@ -4,7 +4,6 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState } from 'react';
-import ThemeToggle from './ThemeToggle';
 
 function IconHome() {
   return (
@@ -150,7 +149,6 @@ export default function Header() {
           </nav>
 
           <div className="header-actions header-actions-upgrade">
-            <ThemeToggle />
             <button className="btn nav-toggle nav-toggle-upgrade" onClick={() => setOpen(true)} aria-label="Open menu">
               <IconMenu />
               <span>Menu</span>
@@ -172,7 +170,7 @@ export default function Header() {
               <span className="brand-mark">AH</span>
               <span>
                 <strong>My Profile</strong>
-                <small>Editorial Portfolio</small>
+                <small></small>
               </span>
             </Link>
 
@@ -248,7 +246,6 @@ export default function Header() {
           </nav>
 
           <div className="sidebar-bottom">
-            <ThemeToggle />
             <button className="btn sidebar-bottom-close" onClick={() => setOpen(false)}>
               Close
             </button>
