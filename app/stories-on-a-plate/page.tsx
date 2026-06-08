@@ -117,7 +117,6 @@ export default function StoriesOnAPlate() {
               <h2 className="archive-board__title">The Collection</h2>
             </div>
             <p className="archive-board__note">
-              A premium image-led portfolio collection shaped as an editorial discovery board.
             </p>
           </div>
 
