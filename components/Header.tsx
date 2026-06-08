@@ -1,3 +1,4 @@
+// components/Header.tsx
 'use client';
 
 import Link from 'next/link';
@@ -37,6 +38,35 @@ function IconShop() {
   );
 }
 
+function IconMenu() {
+  return (
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M4 6.5h16v2H4v-2zm0 4.5h16v2H4v-2zm0 4.5h16v2H4v-2z" />
+    </svg>
+  );
+}
+
+function IconClose() {
+  return (
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="m6.4 5 12.6 12.6-1.4 1.4L5 6.4 6.4 5zm12.6 1.4L6.4 19 5 17.6 17.6 5 19 6.4z" />
+    </svg>
+  );
+}
+
+function IconDot() {
+  return (
+    <svg width="9" height="9" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18z" />
+    </svg>
+  );
+}
+
+function isActive(pathname: string, href: string) {
+  if (href === '/') return pathname === '/';
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
 export default function Header() {
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
@@ -46,103 +76,125 @@ export default function Header() {
   return (
     <>
       <header className={`site-header ${isMyRecipeBook ? 'site-header--myrecipebook' : ''}`}>
-        <div className="site-header__inner">
-          <Link href="/" className="brand" aria-label="My Profile Home">
-            My Profile
+        <div className="site-header__inner header-upgrade">
+          <Link href="/" className="brand brand-upgrade" aria-label="My Profile Home">
+            <span className="brand-mark">AH</span>
+            <span className="brand-copy">
+              <span className="brand-name">My Profile</span>
+              <span className="brand-meta">Editorial Portfolio</span>
+            </span>
           </Link>
 
-          <nav className="nav-desktop" aria-label="Primary">
-            {/* Home (icon) */}
-            <Link href="/" className="nav-item">
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+          <nav className="nav-desktop nav-upgrade" aria-label="Primary">
+            <Link href="/" className={`nav-item nav-link-upgrade ${isActive(pathname, '/') ? 'is-active' : ''}`}>
+              <span className="nav-icon">
                 <IconHome />
-                <span>Home</span>
               </span>
+              <span>Home</span>
             </Link>
 
-            {/* My Craft (icon) + submenu */}
             <details className="nav-group">
-              <summary className="nav-item" aria-label="My Craft">
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+              <summary className="nav-item nav-link-upgrade" aria-label="My Craft">
+                <span className="nav-icon">
                   <IconCraft />
-                  <span>My Craft</span>
                 </span>
+                <span>My Craft</span>
+                <span className="nav-arrow">▾</span>
               </summary>
               <div className="nav-submenu" role="menu" aria-label="My Craft submenu">
-                <Link href="/stories-on-a-plate" role="menuitem">
+                <Link href="/stories-on-a-plate" role="menuitem" className={isActive(pathname, '/stories-on-a-plate') ? 'is-active' : ''}>
+                  <IconDot />
                   Stories on a Plate
                 </Link>
-                <Link href="/in-the-glass" role="menuitem">
+                <Link href="/in-the-glass" role="menuitem" className={isActive(pathname, '/in-the-glass') ? 'is-active' : ''}>
+                  <IconDot />
                   In the Glass
                 </Link>
               </div>
             </details>
 
-            {/* Learn More (icon) + submenu */}
             <details className="nav-group">
-              <summary className="nav-item" aria-label="Learn More">
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+              <summary className="nav-item nav-link-upgrade" aria-label="Learn More">
+                <span className="nav-icon">
                   <IconLearn />
-                  <span>Learn More</span>
                 </span>
+                <span>Learn More</span>
+                <span className="nav-arrow">▾</span>
               </summary>
               <div className="nav-submenu" role="menu" aria-label="Learn More submenu">
-                <Link href="/press-release" role="menuitem">
+                <Link href="/press-release" role="menuitem" className={isActive(pathname, '/press-release') ? 'is-active' : ''}>
+                  <IconDot />
                   Press Release
                 </Link>
-                <Link href="/food-ethos" role="menuitem">
+                <Link href="/food-ethos" role="menuitem" className={isActive(pathname, '/food-ethos') ? 'is-active' : ''}>
+                  <IconDot />
                   Food Ethos
                 </Link>
-                <Link href="/off-duty" role="menuitem">
+                <Link href="/off-duty" role="menuitem" className={isActive(pathname, '/off-duty') ? 'is-active' : ''}>
+                  <IconDot />
                   Off Duty
                 </Link>
-                <Link href="/myrecipebook" role="menuitem">
+                <Link href="/myrecipebook" role="menuitem" className={isActive(pathname, '/myrecipebook') ? 'is-active' : ''}>
+                  <IconDot />
                   My Recipe Book
                 </Link>
               </div>
             </details>
 
-            {/* Shop (icon) */}
-            <Link href="/shop" className="nav-item">
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+            <Link href="/shop" className={`nav-item nav-link-upgrade ${isActive(pathname, '/shop') ? 'is-active' : ''}`}>
+              <span className="nav-icon">
                 <IconShop />
-                <span>Shop</span>
               </span>
+              <span>Shop</span>
             </Link>
           </nav>
 
-          <div className="header-actions">
+          <div className="header-actions header-actions-upgrade">
             <ThemeToggle />
-            <button className="btn nav-toggle" onClick={() => setOpen(true)}>
-              Menu
+            <button className="btn nav-toggle nav-toggle-upgrade" onClick={() => setOpen(true)} aria-label="Open menu">
+              <IconMenu />
+              <span>Menu</span>
             </button>
           </div>
         </div>
       </header>
 
       <aside
-        className={`sidebar ${open ? 'open' : ''} ${isMyRecipeBook ? 'sidebar--myrecipebook' : ''}`}
+        className={`sidebar sidebar-upgrade ${open ? 'open' : ''} ${isMyRecipeBook ? 'sidebar--myrecipebook' : ''}`}
         role="dialog"
         aria-label="Menu"
+        aria-modal="true"
         onClick={() => setOpen(false)}
       >
-        <div onClick={(e) => e.stopPropagation()}>
-          <header>Menu</header>
-
-          <nav aria-label="Mobile Primary">
-            {/* Home */}
-            <Link href="/" onClick={() => setOpen(false)}>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
-                <IconHome />
-                <span>Home</span>
+        <div className="sidebar-panel" onClick={(e) => e.stopPropagation()}>
+          <header className="sidebar-head">
+            <Link href="/" className="sidebar-brand" onClick={() => setOpen(false)} aria-label="My Profile Home">
+              <span className="brand-mark">AH</span>
+              <span>
+                <strong>My Profile</strong>
+                <small>Editorial Portfolio</small>
               </span>
             </Link>
 
-            {/* My Craft (collapsible) */}
-            <details className="mobile-group" style={{ marginTop: 12 }}>
-              <summary className="mobile-summary" aria-label="My Craft (mobile)">
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
-                  <IconCraft />
+            <button className="sidebar-close" onClick={() => setOpen(false)} aria-label="Close menu">
+              <IconClose />
+            </button>
+          </header>
+
+          <nav className="mobile-nav" aria-label="Mobile Primary">
+            <Link href="/" onClick={() => setOpen(false)} className={`mobile-link ${isActive(pathname, '/') ? 'is-active' : ''}`}>
+              <span className="mobile-icon">
+                <IconHome />
+              </span>
+              <span>Home</span>
+            </Link>
+
+            <details className="mobile-group">
+              <summary className="mobile-summary" aria-label="My Craft mobile menu">
+                <span>
+                  <span className="mobile-icon">
+                    <IconCraft />
+                  </span>
                   <span>My Craft</span>
                 </span>
                 <span aria-hidden="true" className="chev">
@@ -150,20 +202,21 @@ export default function Header() {
                 </span>
               </summary>
               <div className="mobile-sub">
-                <Link href="/stories-on-a-plate" onClick={() => setOpen(false)}>
+                <Link href="/stories-on-a-plate" onClick={() => setOpen(false)} className={isActive(pathname, '/stories-on-a-plate') ? 'is-active' : ''}>
                   Stories on a Plate
                 </Link>
-                <Link href="/in-the-glass" onClick={() => setOpen(false)}>
+                <Link href="/in-the-glass" onClick={() => setOpen(false)} className={isActive(pathname, '/in-the-glass') ? 'is-active' : ''}>
                   In the Glass
                 </Link>
               </div>
             </details>
 
-            {/* Learn More (collapsible) */}
-            <details className="mobile-group" style={{ marginTop: 12 }}>
-              <summary className="mobile-summary" aria-label="Learn More (mobile)">
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
-                  <IconLearn />
+            <details className="mobile-group">
+              <summary className="mobile-summary" aria-label="Learn More mobile menu">
+                <span>
+                  <span className="mobile-icon">
+                    <IconLearn />
+                  </span>
                   <span>Learn More</span>
                 </span>
                 <span aria-hidden="true" className="chev">
@@ -171,117 +224,432 @@ export default function Header() {
                 </span>
               </summary>
               <div className="mobile-sub">
-                <Link href="/press-release" onClick={() => setOpen(false)}>
+                <Link href="/press-release" onClick={() => setOpen(false)} className={isActive(pathname, '/press-release') ? 'is-active' : ''}>
                   Press Release
                 </Link>
-                <Link href="/food-ethos" onClick={() => setOpen(false)}>
+                <Link href="/food-ethos" onClick={() => setOpen(false)} className={isActive(pathname, '/food-ethos') ? 'is-active' : ''}>
                   Food Ethos
                 </Link>
-                <Link href="/off-duty" onClick={() => setOpen(false)}>
+                <Link href="/off-duty" onClick={() => setOpen(false)} className={isActive(pathname, '/off-duty') ? 'is-active' : ''}>
                   Off Duty
                 </Link>
-                <Link href="/myrecipebook" onClick={() => setOpen(false)}>
+                <Link href="/myrecipebook" onClick={() => setOpen(false)} className={isActive(pathname, '/myrecipebook') ? 'is-active' : ''}>
                   My Recipe Book
                 </Link>
               </div>
             </details>
 
-            {/* Shop */}
-            <div style={{ marginTop: 12 }}>
-              <Link href="/shop" onClick={() => setOpen(false)}>
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
-                  <IconShop />
-                  <span>Shop</span>
-                </span>
-              </Link>
-            </div>
+            <Link href="/shop" onClick={() => setOpen(false)} className={`mobile-link ${isActive(pathname, '/shop') ? 'is-active' : ''}`}>
+              <span className="mobile-icon">
+                <IconShop />
+              </span>
+              <span>Shop</span>
+            </Link>
           </nav>
 
-          <div style={{ padding: 16, display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          <div className="sidebar-bottom">
             <ThemeToggle />
-            <button className="btn" onClick={() => setOpen(false)}>
+            <button className="btn sidebar-bottom-close" onClick={() => setOpen(false)}>
               Close
             </button>
           </div>
         </div>
       </aside>
 
-      {/* Scoped CSS only for nav groups (kept inside this file per scope rules) */}
       <style jsx>{`
+        .header-upgrade {
+          isolation: isolate;
+        }
+
+        .brand-upgrade {
+          display: inline-flex;
+          align-items: center;
+          gap: 10px;
+          text-decoration: none;
+        }
+
+        .brand-mark {
+          width: 34px;
+          height: 34px;
+          border-radius: 12px;
+          display: inline-grid;
+          place-items: center;
+          color: #171d1f;
+          font-size: 12px;
+          font-weight: 950;
+          letter-spacing: -0.04em;
+          background: linear-gradient(135deg, #f0b94a, #d6a13a);
+          box-shadow: 0 12px 28px rgba(11, 15, 16, 0.16);
+          border: 1px solid rgba(155, 106, 32, 0.24);
+        }
+
+        .brand-copy {
+          display: grid;
+          line-height: 1.05;
+        }
+
+        .brand-name {
+          color: inherit;
+          font-size: 13px;
+          font-weight: 900;
+          letter-spacing: -0.02em;
+        }
+
+        .brand-meta {
+          margin-top: 3px;
+          color: rgba(23, 29, 31, 0.58);
+          font-size: 10px;
+          font-weight: 800;
+          letter-spacing: 0.12em;
+          text-transform: uppercase;
+        }
+
+        .nav-upgrade {
+          align-items: center;
+          gap: 8px;
+        }
+
+        .nav-link-upgrade {
+          position: relative;
+          display: inline-flex;
+          align-items: center;
+          gap: 8px;
+          min-height: 38px;
+          padding: 0 11px;
+          border-radius: 999px;
+          text-decoration: none;
+          color: rgba(23, 29, 31, 0.78);
+          transition: transform 160ms ease, background 160ms ease, color 160ms ease, box-shadow 160ms ease;
+        }
+
+        .nav-link-upgrade:hover,
+        .nav-link-upgrade.is-active,
+        .nav-group[open] > .nav-link-upgrade {
+          color: #171d1f;
+          background: rgba(214, 161, 58, 0.12);
+          box-shadow: inset 0 0 0 1px rgba(214, 161, 58, 0.18);
+          transform: translateY(-1px);
+        }
+
+        .nav-link-upgrade.is-active::after {
+          content: '';
+          position: absolute;
+          left: 18px;
+          right: 18px;
+          bottom: -7px;
+          height: 2px;
+          border-radius: 999px;
+          background: linear-gradient(90deg, #9b6a20, #f0b94a);
+          box-shadow: 0 0 12px rgba(255, 200, 90, 0.5);
+        }
+
+        .nav-icon {
+          display: inline-flex;
+          color: #9b6a20;
+        }
+
+        .nav-arrow {
+          font-size: 10px;
+          color: rgba(23, 29, 31, 0.5);
+          transition: transform 160ms ease;
+        }
+
+        .nav-group[open] .nav-arrow {
+          transform: rotate(180deg);
+        }
+
         .nav-group {
           position: relative;
           display: inline-block;
         }
+
         .nav-group > summary {
           list-style: none;
           cursor: pointer;
         }
+
         .nav-group > summary::-webkit-details-marker {
           display: none;
         }
 
         .nav-submenu {
           position: absolute;
-          top: calc(100% + 10px);
+          top: calc(100% + 12px);
           left: 0;
-          min-width: 220px;
+          min-width: 238px;
           display: flex;
           flex-direction: column;
-          gap: 10px;
-          padding: 12px 14px;
-          border-radius: 14px;
-          background: rgba(255, 255, 255, 0.92);
-          backdrop-filter: blur(10px);
-          box-shadow: 0 14px 50px rgba(0, 0, 0, 0.18);
+          gap: 6px;
+          padding: 10px;
+          border-radius: 18px;
+          background:
+            radial-gradient(circle at top right, rgba(240, 185, 74, 0.14), transparent 36%),
+            rgba(255, 255, 255, 0.94);
+          backdrop-filter: blur(16px);
+          border: 1px solid rgba(214, 161, 58, 0.18);
+          box-shadow: 0 22px 70px rgba(11, 15, 16, 0.18);
           z-index: 999999;
-        }
-        .nav-submenu a {
-          text-decoration: none;
-          white-space: nowrap;
+          animation: menuDrop 170ms ease both;
         }
 
-        /* Mobile collapsible groups */
-        .mobile-group > summary {
-          list-style: none;
+        .nav-submenu a {
+          display: flex;
+          align-items: center;
+          gap: 9px;
+          text-decoration: none;
+          white-space: nowrap;
+          color: rgba(23, 29, 31, 0.72);
+          font-size: 13px;
+          font-weight: 800;
+          padding: 10px 11px;
+          border-radius: 12px;
+          transition: background 160ms ease, color 160ms ease, transform 160ms ease;
+        }
+
+        .nav-submenu a:hover,
+        .nav-submenu a.is-active {
+          color: #171d1f;
+          background: rgba(214, 161, 58, 0.13);
+          transform: translateX(2px);
+        }
+
+        .header-actions-upgrade {
+          align-items: center;
+        }
+
+        .nav-toggle-upgrade {
+          display: inline-flex;
+          align-items: center;
+          gap: 8px;
+          border-radius: 999px;
+        }
+
+        .sidebar-upgrade {
+          background: rgba(11, 15, 16, 0.42);
+          backdrop-filter: blur(10px);
+        }
+
+        .sidebar-panel {
+          min-height: 100vh;
+          width: min(390px, 88vw);
+          margin-left: auto;
+          background:
+            radial-gradient(circle at top right, rgba(240, 185, 74, 0.18), transparent 30%),
+            linear-gradient(145deg, rgba(255, 255, 255, 0.98), rgba(245, 240, 230, 0.94));
+          box-shadow: -30px 0 90px rgba(11, 15, 16, 0.24);
+          border-left: 1px solid rgba(214, 161, 58, 0.2);
+          display: grid;
+          grid-template-rows: auto 1fr auto;
+          transform: translateX(18px);
+          animation: sidebarIn 220ms ease both;
+        }
+
+        .sidebar-head {
+          padding: 18px;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 14px;
+          border-bottom: 1px solid rgba(214, 161, 58, 0.16);
+        }
+
+        .sidebar-brand {
+          display: inline-flex;
+          align-items: center;
+          gap: 10px;
+          text-decoration: none;
+          color: #171d1f;
+        }
+
+        .sidebar-brand strong {
+          display: block;
+          font-size: 14px;
+          line-height: 1.05;
+          letter-spacing: -0.02em;
+        }
+
+        .sidebar-brand small {
+          display: block;
+          margin-top: 3px;
+          color: rgba(23, 29, 31, 0.58);
+          font-size: 10px;
+          font-weight: 800;
+          letter-spacing: 0.12em;
+          text-transform: uppercase;
+        }
+
+        .sidebar-close {
+          width: 38px;
+          height: 38px;
+          border: 1px solid rgba(214, 161, 58, 0.18);
+          border-radius: 14px;
+          background: rgba(255, 255, 255, 0.76);
+          color: #171d1f;
+          display: inline-grid;
+          place-items: center;
           cursor: pointer;
+          box-shadow: 0 12px 30px rgba(11, 15, 16, 0.1);
         }
-        .mobile-group > summary::-webkit-details-marker {
-          display: none;
+
+        .mobile-nav {
+          padding: 16px;
+          display: grid;
+          gap: 10px;
+          align-content: start;
         }
+
+        .mobile-link,
         .mobile-summary {
+          min-height: 48px;
           display: flex;
           align-items: center;
           justify-content: space-between;
           gap: 12px;
-          padding: 10px 2px;
-          user-select: none;
+          padding: 0 13px;
+          border-radius: 16px;
+          text-decoration: none;
+          color: rgba(23, 29, 31, 0.78);
+          background: rgba(255, 255, 255, 0.58);
+          border: 1px solid rgba(214, 161, 58, 0.14);
+          font-size: 14px;
+          font-weight: 900;
+          transition: background 160ms ease, color 160ms ease, transform 160ms ease;
         }
+
+        .mobile-link:hover,
+        .mobile-link.is-active,
+        .mobile-summary:hover,
+        .mobile-group[open] .mobile-summary {
+          color: #171d1f;
+          background: rgba(214, 161, 58, 0.14);
+          transform: translateX(-2px);
+        }
+
+        .mobile-summary > span:first-child,
+        .mobile-link {
+          align-items: center;
+        }
+
+        .mobile-summary > span:first-child {
+          display: inline-flex;
+          gap: 10px;
+        }
+
+        .mobile-icon {
+          width: 28px;
+          height: 28px;
+          border-radius: 10px;
+          display: inline-grid;
+          place-items: center;
+          color: #9b6a20;
+          background: rgba(240, 185, 74, 0.14);
+        }
+
+        .mobile-group > summary {
+          list-style: none;
+          cursor: pointer;
+        }
+
+        .mobile-group > summary::-webkit-details-marker {
+          display: none;
+        }
+
         .mobile-sub {
-          padding-left: 14px;
+          margin-top: 8px;
+          padding: 8px;
           display: flex;
           flex-direction: column;
           gap: 6px;
-          padding-bottom: 6px;
+          border-radius: 16px;
+          background: rgba(255, 255, 255, 0.48);
+          border: 1px solid rgba(214, 161, 58, 0.12);
         }
+
+        .mobile-sub a {
+          display: block;
+          text-decoration: none;
+          color: rgba(23, 29, 31, 0.7);
+          font-size: 13px;
+          font-weight: 800;
+          padding: 10px 12px;
+          border-radius: 12px;
+        }
+
+        .mobile-sub a:hover,
+        .mobile-sub a.is-active {
+          color: #171d1f;
+          background: rgba(214, 161, 58, 0.13);
+        }
+
         .chev {
           opacity: 0.75;
           transition: transform 180ms ease;
         }
+
         details[open] .chev {
           transform: rotate(180deg);
         }
+
+        .sidebar-bottom {
+          padding: 16px;
+          display: flex;
+          gap: 10px;
+          flex-wrap: wrap;
+          border-top: 1px solid rgba(214, 161, 58, 0.16);
+        }
+
+        .sidebar-bottom-close {
+          border-radius: 999px;
+        }
+
+        @keyframes menuDrop {
+          from {
+            opacity: 0;
+            transform: translateY(-6px) scale(0.98);
+          }
+          to {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+          }
+        }
+
+        @keyframes sidebarIn {
+          from {
+            opacity: 0;
+            transform: translateX(34px);
+          }
+          to {
+            opacity: 1;
+            transform: translateX(0);
+          }
+        }
+
+        @media (max-width: 760px) {
+          .brand-meta {
+            display: none;
+          }
+
+          .brand-mark {
+            width: 32px;
+            height: 32px;
+          }
+        }
       `}</style>
 
-      {/* Global overrides to prevent dropdown clipping by header overflow */}
       <style jsx global>{`
         .site-header,
         .site-header__inner,
         .nav-desktop {
           overflow: visible !important;
         }
+
         .site-header {
           position: relative;
           z-index: 9999;
+        }
+
+        .sidebar {
+          z-index: 99999;
         }
       `}</style>
     </>
