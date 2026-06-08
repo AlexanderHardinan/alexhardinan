@@ -65,15 +65,15 @@ export default function StoriesOnAPlate() {
     { src: '/stories/pumpkin-veloute.png', caption: 'Northern Coconut Pumpkin Velouté — coconut cream, Thai pumpkin, basil foam.' },
   ];
 
-  const featured = stories.slice(0, 4);
-  const archive = stories.slice(4);
+  const featured = stories.slice(0, 5);
+  const collection = stories.slice(5);
 
   return (
     <RevealOnScroll>
       <main className="stories-page">
         <section className="stories-hero">
-          <div className="stories-hero__glass">
-            <p className="stories-hero__eyebrow">Culinary Editorial</p>
+          <div className="stories-hero__content">
+            <p className="stories-hero__eyebrow">Culinary Editorial Gallery</p>
             <h1 className="stories-hero__title">
               Stories
               <span>on a Plate</span>
@@ -82,53 +82,69 @@ export default function StoriesOnAPlate() {
               Each dish tells a story — a memory, a moment, a passion captured in flavor.
             </p>
           </div>
+
+          <div className="stories-hero__stats" aria-label="Collection overview">
+            <span>{stories.length} Plates</span>
+            <span>Editorial Archive</span>
+            <span>Fine Dining Portfolio</span>
+          </div>
         </section>
 
-        <section className="featured-showcase" aria-label="Featured Stories">
-          <article className="hero-card hero-card--large">
-            <div className="hero-card__media">
+        <section className="bento-showcase" aria-label="Featured editorial dishes">
+          <article className="showcase-card showcase-card--large">
+            <div className="showcase-media">
               <ImageCard src={featured[0].src} alt="Featured Story 1" />
             </div>
-            <div className="caption-panel">
-              <span className="caption-number">01</span>
-              <p className="caption-text caption-text--large">{featured[0].caption}</p>
+            <div className="floating-caption">
+              <span className="caption-index">01</span>
+              <p>{featured[0].caption}</p>
             </div>
           </article>
 
-          <div className="hero-stack">
-            {featured.slice(1).map((item, index) => (
-              <article key={item.src} className="hero-card">
-                <div className="hero-card__media">
-                  <ImageCard src={item.src} alt={`Featured Story ${index + 2}`} />
-                </div>
-                <div className="caption-panel">
-                  <span className="caption-number">{String(index + 2).padStart(2, '0')}</span>
-                  <p className="caption-text">{item.caption}</p>
-                </div>
-              </article>
-            ))}
-          </div>
+          <article className="showcase-card showcase-card--tall">
+            <div className="showcase-media">
+              <ImageCard src={featured[1].src} alt="Featured Story 2" />
+            </div>
+            <div className="floating-caption">
+              <span className="caption-index">02</span>
+              <p>{featured[1].caption}</p>
+            </div>
+          </article>
+
+          {featured.slice(2).map((item, index) => (
+            <article key={item.src} className="showcase-card">
+              <div className="showcase-media">
+                <ImageCard src={item.src} alt={`Featured Story ${index + 3}`} />
+              </div>
+              <div className="floating-caption">
+                <span className="caption-index">{String(index + 3).padStart(2, '0')}</span>
+                <p>{item.caption}</p>
+              </div>
+            </article>
+          ))}
         </section>
 
-        <section className="archive-board">
-          <div className="archive-board__head">
+        <section className="collection-panel">
+          <div className="collection-head">
             <div>
-              <p className="archive-board__eyebrow">Visual Archive</p>
-              <h2 className="archive-board__title">The Collection</h2>
+              <p className="collection-eyebrow">Discover Board</p>
+              <h2 className="collection-title">The Collection</h2>
             </div>
-            <p className="archive-board__note">
+            <p className="collection-note">
+              A light-theme editorial discovery board built for full image viewing, premium visual storytelling,
+              and clear dish captions.
             </p>
           </div>
 
-          <div className="masonry-board">
-            {archive.map((item, index) => (
-              <article key={`${item.src}-${index}`} className="masonry-card">
-                <div className="masonry-card__media">
-                  <ImageCard src={item.src} alt={`Story ${index + 5}`} />
+          <div className="masonry-layout">
+            {collection.map((item, index) => (
+              <article key={`${item.src}-${index}`} className="portfolio-card">
+                <div className="portfolio-media">
+                  <ImageCard src={item.src} alt={`Story ${index + 6}`} />
                 </div>
-                <div className="caption-panel caption-panel--masonry">
-                  <span className="caption-number">{String(index + 5).padStart(2, '0')}</span>
-                  <p className="caption-text">{item.caption}</p>
+                <div className="floating-caption floating-caption--static">
+                  <span className="caption-index">{String(index + 6).padStart(2, '0')}</span>
+                  <p>{item.caption}</p>
                 </div>
               </article>
             ))}
@@ -155,25 +171,27 @@ export default function StoriesOnAPlate() {
 
         <style jsx>{`
           .stories-page {
-            width: min(1320px, calc(100% - 32px));
+            width: min(1360px, calc(100% - 32px));
             margin: 0 auto;
             padding: 112px 0 64px;
+            color: #171d1f;
           }
 
           .stories-hero {
             position: relative;
             overflow: hidden;
-            min-height: clamp(320px, 42vw, 560px);
+            min-height: clamp(360px, 42vw, 620px);
             display: grid;
-            place-items: center;
+            align-items: center;
+            padding: clamp(28px, 5vw, 72px);
             margin-bottom: 24px;
-            border-radius: 36px;
+            border-radius: 38px;
             border: 1px solid rgba(214, 161, 58, 0.22);
             background:
-              radial-gradient(circle at 16% 18%, rgba(240, 185, 74, 0.24), transparent 34%),
-              radial-gradient(circle at 86% 26%, rgba(255, 200, 90, 0.18), transparent 30%),
-              linear-gradient(135deg, rgba(255, 255, 255, 0.96), rgba(245, 240, 230, 0.8));
-            box-shadow: 0 32px 90px rgba(11, 15, 16, 0.13);
+              radial-gradient(circle at 14% 10%, rgba(240, 185, 74, 0.22), transparent 34%),
+              radial-gradient(circle at 82% 24%, rgba(255, 200, 90, 0.16), transparent 30%),
+              linear-gradient(135deg, rgba(255, 255, 255, 0.98), rgba(245, 240, 230, 0.82));
+            box-shadow: 0 34px 100px rgba(11, 15, 16, 0.12);
           }
 
           .stories-hero::before {
@@ -181,7 +199,7 @@ export default function StoriesOnAPlate() {
             position: absolute;
             inset: 22px;
             border-radius: 30px;
-            border: 1px solid rgba(214, 161, 58, 0.16);
+            border: 1px solid rgba(214, 161, 58, 0.14);
             pointer-events: none;
           }
 
@@ -198,133 +216,164 @@ export default function StoriesOnAPlate() {
               rgba(214, 161, 58, 0.08),
               transparent
             );
-            animation: storySpin 26s linear infinite;
+            animation: ambientSpin 28s linear infinite;
             pointer-events: none;
           }
 
-          .stories-hero__glass {
+          .stories-hero__content {
             position: relative;
             z-index: 1;
-            width: min(960px, calc(100% - 40px));
-            padding: clamp(28px, 5vw, 64px);
-            border-radius: 30px;
-            text-align: center;
-            background: rgba(255, 255, 255, 0.56);
-            border: 1px solid rgba(214, 161, 58, 0.18);
-            backdrop-filter: blur(18px);
-            box-shadow: 0 26px 80px rgba(11, 15, 16, 0.1);
+            max-width: 980px;
           }
 
           .stories-hero__eyebrow,
-          .archive-board__eyebrow {
-            margin: 0 0 12px;
+          .collection-eyebrow {
+            margin: 0 0 14px;
             color: #9b6a20;
             font-size: 11px;
             font-weight: 950;
-            letter-spacing: 0.18em;
+            letter-spacing: 0.2em;
             text-transform: uppercase;
           }
 
           .stories-hero__title {
             margin: 0;
-            color: #111;
-            font-size: clamp(62px, 11vw, 148px);
-            line-height: 0.78;
-            letter-spacing: -0.09em;
+            max-width: 1040px;
+            font-size: clamp(70px, 12vw, 172px);
+            line-height: 0.76;
+            letter-spacing: -0.095em;
             text-transform: uppercase;
+            color: #111;
           }
 
           .stories-hero__title span {
             display: block;
-            margin-top: 12px;
-            font-size: clamp(38px, 6vw, 92px);
+            margin-top: 16px;
+            font-size: clamp(40px, 6.5vw, 98px);
+            line-height: 0.88;
             font-weight: 700;
-            letter-spacing: -0.07em;
+            letter-spacing: -0.075em;
             text-transform: none;
           }
 
           .stories-hero__subtitle {
             max-width: 680px;
-            margin: 28px auto 0;
-            color: rgba(23, 29, 31, 0.68);
-            font-size: clamp(15px, 1.4vw, 18px);
-            line-height: 1.7;
+            margin: 32px 0 0;
+            color: rgba(23, 29, 31, 0.66);
+            font-size: clamp(15px, 1.5vw, 19px);
+            line-height: 1.72;
           }
 
-          .featured-showcase {
+          .stories-hero__stats {
+            position: relative;
+            z-index: 1;
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-top: 34px;
+          }
+
+          .stories-hero__stats span {
+            display: inline-flex;
+            align-items: center;
+            min-height: 38px;
+            padding: 0 14px;
+            border-radius: 999px;
+            border: 1px solid rgba(214, 161, 58, 0.2);
+            background: rgba(255, 255, 255, 0.64);
+            backdrop-filter: blur(12px);
+            color: rgba(23, 29, 31, 0.7);
+            font-size: 12px;
+            font-weight: 850;
+          }
+
+          .bento-showcase {
             display: grid;
-            grid-template-columns: minmax(0, 1.42fr) minmax(300px, 0.58fr);
+            grid-template-columns: 1.35fr 0.75fr 0.9fr;
             gap: 24px;
             align-items: start;
             margin-bottom: 24px;
           }
 
-          .hero-stack {
-            display: grid;
-            gap: 24px;
-          }
-
-          .hero-card,
-          .masonry-card,
-          .archive-board,
+          .showcase-card,
+          .portfolio-card,
+          .collection-panel,
           .explore-block {
             position: relative;
-            overflow: visible;
-            background: rgba(255, 255, 255, 0.76);
             border: 1px solid rgba(214, 161, 58, 0.18);
-            box-shadow: 0 20px 64px rgba(11, 15, 16, 0.11);
-            backdrop-filter: blur(14px);
+            background: rgba(255, 255, 255, 0.74);
+            box-shadow: 0 22px 70px rgba(11, 15, 16, 0.11);
+            backdrop-filter: blur(16px);
           }
 
-          .hero-card,
-          .masonry-card {
-            border-radius: 30px;
+          .showcase-card,
+          .portfolio-card {
+            overflow: visible;
+            border-radius: 32px;
             transition:
               transform 220ms ease,
               box-shadow 220ms ease,
               border-color 220ms ease;
           }
 
-          .hero-card:hover,
-          .masonry-card:hover {
-            transform: translateY(-4px);
+          .showcase-card:hover,
+          .portfolio-card:hover {
+            transform: translateY(-5px);
             border-color: rgba(214, 161, 58, 0.36);
-            box-shadow: 0 34px 86px rgba(11, 15, 16, 0.16);
+            box-shadow: 0 36px 94px rgba(11, 15, 16, 0.16);
           }
 
-          .hero-card__media,
-          .masonry-card__media {
+          .showcase-card--large {
+            grid-row: span 2;
+            border-radius: 38px;
+          }
+
+          .showcase-card--tall {
+            margin-top: 72px;
+          }
+
+          .showcase-media,
+          .portfolio-media {
             width: 100%;
             overflow: visible;
-            border-radius: 30px 30px 0 0;
+            border-radius: inherit;
             background:
-              radial-gradient(circle at 20% 0%, rgba(240, 185, 74, 0.12), transparent 34%),
-              rgba(245, 240, 230, 0.5);
+              radial-gradient(circle at 22% 0%, rgba(240, 185, 74, 0.12), transparent 34%),
+              rgba(245, 240, 230, 0.45);
           }
 
-          .hero-card--large {
-            border-radius: 36px;
+          .showcase-media {
+            padding: 12px;
           }
 
-          .hero-card--large .hero-card__media {
-            border-radius: 36px 36px 0 0;
+          .portfolio-media {
+            padding: 10px;
           }
 
-          .caption-panel {
-            padding: clamp(16px, 2vw, 24px);
-          }
-
-          .caption-panel--masonry {
+          .floating-caption {
+            position: relative;
+            z-index: 2;
+            width: calc(100% - 28px);
+            margin: -6px auto 14px;
             padding: 16px;
+            border-radius: 22px;
+            border: 1px solid rgba(214, 161, 58, 0.18);
+            background: rgba(255, 255, 255, 0.82);
+            backdrop-filter: blur(16px);
+            box-shadow: 0 16px 42px rgba(11, 15, 16, 0.1);
           }
 
-          .caption-number {
+          .floating-caption--static {
+            margin: -4px auto 14px;
+          }
+
+          .caption-index {
             display: inline-flex;
             align-items: center;
             justify-content: center;
             height: 28px;
             min-width: 42px;
-            margin-bottom: 12px;
+            margin-bottom: 10px;
             padding: 0 11px;
             border-radius: 999px;
             color: #171d1f;
@@ -335,7 +384,7 @@ export default function StoriesOnAPlate() {
             letter-spacing: 0.08em;
           }
 
-          .caption-text {
+          .floating-caption p {
             margin: 0;
             color: rgba(23, 29, 31, 0.84);
             font-size: 13.5px;
@@ -347,46 +396,41 @@ export default function StoriesOnAPlate() {
             white-space: normal;
           }
 
-          .caption-text--large {
-            font-size: clamp(15px, 1.4vw, 18px);
-            line-height: 1.72;
+          .collection-panel {
+            border-radius: 38px;
+            padding: clamp(16px, 3vw, 34px);
           }
 
-          .archive-board {
-            border-radius: 36px;
-            padding: clamp(16px, 3vw, 32px);
-          }
-
-          .archive-board__head {
+          .collection-head {
             display: grid;
-            grid-template-columns: minmax(0, 0.8fr) minmax(260px, 0.52fr);
-            gap: 20px;
+            grid-template-columns: minmax(0, 0.82fr) minmax(260px, 0.48fr);
+            gap: 24px;
             align-items: end;
-            margin-bottom: 28px;
+            margin-bottom: 30px;
           }
 
-          .archive-board__title {
+          .collection-title {
             margin: 0;
             color: #171d1f;
-            font-size: clamp(38px, 5vw, 78px);
+            font-size: clamp(40px, 5vw, 82px);
             line-height: 0.92;
-            letter-spacing: -0.08em;
+            letter-spacing: -0.085em;
           }
 
-          .archive-board__note {
+          .collection-note {
             margin: 0;
             color: rgba(23, 29, 31, 0.62);
             font-size: 14px;
-            line-height: 1.7;
+            line-height: 1.72;
             text-align: right;
           }
 
-          .masonry-board {
+          .masonry-layout {
             columns: 3 310px;
             column-gap: 24px;
           }
 
-          .masonry-card {
+          .portfolio-card {
             display: inline-block;
             width: 100%;
             margin: 0 0 24px;
@@ -394,25 +438,28 @@ export default function StoriesOnAPlate() {
             page-break-inside: avoid;
           }
 
-          :global(.hero-card__media .image-card),
-          :global(.masonry-card__media .image-card) {
-            border-radius: inherit;
+          :global(.showcase-media .image-card),
+          :global(.portfolio-media .image-card) {
+            width: 100% !important;
+            border-radius: inherit !important;
+            overflow: visible !important;
+            background: transparent !important;
             box-shadow: none !important;
           }
 
-          :global(.hero-card__media img),
-          :global(.masonry-card__media img) {
+          :global(.showcase-media img),
+          :global(.portfolio-media img) {
             width: 100% !important;
             height: auto !important;
             object-fit: contain !important;
             display: block !important;
-            border-radius: inherit;
+            border-radius: 24px !important;
           }
 
           .explore-block {
             margin-top: 24px;
             padding: 26px;
-            border-radius: 32px;
+            border-radius: 34px;
             text-align: center;
             background:
               radial-gradient(circle at top right, rgba(240, 185, 74, 0.13), transparent 34%),
@@ -433,66 +480,68 @@ export default function StoriesOnAPlate() {
             flex-wrap: wrap;
           }
 
-          @keyframes storySpin {
+          @keyframes ambientSpin {
             to {
               transform: rotate(360deg);
             }
           }
 
-          @media (max-width: 1080px) {
-            .featured-showcase {
+          @media (max-width: 1120px) {
+            .bento-showcase {
+              grid-template-columns: 1fr 1fr;
+            }
+
+            .showcase-card--large {
+              grid-column: span 2;
+              grid-row: auto;
+            }
+
+            .showcase-card--tall {
+              margin-top: 0;
+            }
+
+            .collection-head {
               grid-template-columns: 1fr;
             }
 
-            .hero-stack {
-              grid-template-columns: repeat(3, minmax(0, 1fr));
-            }
-
-            .archive-board__head {
-              grid-template-columns: 1fr;
-            }
-
-            .archive-board__note {
+            .collection-note {
               text-align: left;
             }
           }
 
-          @media (max-width: 780px) {
+          @media (max-width: 760px) {
             .stories-page {
-              width: min(100% - 24px, 1320px);
+              width: min(100% - 24px, 1360px);
               padding-top: 96px;
             }
 
             .stories-hero,
-            .archive-board {
-              border-radius: 26px;
+            .collection-panel {
+              border-radius: 28px;
             }
 
-            .stories-hero__glass {
-              border-radius: 24px;
+            .stories-hero {
+              min-height: 420px;
             }
 
-            .hero-stack {
+            .bento-showcase {
               grid-template-columns: 1fr;
             }
 
-            .hero-card,
-            .masonry-card {
-              border-radius: 24px;
+            .showcase-card--large {
+              grid-column: auto;
             }
 
-            .hero-card__media,
-            .masonry-card__media,
-            .hero-card--large .hero-card__media {
-              border-radius: 24px 24px 0 0;
+            .showcase-card,
+            .portfolio-card {
+              border-radius: 26px;
             }
 
-            .masonry-board {
+            .masonry-layout {
               columns: 1;
             }
 
-            .caption-text,
-            .caption-text--large {
+            .floating-caption p {
               font-size: 13.5px;
               line-height: 1.72;
             }
