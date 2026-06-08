@@ -476,7 +476,6 @@ export default function SinglePost({ params }: { params: { slug: string } }) {
                   control and profitability optimization.
                 </p>
 
-                <h2>SEO FAQ</h2>
                 <h3>What is a recipe management system?</h3>
                 <p>
                   A recipe management system tracks ingredients, cost, yield, calories, and pricing while integrating
@@ -498,19 +497,6 @@ export default function SinglePost({ params }: { params: { slug: string } }) {
                 <h3>Is this suitable for restaurants and hotels?</h3>
                 <p>Yes. Phase 4 is designed for restaurants, hotels, and commercial kitchens of all sizes.</p>
 
-                <h2>Primary SEO Keywords</h2>
-                <p>
-                  recipe management system • restaurant inventory management • food cost control software • restaurant
-                  waste management system • kitchen stock tracking • recipe costing software • real-time inventory
-                  tracking • restaurant dashboard analytics
-                </p>
-
-                <h2>Secondary / Long-Tail Keywords</h2>
-                <p>
-                  recipe and inventory management software • restaurant sales and waste tracking • food waste cost
-                  calculation system • kitchen inventory deduction automation • recipe SKU management • restaurant par
-                  stock tracking • live food inventory dashboard • commercial kitchen management system
-                </p>
 
                 {/* optional: your “Facebook SEO Post” placeholder can be added later */}
               </>
