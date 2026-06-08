@@ -1,3 +1,4 @@
+// app/page.tsx
 'use client';
 
 import { useEffect } from 'react';
@@ -9,6 +10,21 @@ import { Swiper, SwiperSlide } from 'swiper/react';
 import { Autoplay, Pagination } from 'swiper/modules';
 import 'swiper/css';
 import 'swiper/css/pagination';
+
+const globalCountries = [
+  { name: 'Thailand', x: 76, y: 56 },
+  { name: 'Saudi Arabia', x: 58, y: 50 },
+  { name: 'Philippines', x: 82, y: 58 },
+  { name: 'Singapore', x: 76, y: 63 },
+  { name: 'Malaysia', x: 75, y: 61 },
+  { name: 'UAE', x: 62, y: 52 },
+  { name: 'Qatar', x: 60, y: 51 },
+  { name: 'United Kingdom', x: 46, y: 35 },
+  { name: 'Germany', x: 50, y: 37 },
+  { name: 'Japan', x: 86, y: 43 },
+  { name: 'Australia', x: 82, y: 76 },
+  { name: 'United States', x: 21, y: 41 },
+];
 
 export default function Page() {
   useEffect(() => {
@@ -151,6 +167,85 @@ export default function Page() {
               </div>
             </section>
 
+            {/* ===== GLOBAL PRESENCE PANEL ===== */}
+            <section className="panel fade-up global-presence" aria-label="Global Presence Panel">
+              <div className="panel-head">
+                <h2 className="panel-h2">Global Presence</h2>
+                <p className="panel-lead">
+                  A hospitality and technology footprint connected across countries, cultures, and professional networks.
+                </p>
+              </div>
+
+              <div className="panel-body">
+                <div className="global-presence__shell">
+                  <div className="global-presence__copy fade-right">
+                    <p className="global-presence__kicker">Animated Geo Map</p>
+                    <h3 className="global-presence__title">Countries Mentioned & Highlighted</h3>
+                    <p className="global-presence__text">
+                      This interactive-style map highlights key countries connected to Chef Alex’s hospitality,
+                      gastronomy, leadership, and digital development journey.
+                    </p>
+
+                    <div className="global-presence__stats">
+                      <div>
+                        <strong>12+</strong>
+                        <span>Countries</span>
+                      </div>
+                      <div>
+                        <strong>Global</strong>
+                        <span>Hospitality</span>
+                      </div>
+                      <div>
+                        <strong>Digital</strong>
+                        <span>Development</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="global-presence__map fade-left">
+                    <div className="global-presence__grid" aria-hidden="true" />
+
+                    <svg className="global-map" viewBox="0 0 1000 520" role="img" aria-label="Animated world map">
+                      <path
+                        className="global-map__land"
+                        d="M116 190l58-42 82 18 26 57-42 56-92-10-52-42zM306 148l103-54 97 22 34 69-71 74-112-9-60-49zM524 154l78-60 92 24 46 63-44 78-99 8-74-44zM714 200l76-36 96 28 36 68-38 66-96 15-68-55zM194 320l91-24 65 45-16 70-78 29-77-44zM565 302l75-21 58 46-21 80-84 18-51-58zM778 360l91-20 60 48-31 70-86 24-66-47z"
+                      />
+                      <path className="global-map__route global-map__route--one" d="M500 260 C410 150, 260 145, 210 205" />
+                      <path className="global-map__route global-map__route--two" d="M500 260 C555 155, 675 170, 760 245" />
+                      <path className="global-map__route global-map__route--three" d="M500 260 C590 300, 710 334, 824 392" />
+                      <path className="global-map__route global-map__route--four" d="M500 260 C470 188, 510 156, 550 190" />
+                      <path className="global-map__route global-map__route--five" d="M500 260 C420 290, 310 300, 225 315" />
+
+                      {globalCountries.map((country, index) => (
+                        <g key={country.name} className="global-map__marker">
+                          <title>{country.name}</title>
+                          <circle
+                            className="global-map__pulse"
+                            cx={country.x * 10}
+                            cy={country.y * 5.2}
+                            r="13"
+                            style={{ animationDelay: `${index * 0.16}s` }}
+                          />
+                          <circle
+                            className="global-map__pin"
+                            cx={country.x * 10}
+                            cy={country.y * 5.2}
+                            r="5"
+                          />
+                        </g>
+                      ))}
+                    </svg>
+                  </div>
+                </div>
+
+                <div className="global-presence__countries" aria-label="Highlighted Countries">
+                  {globalCountries.map((country) => (
+                    <span key={country.name}>⌖ {country.name}</span>
+                  ))}
+                </div>
+              </div>
+            </section>
+
             {/* ===== CINEMATIC MP4 (as a panel) ===== */}
             <section className="panel fade-up" aria-label="Cinematic Feature Panel">
               <div className="panel-head">
@@ -223,7 +318,7 @@ export default function Page() {
                     <h3 className="panel-h3">Beyond the Kitchen</h3>
                     <p>
                       Outside of his culinary and managerial pursuits, Chef Alex is also a website designer and data
-                      analyst, driven by curiosity and creativity in digital design and analytics.
+                      analyst, driven by curiosity and creativity and analytics.
                     </p>
                     <p>
                       He is the Founder and President of <strong>Gastronomist International</strong>, a global
@@ -379,6 +474,232 @@ export default function Page() {
           </aside>
         </div>
       </section>
+
+      <style jsx>{`
+        .global-presence {
+          background:
+            radial-gradient(circle at 20% 0%, rgba(240, 185, 74, 0.11), transparent 38%),
+            radial-gradient(circle at 85% 20%, rgba(255, 200, 90, 0.12), transparent 34%),
+            #171d1f;
+          border-color: rgba(185, 130, 35, 0.45);
+          color: #f5f0e6;
+          overflow: hidden;
+        }
+
+        .global-presence :global(.panel-h2),
+        .global-presence :global(.panel-h3) {
+          color: #f5f0e6;
+        }
+
+        .global-presence :global(.panel-lead) {
+          color: #c9bfae;
+        }
+
+        .global-presence__shell {
+          display: grid;
+          grid-template-columns: 0.42fr 0.58fr;
+          gap: 18px;
+          align-items: stretch;
+        }
+
+        .global-presence__copy {
+          border-radius: 18px;
+          border: 1px solid rgba(185, 130, 35, 0.3);
+          background: rgba(37, 43, 45, 0.72);
+          padding: 18px;
+        }
+
+        .global-presence__kicker {
+          margin: 0 0 8px;
+          color: #f0b94a;
+          font-size: 11px;
+          font-weight: 800;
+          letter-spacing: 0.16em;
+          text-transform: uppercase;
+        }
+
+        .global-presence__title {
+          margin: 0 0 10px;
+          color: #f5f0e6;
+          font-size: clamp(20px, 2vw, 28px);
+          line-height: 1.08;
+        }
+
+        .global-presence__text {
+          margin: 0;
+          color: #c9bfae;
+          line-height: 1.7;
+          font-size: 14px;
+        }
+
+        .global-presence__stats {
+          display: grid;
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          gap: 8px;
+          margin-top: 16px;
+        }
+
+        .global-presence__stats div {
+          border-radius: 14px;
+          border: 1px solid rgba(185, 130, 35, 0.28);
+          background: rgba(11, 15, 16, 0.58);
+          padding: 12px;
+        }
+
+        .global-presence__stats strong {
+          display: block;
+          color: #f0b94a;
+          font-size: 18px;
+          line-height: 1;
+        }
+
+        .global-presence__stats span {
+          display: block;
+          margin-top: 5px;
+          color: #c9bfae;
+          font-size: 11px;
+        }
+
+        .global-presence__map {
+          min-height: 330px;
+          position: relative;
+          border-radius: 18px;
+          border: 1px solid rgba(185, 130, 35, 0.3);
+          background:
+            radial-gradient(circle at 50% 50%, rgba(255, 200, 90, 0.1), transparent 35%),
+            #0b0f10;
+          overflow: hidden;
+        }
+
+        .global-presence__grid {
+          position: absolute;
+          inset: 0;
+          background-image:
+            linear-gradient(rgba(214, 161, 58, 0.06) 1px, transparent 1px),
+            linear-gradient(90deg, rgba(214, 161, 58, 0.06) 1px, transparent 1px);
+          background-size: 28px 28px;
+          mask-image: radial-gradient(circle, #000 20%, transparent 80%);
+          animation: globalDrift 16s linear infinite;
+        }
+
+        .global-map {
+          position: absolute;
+          inset: 0;
+          width: 100%;
+          height: 100%;
+          padding: 18px;
+        }
+
+        .global-map__land {
+          fill: rgba(37, 43, 45, 0.96);
+          stroke: rgba(185, 130, 35, 0.55);
+          stroke-width: 1.3;
+        }
+
+        .global-map__route {
+          fill: none;
+          stroke: #d6a13a;
+          stroke-width: 1.5;
+          stroke-dasharray: 8;
+          opacity: 0.74;
+          filter: drop-shadow(0 0 8px #ffc85a);
+          animation: globalDash 4s linear infinite;
+        }
+
+        .global-map__route--two {
+          animation-delay: 0.4s;
+        }
+
+        .global-map__route--three {
+          animation-delay: 0.8s;
+        }
+
+        .global-map__route--four {
+          animation-delay: 1.2s;
+        }
+
+        .global-map__route--five {
+          animation-delay: 1.6s;
+        }
+
+        .global-map__pin {
+          fill: #f0b94a;
+          filter: drop-shadow(0 0 12px #ffc85a);
+        }
+
+        .global-map__pulse {
+          fill: rgba(255, 200, 90, 0.22);
+          transform-box: fill-box;
+          transform-origin: center;
+          animation: globalPulse 2.4s ease-in-out infinite;
+        }
+
+        .global-presence__countries {
+          display: grid;
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+          gap: 8px;
+          margin-top: 12px;
+        }
+
+        .global-presence__countries span {
+          border-radius: 999px;
+          border: 1px solid rgba(185, 130, 35, 0.28);
+          background: rgba(37, 43, 45, 0.7);
+          color: #c9bfae;
+          padding: 9px 10px;
+          font-size: 12px;
+          white-space: nowrap;
+        }
+
+        @keyframes globalPulse {
+          0%,
+          100% {
+            transform: scale(0.65);
+            opacity: 0.5;
+          }
+          50% {
+            transform: scale(1.85);
+            opacity: 0;
+          }
+        }
+
+        @keyframes globalDash {
+          to {
+            stroke-dashoffset: -80;
+          }
+        }
+
+        @keyframes globalDrift {
+          to {
+            transform: translate3d(-28px, -28px, 0);
+          }
+        }
+
+        @media (max-width: 860px) {
+          .global-presence__shell {
+            grid-template-columns: 1fr;
+          }
+
+          .global-presence__map {
+            min-height: 300px;
+          }
+
+          .global-presence__countries {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+          }
+        }
+
+        @media (max-width: 520px) {
+          .global-presence__stats,
+          .global-presence__countries {
+            grid-template-columns: 1fr;
+          }
+
+          .global-presence__map {
+            min-height: 250px;
+          }
+        }
+      `}</style>
     </main>
   );
 }
