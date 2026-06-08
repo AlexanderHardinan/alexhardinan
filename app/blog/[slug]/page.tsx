@@ -93,18 +93,12 @@ const articles: Record<string, Article> = {
       'All activity syncs instantly to the dashboard: recipe trackers, sales records, waste movements, and real-time raw stock value.',
       'Phase 4 transforms kitchen data into actionable operational intelligence, enabling precise cost control and profitability optimization.',
 
-      'SEO FAQ (Ranking Booster)',
       'What is a recipe management system? A recipe management system tracks ingredients, cost, yield, calories, and pricing while integrating directly with inventory and sales data.',
       'How does inventory deduction work? Inventory deducts automatically when a recipe is sold or waste is recorded, keeping stock levels accurate in real time.',
       'Can I track food waste cost? Yes. The system calculates waste cost automatically based on quantity and unit cost.',
       'Does the system support PDF reports? Yes. Recipes, sales, and waste records can be exported in PDF format for documentation and audits.',
       'Is this suitable for restaurants and hotels? Yes. Phase 4 is designed for restaurants, hotels, and commercial kitchens of all sizes.',
 
-      'Primary SEO Keywords',
-      'recipe management system; restaurant inventory management; food cost control software; restaurant waste management system; kitchen stock tracking; recipe costing software; real-time inventory tracking; restaurant dashboard analytics',
-
-      'Secondary / Long-Tail Keywords',
-      'recipe and inventory management software; restaurant sales and waste tracking; food waste cost calculation system; kitchen inventory deduction automation; recipe SKU management; restaurant par stock tracking; live food inventory dashboard; commercial kitchen management system',
     ],
   },
 
