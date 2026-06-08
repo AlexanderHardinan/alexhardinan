@@ -1,6 +1,5 @@
 'use client';
 
-import ImageCard from '../../components/ImageCard';
 import RevealOnScroll from '../../components/RevealOnScroll';
 import Link from 'next/link';
 
@@ -8,6 +7,18 @@ type Story = {
   src: string;
   caption: string;
 };
+
+function StoryImage({ src, alt, eager = false }: { src: string; alt: string; eager?: boolean }) {
+  return (
+    <img
+      src={src}
+      alt={alt}
+      loading={eager ? 'eager' : 'lazy'}
+      decoding="async"
+      className="story-image"
+    />
+  );
+}
 
 export default function StoriesOnAPlate() {
   const stories: Story[] = [
@@ -77,24 +88,24 @@ export default function StoriesOnAPlate() {
           <div className="stories-hero__line" aria-hidden="true" />
         </section>
 
-        <section className="magazine-lead">
-          <article className="magazine-lead__main">
-            <div className="magazine-lead__image">
-              <ImageCard src={stories[0].src} alt="Featured Story 1" />
+        <section className="editorial-feature">
+          <article className="feature-story">
+            <div className="feature-story__image">
+              <StoryImage src={stories[0].src} alt="Featured Story 1" eager />
             </div>
-            <div className="magazine-lead__copy">
+            <div className="feature-story__caption">
               <span className="story-number">01</span>
-              <p className="story-caption">{stories[0].caption}</p>
+              <p className="story-caption story-caption--lead">{stories[0].caption}</p>
             </div>
           </article>
 
-          <div className="magazine-lead__side">
+          <div className="feature-column">
             {stories.slice(1, 3).map((item, i) => (
-              <article key={item.src} className="magazine-side-card">
-                <div className="magazine-side-card__image">
-                  <ImageCard src={item.src} alt={`Featured Story ${i + 2}`} />
+              <article key={item.src} className="side-story">
+                <div className="side-story__image">
+                  <StoryImage src={item.src} alt={`Featured Story ${i + 2}`} />
                 </div>
-                <div className="magazine-side-card__copy">
+                <div className="side-story__caption">
                   <span className="story-number">{String(i + 2).padStart(2, '0')}</span>
                   <p className="story-caption">{item.caption}</p>
                 </div>
@@ -114,14 +125,13 @@ export default function StoriesOnAPlate() {
             </p>
           </div>
 
-          <div className="stories-grid">
+          <div className="stories-masonry">
             {stories.map((item, i) => (
               <article key={`${item.src}-${i}`} className="story-card">
                 <div className="story-card__image">
-                  <ImageCard src={item.src} alt={`Story ${i + 1}`} />
+                  <StoryImage src={item.src} alt={`Story ${i + 1}`} />
                 </div>
-
-                <div className="story-card__content">
+                <div className="story-card__caption">
                   <span className="story-number">{String(i + 1).padStart(2, '0')}</span>
                   <p className="story-caption">{item.caption}</p>
                 </div>
@@ -150,7 +160,7 @@ export default function StoriesOnAPlate() {
 
         <style jsx>{`
           .stories-page {
-            width: min(1260px, calc(100% - 32px));
+            width: min(1280px, calc(100% - 32px));
             margin: 0 auto;
             padding: 112px 0 56px;
           }
@@ -158,13 +168,13 @@ export default function StoriesOnAPlate() {
           .stories-hero {
             position: relative;
             text-align: center;
-            padding: clamp(34px, 6vw, 76px) 18px 34px;
-            margin-bottom: 24px;
-            border-radius: 32px;
+            padding: clamp(38px, 6vw, 82px) 18px 36px;
+            margin-bottom: 28px;
+            border-radius: 34px;
             background:
               radial-gradient(circle at 18% 0%, rgba(240, 185, 74, 0.16), transparent 32%),
               radial-gradient(circle at 86% 18%, rgba(214, 161, 58, 0.12), transparent 28%),
-              rgba(255, 255, 255, 0.72);
+              rgba(255, 255, 255, 0.74);
             border: 1px solid rgba(214, 161, 58, 0.2);
             box-shadow: 0 24px 76px rgba(11, 15, 16, 0.1);
             overflow: hidden;
@@ -196,60 +206,69 @@ export default function StoriesOnAPlate() {
             background: linear-gradient(90deg, transparent, #d6a13a, transparent);
           }
 
-          .magazine-lead {
+          .editorial-feature {
             display: grid;
-            grid-template-columns: minmax(0, 1.25fr) minmax(320px, 0.75fr);
-            gap: 20px;
-            margin-bottom: 24px;
+            grid-template-columns: minmax(0, 1.3fr) minmax(320px, 0.7fr);
+            gap: 24px;
+            margin-bottom: 28px;
+            align-items: start;
           }
 
-          .magazine-lead__main,
-          .magazine-side-card,
+          .feature-story,
+          .side-story,
           .story-card,
           .stories-archive,
           .explore-block {
-            background: rgba(255, 255, 255, 0.82);
+            background: rgba(255, 255, 255, 0.84);
             border: 1px solid rgba(214, 161, 58, 0.18);
             box-shadow: 0 18px 58px rgba(11, 15, 16, 0.1);
             backdrop-filter: blur(12px);
           }
 
-          .magazine-lead__main {
-            border-radius: 30px;
-            overflow: hidden;
+          .feature-story {
+            border-radius: 34px;
+            overflow: visible;
           }
 
-          .magazine-lead__image {
-            width:100%;
-            height:auto;
-            object-fit:contain;
-          }
-
-          .magazine-lead__copy,
-          .magazine-side-card__copy,
-          .story-card__content {
-            padding: 16px;
-          }
-
-          .magazine-lead__side {
+          .feature-column {
             display: grid;
-            gap: 20px;
+            gap: 24px;
           }
 
-          .magazine-side-card {
-            border-radius: 26px;
-            overflow: hidden;
+          .side-story {
+            border-radius: 28px;
+            overflow: visible;
           }
 
-          .magazine-side-card__image {
-            width:100%;
-            height:auto;
-            object-fit:contain;
+          .feature-story__image,
+          .side-story__image,
+          .story-card__image {
+            width: 100%;
+            overflow: visible;
+            background: rgba(245, 240, 230, 0.42);
+          }
+
+          .feature-story__image {
+            border-radius: 34px 34px 0 0;
+          }
+
+          .side-story__image {
+            border-radius: 28px 28px 0 0;
+          }
+
+          .story-card__image {
+            border-radius: 26px 26px 0 0;
+          }
+
+          .feature-story__caption,
+          .side-story__caption,
+          .story-card__caption {
+            padding: 18px;
           }
 
           .stories-archive {
-            border-radius: 32px;
-            padding: clamp(16px, 3vw, 28px);
+            border-radius: 34px;
+            padding: clamp(16px, 3vw, 30px);
           }
 
           .stories-archive__head {
@@ -257,7 +276,7 @@ export default function StoriesOnAPlate() {
             grid-template-columns: minmax(0, 0.8fr) minmax(260px, 0.55fr);
             gap: 18px;
             align-items: end;
-            margin-bottom: 22px;
+            margin-bottom: 24px;
           }
 
           .stories-archive__eyebrow {
@@ -285,16 +304,19 @@ export default function StoriesOnAPlate() {
             text-align: right;
           }
 
-          .stories-grid {
-            display: grid;
-            grid-template-columns: repeat(3, minmax(0, 1fr));
-            gap: 20px;
-            align-items: start;
+          .stories-masonry {
+            columns: 3 300px;
+            column-gap: 24px;
           }
 
           .story-card {
-            border-radius: 24px;
+            display: inline-block;
+            width: 100%;
+            margin: 0 0 24px;
+            border-radius: 26px;
             overflow: visible;
+            break-inside: avoid;
+            page-break-inside: avoid;
             transition:
               transform 200ms ease,
               box-shadow 200ms ease,
@@ -302,17 +324,19 @@ export default function StoriesOnAPlate() {
           }
 
           .story-card:hover,
-          .magazine-lead__main:hover,
-          .magazine-side-card:hover {
+          .feature-story:hover,
+          .side-story:hover {
             transform: translateY(-3px);
             border-color: rgba(214, 161, 58, 0.34);
             box-shadow: 0 26px 76px rgba(11, 15, 16, 0.14);
           }
 
-          .story-card__image {
-            aspect-ratio: 4 / 3;
-            overflow: hidden;
-            border-radius: 24px 24px 0 0;
+          :global(.story-image) {
+            width: 100%;
+            height: auto;
+            object-fit: contain;
+            display: block;
+            border-radius: inherit;
           }
 
           .story-number {
@@ -344,14 +368,19 @@ export default function StoriesOnAPlate() {
             white-space: normal;
           }
 
+          .story-caption--lead {
+            font-size: 15px;
+            line-height: 1.75;
+          }
+
           .explore-block {
-            margin-top: 24px;
+            margin-top: 28px;
             padding: 24px;
-            border-radius: 28px;
+            border-radius: 30px;
             text-align: center;
             background:
               radial-gradient(circle at top right, rgba(240, 185, 74, 0.13), transparent 34%),
-              rgba(255, 255, 255, 0.8);
+              rgba(255, 255, 255, 0.82);
           }
 
           .explore-block__title {
@@ -369,15 +398,11 @@ export default function StoriesOnAPlate() {
           }
 
           @media (max-width: 1020px) {
-            .magazine-lead {
+            .editorial-feature {
               grid-template-columns: 1fr;
             }
 
-            .magazine-lead__side {
-              grid-template-columns: repeat(2, minmax(0, 1fr));
-            }
-
-            .stories-grid {
+            .feature-column {
               grid-template-columns: repeat(2, minmax(0, 1fr));
             }
 
@@ -390,9 +415,9 @@ export default function StoriesOnAPlate() {
             }
           }
 
-          @media (max-width: 640px) {
+          @media (max-width: 700px) {
             .stories-page {
-              width: min(100% - 24px, 1260px);
+              width: min(100% - 24px, 1280px);
               padding-top: 96px;
             }
 
@@ -401,12 +426,28 @@ export default function StoriesOnAPlate() {
               border-radius: 24px;
             }
 
-            .magazine-lead__side,
-            .stories-grid {
+            .feature-column {
               grid-template-columns: 1fr;
             }
 
-            .story-caption {
+            .feature-story,
+            .side-story,
+            .story-card {
+              border-radius: 22px;
+            }
+
+            .feature-story__image,
+            .side-story__image,
+            .story-card__image {
+              border-radius: 22px 22px 0 0;
+            }
+
+            .stories-masonry {
+              columns: 1;
+            }
+
+            .story-caption,
+            .story-caption--lead {
               font-size: 13.5px;
               line-height: 1.72;
             }
