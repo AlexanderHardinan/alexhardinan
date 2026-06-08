@@ -131,8 +131,6 @@ export default function StoriesOnAPlate() {
               <h2 className="collection-title">The Collection</h2>
             </div>
             <p className="collection-note">
-              A light-theme editorial discovery board built for full image viewing, premium visual storytelling,
-              and clear dish captions.
             </p>
           </div>
 
