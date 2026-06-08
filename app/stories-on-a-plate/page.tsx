@@ -23,7 +23,6 @@ export default function StoriesOnAPlate() {
     { src: '/stories/michelin-banner.png', caption: 'The Michelin Dinner - 12 course collaboration.' },
     { src: '/stories/closing-bites.png', caption: 'Closing Bites - irish coffee jelly, baileys cream sphere, citrus basket, lemon confit.' },
     { src: '/stories/carrot-confidential.png', caption: 'Carrot Confidential - carrot cappellini, carrot sphere, carrot caviar, carrot crème, carrot roll, carrot oil crumble, carrot jelly, carrot glaze, carrot tuile.' },
-
     { src: '/stories/thai-ravioli.png', caption: 'Thai Blue Crab Ravioli — inspired by seasonal ingredients in Thailand, Chef’s Table: Winter Edition III.' },
     { src: '/stories/thai-rissoto.png', caption: 'Khao Hom Mali risotto — jasmine rice reinterpretation of the classic risotto.' },
     { src: '/stories/tiramisu-sphere.png', caption: 'Tiramisu Reimagined — from classic to sphere.' },
@@ -70,48 +69,60 @@ export default function StoriesOnAPlate() {
     <RevealOnScroll>
       <main className="stories-page">
         <section className="stories-hero">
-          <div className="stories-hero__badge">Culinary Portfolio</div>
+          <p className="stories-hero__eyebrow">Culinary Editorial</p>
           <h1 className="title stories-hero__title">Stories on a Plate</h1>
           <p className="subtitle stories-hero__subtitle">
             Each dish tells a story — a memory, a moment, a passion captured in flavor.
           </p>
-          <div className="stories-hero__meta" aria-label="Stories overview">
-            <span>{stories.length} Plates</span>
-            <span>Fine Dining</span>
-            <span>Modern Gastronomy</span>
+          <div className="stories-hero__line" aria-hidden="true" />
+        </section>
+
+        <section className="magazine-lead">
+          <article className="magazine-lead__main">
+            <div className="magazine-lead__image">
+              <ImageCard src={stories[0].src} alt="Featured Story 1" />
+            </div>
+            <div className="magazine-lead__copy">
+              <span className="story-number">01</span>
+              <p className="story-caption">{stories[0].caption}</p>
+            </div>
+          </article>
+
+          <div className="magazine-lead__side">
+            {stories.slice(1, 3).map((item, i) => (
+              <article key={item.src} className="magazine-side-card">
+                <div className="magazine-side-card__image">
+                  <ImageCard src={item.src} alt={`Featured Story ${i + 2}`} />
+                </div>
+                <div className="magazine-side-card__copy">
+                  <span className="story-number">{String(i + 2).padStart(2, '0')}</span>
+                  <p className="story-caption">{item.caption}</p>
+                </div>
+              </article>
+            ))}
           </div>
         </section>
 
-        <section className="stories-feature">
-          {stories.slice(0, 3).map((item, i) => (
-            <article key={item.src} className={`featured-card featured-card--${i + 1}`}>
-              <div className="featured-card__image">
-                <ImageCard src={item.src} alt={`Featured story ${i + 1}`} />
-              </div>
-              <p className="featured-card__caption">{item.caption}</p>
-            </article>
-          ))}
-        </section>
-
-        <section className="stories-gallery">
-          <div className="stories-gallery__head">
+        <section className="stories-archive">
+          <div className="stories-archive__head">
             <div>
-              <p className="stories-gallery__kicker">Archive</p>
-              <h2 className="stories-gallery__title">The Collection</h2>
+              <p className="stories-archive__eyebrow">Archive</p>
+              <h2 className="stories-archive__title">The Collection</h2>
             </div>
-            <p className="stories-gallery__note">
-              A curated visual archive of signature plates, collaborations, and culinary expressions.
+            <p className="stories-archive__note">
+              A magazine-style visual archive of signature plates, collaborations, modern gastronomy, and crafted details.
             </p>
           </div>
 
           <div className="stories-grid">
             {stories.map((item, i) => (
               <article key={`${item.src}-${i}`} className="story-card">
-                <div className="story-card__media">
+                <div className="story-card__image">
                   <ImageCard src={item.src} alt={`Story ${i + 1}`} />
                 </div>
-                <div className="story-card__body">
-                  <span className="story-card__number">{String(i + 1).padStart(2, '0')}</span>
+
+                <div className="story-card__content">
+                  <span className="story-number">{String(i + 1).padStart(2, '0')}</span>
                   <p className="story-caption">{item.caption}</p>
                 </div>
               </article>
@@ -139,64 +150,32 @@ export default function StoriesOnAPlate() {
 
         <style jsx>{`
           .stories-page {
-            width: min(1240px, calc(100% - 32px));
+            width: min(1260px, calc(100% - 32px));
             margin: 0 auto;
             padding: 112px 0 56px;
           }
 
           .stories-hero {
             position: relative;
-            overflow: hidden;
             text-align: center;
-            margin-bottom: 22px;
-            padding: clamp(34px, 6vw, 74px) 18px;
-            border-radius: 30px;
-            border: 1px solid rgba(214, 161, 58, 0.22);
+            padding: clamp(34px, 6vw, 76px) 18px 34px;
+            margin-bottom: 24px;
+            border-radius: 32px;
             background:
-              radial-gradient(circle at 20% 0%, rgba(240, 185, 74, 0.2), transparent 34%),
-              radial-gradient(circle at 86% 18%, rgba(255, 200, 90, 0.14), transparent 30%),
-              linear-gradient(145deg, rgba(255, 255, 255, 0.96), rgba(245, 240, 230, 0.76));
-            box-shadow: 0 28px 80px rgba(11, 15, 16, 0.12);
+              radial-gradient(circle at 18% 0%, rgba(240, 185, 74, 0.16), transparent 32%),
+              radial-gradient(circle at 86% 18%, rgba(214, 161, 58, 0.12), transparent 28%),
+              rgba(255, 255, 255, 0.72);
+            border: 1px solid rgba(214, 161, 58, 0.2);
+            box-shadow: 0 24px 76px rgba(11, 15, 16, 0.1);
+            overflow: hidden;
           }
 
-          .stories-hero::before {
-            content: '';
-            position: absolute;
-            inset: -45%;
-            background: conic-gradient(
-              from 180deg,
-              transparent,
-              rgba(214, 161, 58, 0.08),
-              rgba(255, 200, 90, 0.14),
-              transparent,
-              rgba(214, 161, 58, 0.08),
-              transparent
-            );
-            animation: storyGlow 22s linear infinite;
-            pointer-events: none;
-          }
-
-          .stories-hero__badge,
-          .stories-hero__title,
-          .stories-hero__subtitle,
-          .stories-hero__meta {
-            position: relative;
-            z-index: 1;
-          }
-
-          .stories-hero__badge {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            margin-bottom: 12px;
-            padding: 8px 13px;
-            border-radius: 999px;
-            border: 1px solid rgba(214, 161, 58, 0.24);
-            background: rgba(255, 255, 255, 0.62);
+          .stories-hero__eyebrow {
+            margin: 0 0 10px;
             color: #9b6a20;
             font-size: 11px;
             font-weight: 900;
-            letter-spacing: 0.16em;
+            letter-spacing: 0.18em;
             text-transform: uppercase;
           }
 
@@ -205,224 +184,229 @@ export default function StoriesOnAPlate() {
           }
 
           .stories-hero__subtitle {
-            max-width: 680px;
-            margin-inline: auto;
+            max-width: 720px;
+            margin: 0 auto;
           }
 
-          .stories-hero__meta {
-            display: flex;
-            justify-content: center;
-            gap: 10px;
-            flex-wrap: wrap;
-            margin-top: 18px;
-          }
-
-          .stories-hero__meta span {
-            padding: 9px 12px;
+          .stories-hero__line {
+            width: min(360px, 70%);
+            height: 2px;
+            margin: 22px auto 0;
             border-radius: 999px;
-            background: rgba(255, 255, 255, 0.62);
-            border: 1px solid rgba(214, 161, 58, 0.18);
-            color: rgba(23, 29, 31, 0.72);
-            font-size: 12px;
-            font-weight: 850;
+            background: linear-gradient(90deg, transparent, #d6a13a, transparent);
           }
 
-          .stories-feature {
+          .magazine-lead {
             display: grid;
-            grid-template-columns: 1.2fr 0.9fr 0.9fr;
-            gap: 18px;
-            margin-bottom: 22px;
+            grid-template-columns: minmax(0, 1.25fr) minmax(320px, 0.75fr);
+            gap: 20px;
+            margin-bottom: 24px;
           }
 
-          .featured-card,
+          .magazine-lead__main,
+          .magazine-side-card,
           .story-card,
-          .stories-gallery {
+          .stories-archive,
+          .explore-block {
+            background: rgba(255, 255, 255, 0.82);
             border: 1px solid rgba(214, 161, 58, 0.18);
-            background: rgba(255, 255, 255, 0.78);
-            box-shadow: 0 20px 60px rgba(11, 15, 16, 0.1);
+            box-shadow: 0 18px 58px rgba(11, 15, 16, 0.1);
             backdrop-filter: blur(12px);
           }
 
-          .featured-card {
-            overflow: hidden;
-            border-radius: 26px;
-            transform: translateZ(0);
-            transition: transform 220ms ease, box-shadow 220ms ease, border-color 220ms ease;
-          }
-
-          .featured-card:hover {
-            transform: translateY(-4px);
-            border-color: rgba(214, 161, 58, 0.34);
-            box-shadow: 0 30px 80px rgba(11, 15, 16, 0.16);
-          }
-
-          .featured-card__image {
-            aspect-ratio: 1.08 / 1;
-            overflow: hidden;
-          }
-
-          .featured-card--1 .featured-card__image {
-            aspect-ratio: 1.22 / 1;
-          }
-
-          .featured-card__caption {
-            margin: 0;
-            padding: 16px;
-            color: rgba(23, 29, 31, 0.82);
-            font-size: 14px;
-            line-height: 1.65;
-            font-weight: 650;
-          }
-
-          .stories-gallery {
+          .magazine-lead__main {
             border-radius: 30px;
-            padding: clamp(16px, 3vw, 26px);
+            overflow: hidden;
           }
 
-          .stories-gallery__head {
-            display: flex;
-            justify-content: space-between;
-            align-items: flex-end;
+          .magazine-lead__image {
+            aspect-ratio: 16 / 10;
+            overflow: hidden;
+          }
+
+          .magazine-lead__copy,
+          .magazine-side-card__copy,
+          .story-card__content {
+            padding: 16px;
+          }
+
+          .magazine-lead__side {
+            display: grid;
+            gap: 20px;
+          }
+
+          .magazine-side-card {
+            border-radius: 26px;
+            overflow: hidden;
+          }
+
+          .magazine-side-card__image {
+            aspect-ratio: 16 / 10;
+            overflow: hidden;
+          }
+
+          .stories-archive {
+            border-radius: 32px;
+            padding: clamp(16px, 3vw, 28px);
+          }
+
+          .stories-archive__head {
+            display: grid;
+            grid-template-columns: minmax(0, 0.8fr) minmax(260px, 0.55fr);
             gap: 18px;
-            margin-bottom: 18px;
+            align-items: end;
+            margin-bottom: 22px;
           }
 
-          .stories-gallery__kicker {
+          .stories-archive__eyebrow {
             margin: 0 0 6px;
             color: #9b6a20;
             font-size: 11px;
             font-weight: 900;
-            letter-spacing: 0.16em;
+            letter-spacing: 0.18em;
             text-transform: uppercase;
           }
 
-          .stories-gallery__title {
+          .stories-archive__title {
             margin: 0;
             color: #171d1f;
-            font-size: clamp(28px, 3vw, 46px);
-            line-height: 1.02;
-            letter-spacing: -0.05em;
+            font-size: clamp(30px, 4vw, 56px);
+            line-height: 0.98;
+            letter-spacing: -0.06em;
           }
 
-          .stories-gallery__note {
-            max-width: 420px;
+          .stories-archive__note {
             margin: 0;
-            color: rgba(23, 29, 31, 0.62);
+            color: rgba(23, 29, 31, 0.64);
             font-size: 14px;
-            line-height: 1.6;
+            line-height: 1.7;
             text-align: right;
           }
 
           .stories-grid {
             display: grid;
             grid-template-columns: repeat(3, minmax(0, 1fr));
-            gap: 18px;
+            gap: 20px;
+            align-items: start;
           }
 
           .story-card {
-            overflow: hidden;
-            border-radius: 22px;
-            transition: transform 200ms ease, box-shadow 200ms ease, border-color 200ms ease;
+            border-radius: 24px;
+            overflow: visible;
+            transition:
+              transform 200ms ease,
+              box-shadow 200ms ease,
+              border-color 200ms ease;
           }
 
-          .story-card:hover {
-            transform: translateY(-4px);
+          .story-card:hover,
+          .magazine-lead__main:hover,
+          .magazine-side-card:hover {
+            transform: translateY(-3px);
             border-color: rgba(214, 161, 58, 0.34);
-            box-shadow: 0 28px 74px rgba(11, 15, 16, 0.16);
+            box-shadow: 0 26px 76px rgba(11, 15, 16, 0.14);
           }
 
-          .story-card__media {
-            aspect-ratio: 1 / 1;
+          .story-card__image {
+            aspect-ratio: 4 / 3;
             overflow: hidden;
+            border-radius: 24px 24px 0 0;
           }
 
-          .story-card__body {
-            padding: 14px;
-          }
-
-          .story-card__number {
+          .story-number {
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            height: 26px;
-            min-width: 34px;
-            margin-bottom: 9px;
+            height: 27px;
+            min-width: 38px;
+            margin-bottom: 10px;
+            padding: 0 10px;
             border-radius: 999px;
-            background: linear-gradient(135deg, #f0b94a, #d6a13a);
             color: #171d1f;
+            background: linear-gradient(135deg, #f0b94a, #d6a13a);
+            box-shadow: 0 10px 24px rgba(214, 161, 58, 0.22);
             font-size: 11px;
             font-weight: 950;
-            box-shadow: 0 10px 24px rgba(214, 161, 58, 0.22);
+            letter-spacing: 0.08em;
           }
 
           .story-caption {
             margin: 0;
-            color: rgba(23, 29, 31, 0.78);
-            font-size: 13px;
-            line-height: 1.65;
+            color: rgba(23, 29, 31, 0.82);
+            font-size: 13.5px;
+            line-height: 1.72;
             font-weight: 600;
+            letter-spacing: -0.005em;
+            overflow: visible;
+            display: block;
+            white-space: normal;
           }
 
           .explore-block {
-            margin-top: 22px;
-            padding: 22px;
-            border-radius: 26px;
-            border: 1px solid rgba(214, 161, 58, 0.18);
+            margin-top: 24px;
+            padding: 24px;
+            border-radius: 28px;
+            text-align: center;
             background:
               radial-gradient(circle at top right, rgba(240, 185, 74, 0.13), transparent 34%),
-              rgba(255, 255, 255, 0.76);
-            box-shadow: 0 20px 58px rgba(11, 15, 16, 0.1);
-            text-align: center;
+              rgba(255, 255, 255, 0.8);
           }
 
-          @keyframes storyGlow {
-            to {
-              transform: rotate(360deg);
+          .explore-block__title {
+            margin: 0 0 14px;
+            color: #171d1f;
+            font-size: 22px;
+            letter-spacing: -0.03em;
+          }
+
+          .explore-block__links {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            flex-wrap: wrap;
+          }
+
+          @media (max-width: 1020px) {
+            .magazine-lead {
+              grid-template-columns: 1fr;
             }
-          }
 
-          @media (max-width: 980px) {
-            .stories-feature,
+            .magazine-lead__side {
+              grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+
             .stories-grid {
               grid-template-columns: repeat(2, minmax(0, 1fr));
             }
 
-            .featured-card--1 {
-              grid-column: span 2;
+            .stories-archive__head {
+              grid-template-columns: 1fr;
             }
 
-            .stories-gallery__head {
-              display: grid;
-              align-items: start;
-            }
-
-            .stories-gallery__note {
+            .stories-archive__note {
               text-align: left;
             }
           }
 
-          @media (max-width: 620px) {
+          @media (max-width: 640px) {
             .stories-page {
-              width: min(100% - 24px, 1240px);
+              width: min(100% - 24px, 1260px);
               padding-top: 96px;
             }
 
-            .stories-feature,
+            .stories-hero,
+            .stories-archive {
+              border-radius: 24px;
+            }
+
+            .magazine-lead__side,
             .stories-grid {
               grid-template-columns: 1fr;
             }
 
-            .featured-card--1 {
-              grid-column: auto;
-            }
-
-            .stories-hero {
-              border-radius: 24px;
-            }
-
-            .stories-gallery {
-              border-radius: 24px;
-              padding: 14px;
+            .story-caption {
+              font-size: 13.5px;
+              line-height: 1.72;
             }
           }
         `}</style>
