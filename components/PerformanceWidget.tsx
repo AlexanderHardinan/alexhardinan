@@ -56,7 +56,7 @@ export default function PerformanceWidget() {
 
       <div className="perf-hero">
         <div className="perf-score">
-          <span>94</span>
+          <span>97</span>
           <small>Core Strength</small>
         </div>
 
