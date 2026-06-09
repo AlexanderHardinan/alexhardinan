@@ -110,7 +110,7 @@ export default function FoodEthos() {
                 }}
                 className="ethos-map__geo"
               >
-                <Sphere className="ethos-sphere" />
+                <Sphere id="ethos-sphere" fill="rgba(255,255,255,0.26)" stroke="rgba(214,161,58,0.2)" strokeWidth={0.8} />
                 <Graticule className="ethos-graticule" />
 
                 <Geographies geography={geoUrl}>
