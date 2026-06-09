@@ -151,7 +151,7 @@ export default function FoodEthos() {
                       <circle r={18} className="ethos-marker__pulse" />
                       <circle r={7} className="ethos-marker__core" />
                       <text className="ethos-marker__label" y="-18">
-                        {String(index + 1).padStart(2, '0')}
+                        {principle.title}
                       </text>
                     </g>
                   </Marker>
