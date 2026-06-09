@@ -8,6 +8,8 @@ import {
   Geography,
   Marker,
   Line,
+  Graticule,
+  Sphere,
 } from 'react-simple-maps';
 
 type Principle = {
@@ -17,6 +19,21 @@ type Principle = {
 };
 
 const geoUrl = 'https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json';
+
+const highlightedCountries = new Set([
+  'Denmark',
+  'Norway',
+  'Italy',
+  'Colombia',
+  'Netherlands',
+  'Singapore',
+  'Japan',
+  'Canada',
+  'Thailand',
+  'Brazil',
+  'Kenya',
+  'South Africa',
+]);
 
 export default function FoodEthos() {
   const principles: Principle[] = [
@@ -79,61 +96,63 @@ export default function FoodEthos() {
         <section className="ethos-map-panel fade-up">
           <div className="ethos-map">
             <div className="ethos-map__stage">
+              <div className="scan-grid" aria-hidden="true" />
+              <div className="scan-line" aria-hidden="true" />
+              <div className="radar radar--one" aria-hidden="true" />
+              <div className="radar radar--two" aria-hidden="true" />
+              <div className="radar radar--three" aria-hidden="true" />
+
               <ComposableMap
                 projection="geoMercator"
                 projectionConfig={{
-                  scale: 132,
-                  center: [18, 18],
+                  scale: 145,
+                  center: [18, 14],
                 }}
                 className="ethos-map__geo"
               >
+                <Sphere className="ethos-sphere" />
+                <Graticule className="ethos-graticule" />
+
                 <Geographies geography={geoUrl}>
                   {({ geographies }) =>
-                    geographies.map((geo) => (
-                      <Geography
-                        key={geo.rsmKey}
-                        geography={geo}
-                        className="ethos-country"
-                      />
-                    ))
+                    geographies.map((geo) => {
+                      const countryName = String(geo.properties?.name || '');
+                      const isHighlighted = highlightedCountries.has(countryName);
+
+                      return (
+                        <Geography
+                          key={geo.rsmKey}
+                          geography={geo}
+                          className={`ethos-country ${isHighlighted ? 'is-highlighted' : ''}`}
+                        />
+                      );
+                    })
                   }
                 </Geographies>
 
-                <Line
-                  from={principles[0].coordinates}
-                  to={principles[1].coordinates}
-                  className="ethos-arc ethos-arc--one"
-                />
-                <Line
-                  from={principles[1].coordinates}
-                  to={principles[2].coordinates}
-                  className="ethos-arc ethos-arc--two"
-                />
-                <Line
-                  from={principles[2].coordinates}
-                  to={principles[3].coordinates}
-                  className="ethos-arc ethos-arc--three"
-                />
-                <Line
-                  from={principles[3].coordinates}
-                  to={principles[4].coordinates}
-                  className="ethos-arc ethos-arc--four"
-                />
-                <Line
-                  from={principles[4].coordinates}
-                  to={principles[5].coordinates}
-                  className="ethos-arc ethos-arc--five"
-                />
+                {principles.map((principle, index) => {
+                  const next = principles[(index + 1) % principles.length];
+
+                  return (
+                    <Line
+                      key={`${principle.title}-${next.title}`}
+                      from={principle.coordinates}
+                      to={next.coordinates}
+                      className={`ethos-arc ethos-arc--${index + 1}`}
+                    />
+                  );
+                })}
 
                 {principles.map((principle, index) => (
                   <Marker key={principle.title} coordinates={principle.coordinates}>
-                    <g
-                      className="ethos-marker"
-                      style={{ animationDelay: `${index * 160}ms` }}
-                    >
-                      <circle r={25} className="ethos-marker__glow" />
-                      <circle r={13} className="ethos-marker__pulse" />
-                      <circle r={5.5} className="ethos-marker__core" />
+                    <g className="ethos-marker" style={{ animationDelay: `${index * 160}ms` }}>
+                      <circle r={42} className="ethos-marker__radar ethos-marker__radar--one" />
+                      <circle r={29} className="ethos-marker__radar ethos-marker__radar--two" />
+                      <circle r={18} className="ethos-marker__pulse" />
+                      <circle r={7} className="ethos-marker__core" />
+                      <text className="ethos-marker__label" y="-18">
+                        {String(index + 1).padStart(2, '0')}
+                      </text>
                     </g>
                   </Marker>
                 ))}
@@ -342,7 +361,7 @@ export default function FoodEthos() {
 
           .ethos-map {
             display: grid;
-            grid-template-columns: minmax(0, 1.35fr) minmax(280px, 0.65fr);
+            grid-template-columns: minmax(0, 1.38fr) minmax(280px, 0.62fr);
             gap: 24px;
             align-items: center;
           }
@@ -350,14 +369,17 @@ export default function FoodEthos() {
           .ethos-map__stage {
             position: relative;
             overflow: hidden;
-            min-height: 460px;
+            min-height: 560px;
             border-radius: 34px;
-            border: 1px solid rgba(214, 161, 58, 0.18);
+            border: 1px solid rgba(214, 161, 58, 0.22);
             background:
-              radial-gradient(circle at 28% 24%, rgba(240, 185, 74, 0.14), transparent 32%),
-              radial-gradient(circle at 78% 70%, rgba(255, 200, 90, 0.1), transparent 28%),
-              rgba(255, 255, 255, 0.68);
-            box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.58);
+              radial-gradient(circle at 26% 24%, rgba(240, 185, 74, 0.18), transparent 30%),
+              radial-gradient(circle at 76% 70%, rgba(255, 200, 90, 0.14), transparent 28%),
+              linear-gradient(135deg, rgba(255, 255, 255, 0.88), rgba(245, 240, 230, 0.7));
+            box-shadow:
+              inset 0 0 0 1px rgba(255, 255, 255, 0.58),
+              inset 0 0 80px rgba(255, 200, 90, 0.1),
+              0 28px 70px rgba(11, 15, 16, 0.12);
           }
 
           .ethos-map__stage::before {
@@ -377,18 +399,126 @@ export default function FoodEthos() {
             pointer-events: none;
           }
 
+          .ethos-map__stage::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background:
+              linear-gradient(90deg, transparent 0%, rgba(255, 200, 90, 0.12) 50%, transparent 100%),
+              linear-gradient(180deg, rgba(255, 255, 255, 0.24), transparent 18%, transparent 82%, rgba(255, 255, 255, 0.22));
+            mix-blend-mode: multiply;
+            opacity: 0.52;
+            pointer-events: none;
+          }
+
+          .scan-grid {
+            position: absolute;
+            inset: 0;
+            z-index: 2;
+            pointer-events: none;
+            opacity: 0.38;
+            background-image:
+              linear-gradient(rgba(155, 106, 32, 0.1) 1px, transparent 1px),
+              linear-gradient(90deg, rgba(155, 106, 32, 0.1) 1px, transparent 1px);
+            background-size: 42px 42px;
+            mask-image: radial-gradient(circle at center, black 0%, black 62%, transparent 86%);
+          }
+
+          .scan-line {
+            position: absolute;
+            z-index: 5;
+            left: -20%;
+            top: 0;
+            width: 24%;
+            height: 100%;
+            background: linear-gradient(
+              90deg,
+              transparent,
+              rgba(255, 200, 90, 0.18),
+              rgba(214, 161, 58, 0.18),
+              transparent
+            );
+            filter: blur(2px);
+            animation: scanSweep 5.6s ease-in-out infinite;
+            pointer-events: none;
+          }
+
+          .radar {
+            position: absolute;
+            z-index: 4;
+            width: 220px;
+            height: 220px;
+            border-radius: 999px;
+            border: 1px solid rgba(214, 161, 58, 0.18);
+            background:
+              radial-gradient(circle, rgba(255, 200, 90, 0.12), transparent 62%),
+              conic-gradient(from 0deg, transparent, rgba(214, 161, 58, 0.28), transparent 38%);
+            filter: drop-shadow(0 0 24px rgba(255, 200, 90, 0.18));
+            animation: radarSpin 6s linear infinite;
+            pointer-events: none;
+          }
+
+          .radar::before,
+          .radar::after {
+            content: '';
+            position: absolute;
+            inset: 24px;
+            border-radius: inherit;
+            border: 1px solid rgba(214, 161, 58, 0.16);
+          }
+
+          .radar::after {
+            inset: 58px;
+          }
+
+          .radar--one {
+            left: 13%;
+            top: 18%;
+          }
+
+          .radar--two {
+            right: 12%;
+            top: 24%;
+            width: 180px;
+            height: 180px;
+            animation-duration: 7.8s;
+            animation-direction: reverse;
+          }
+
+          .radar--three {
+            right: 20%;
+            bottom: 12%;
+            width: 250px;
+            height: 250px;
+            animation-duration: 9.2s;
+          }
+
           :global(.ethos-map__geo) {
             position: relative;
-            z-index: 1;
+            z-index: 3;
             width: 100%;
             height: 100%;
-            min-height: 460px;
+            min-height: 560px;
             display: block;
             animation: geoFloat 8s ease-in-out infinite;
           }
 
+          :global(.ethos-sphere) {
+            fill: rgba(255, 255, 255, 0.26);
+            stroke: rgba(214, 161, 58, 0.2);
+            stroke-width: 0.8;
+          }
+
+          :global(.ethos-graticule) {
+            fill: none;
+            stroke: rgba(155, 106, 32, 0.18);
+            stroke-width: 0.45;
+            stroke-dasharray: 2 7;
+            animation: graticulePulse 4s ease-in-out infinite;
+          }
+
           :global(.ethos-country) {
-            fill: rgba(37, 43, 45, 0.12);
+            fill: rgba(37, 43, 45, 0.13);
             stroke: rgba(155, 106, 32, 0.2);
             stroke-width: 0.45;
             outline: none;
@@ -398,53 +528,71 @@ export default function FoodEthos() {
               filter 180ms ease;
           }
 
+          :global(.ethos-country.is-highlighted) {
+            fill: rgba(214, 161, 58, 0.32);
+            stroke: rgba(155, 106, 32, 0.58);
+            stroke-width: 0.72;
+            filter: drop-shadow(0 0 9px rgba(255, 200, 90, 0.5));
+            animation: countryPulse 3.6s ease-in-out infinite;
+          }
+
           :global(.ethos-country:hover) {
-            fill: rgba(214, 161, 58, 0.2);
-            stroke: rgba(155, 106, 32, 0.5);
-            filter: drop-shadow(0 0 9px rgba(255, 200, 90, 0.36));
+            fill: rgba(240, 185, 74, 0.38);
+            stroke: rgba(155, 106, 32, 0.7);
+            filter: drop-shadow(0 0 13px rgba(255, 200, 90, 0.58));
           }
 
           :global(.ethos-arc) {
             fill: none;
             stroke: #d6a13a;
-            stroke-width: 2.1;
+            stroke-width: 2.2;
             stroke-linecap: round;
             stroke-dasharray: 10 12;
-            opacity: 0.72;
-            filter: drop-shadow(0 0 8px rgba(255, 200, 90, 0.58));
+            opacity: 0.82;
+            filter: drop-shadow(0 0 10px rgba(255, 200, 90, 0.68));
             animation: dashMove 3s linear infinite;
           }
 
-          :global(.ethos-arc--two) {
+          :global(.ethos-arc--2) {
             animation-delay: 240ms;
           }
 
-          :global(.ethos-arc--three) {
+          :global(.ethos-arc--3) {
             animation-delay: 480ms;
           }
 
-          :global(.ethos-arc--four) {
+          :global(.ethos-arc--4) {
             animation-delay: 720ms;
           }
 
-          :global(.ethos-arc--five) {
+          :global(.ethos-arc--5) {
             animation-delay: 960ms;
+          }
+
+          :global(.ethos-arc--6) {
+            animation-delay: 1200ms;
           }
 
           :global(.ethos-marker) {
             animation: markerFloat 3.6s ease-in-out infinite;
           }
 
-          :global(.ethos-marker__glow) {
-            fill: rgba(255, 200, 90, 0.13);
-            stroke: rgba(214, 161, 58, 0.24);
-            stroke-width: 1;
-            animation: glowPulse 2.8s ease-in-out infinite;
+          :global(.ethos-marker__radar) {
+            fill: none;
+            stroke: rgba(255, 200, 90, 0.38);
+            stroke-width: 1.2;
+            transform-box: fill-box;
+            transform-origin: center;
+            animation: markerRadar 2.8s ease-out infinite;
+          }
+
+          :global(.ethos-marker__radar--two) {
+            animation-delay: 900ms;
           }
 
           :global(.ethos-marker__pulse) {
             fill: rgba(240, 185, 74, 0.22);
-            stroke: rgba(214, 161, 58, 0.7);
+            stroke: rgba(214, 161, 58, 0.78);
             stroke-width: 2;
             transform-box: fill-box;
             transform-origin: center;
@@ -456,6 +604,16 @@ export default function FoodEthos() {
             stroke: rgba(255, 255, 255, 0.95);
             stroke-width: 2.4;
             filter: drop-shadow(0 0 10px rgba(255, 200, 90, 0.82));
+          }
+
+          :global(.ethos-marker__label) {
+            font-size: 10px;
+            font-weight: 900;
+            text-anchor: middle;
+            fill: #171d1f;
+            paint-order: stroke;
+            stroke: rgba(255, 255, 255, 0.88);
+            stroke-width: 3;
           }
 
           .map-cards {
@@ -643,6 +801,26 @@ export default function FoodEthos() {
             }
           }
 
+          @keyframes graticulePulse {
+            0%,
+            100% {
+              opacity: 0.44;
+            }
+            50% {
+              opacity: 0.82;
+            }
+          }
+
+          @keyframes countryPulse {
+            0%,
+            100% {
+              filter: drop-shadow(0 0 6px rgba(255, 200, 90, 0.34));
+            }
+            50% {
+              filter: drop-shadow(0 0 16px rgba(255, 200, 90, 0.7));
+            }
+          }
+
           @keyframes dashMove {
             to {
               stroke-dashoffset: -80;
@@ -659,15 +837,14 @@ export default function FoodEthos() {
             }
           }
 
-          @keyframes glowPulse {
-            0%,
-            100% {
-              transform: scale(0.92);
-              opacity: 0.5;
+          @keyframes markerRadar {
+            0% {
+              transform: scale(0.25);
+              opacity: 0.68;
             }
-            50% {
-              transform: scale(1.18);
-              opacity: 0.95;
+            100% {
+              transform: scale(1.28);
+              opacity: 0;
             }
           }
 
@@ -680,6 +857,32 @@ export default function FoodEthos() {
             50% {
               transform: scale(1.65);
               opacity: 0.12;
+            }
+          }
+
+          @keyframes radarSpin {
+            to {
+              transform: rotate(360deg);
+            }
+          }
+
+          @keyframes scanSweep {
+            0% {
+              transform: translateX(0);
+              opacity: 0;
+            }
+            16% {
+              opacity: 1;
+            }
+            50% {
+              opacity: 0.75;
+            }
+            84% {
+              opacity: 1;
+            }
+            100% {
+              transform: translateX(560%);
+              opacity: 0;
             }
           }
 
@@ -724,12 +927,17 @@ export default function FoodEthos() {
             }
 
             .ethos-map__stage {
-              min-height: 330px;
+              min-height: 360px;
               border-radius: 24px;
             }
 
             :global(.ethos-map__geo) {
-              min-height: 330px;
+              min-height: 360px;
+            }
+
+            .radar {
+              width: 150px;
+              height: 150px;
             }
 
             .principles-grid {
