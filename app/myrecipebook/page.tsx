@@ -64,6 +64,7 @@ const DEFAULT_CATEGORIES: Category[] = [
         desc: 'Notes, foundations, preparations, and chef utilities.',
       },
     ],
+    password: '',
   },
 ];
 
@@ -72,18 +73,15 @@ export default function MyRecipeBook() {
   const [accessGranted, setAccessGranted] = useState(false);
   const [categories, setCategories] = useState<Category[]>(DEFAULT_CATEGORIES);
   const [activeCategoryId, setActiveCategoryId] = useState<string | null>(null);
-
   const [unlockedCategoryIds, setUnlockedCategoryIds] = useState<string[]>([]);
   const [unlockCategoryId, setUnlockCategoryId] = useState<string | null>(null);
   const [unlockPassword, setUnlockPassword] = useState('');
   const [showUnlockPassword, setShowUnlockPassword] = useState(false);
-
   const [passwordCategoryId, setPasswordCategoryId] = useState<string | null>(null);
   const [oldCategoryPassword, setOldCategoryPassword] = useState('');
   const [newCategoryPassword, setNewCategoryPassword] = useState('');
   const [showOldCategoryPassword, setShowOldCategoryPassword] = useState(false);
   const [showNewCategoryPassword, setShowNewCategoryPassword] = useState(false);
-
   const router = useRouter();
 
   const correctPassword = 'TH9999';
@@ -122,7 +120,7 @@ export default function MyRecipeBook() {
   );
 
   function handleAccess() {
-    if (password === correctPassword) {
+    if (password.trim() === correctPassword) {
       setAccessGranted(true);
     } else {
       alert('Incorrect password. Please try again.');
@@ -143,7 +141,7 @@ export default function MyRecipeBook() {
   function submitUnlockCategory() {
     if (!unlockCategory) return;
 
-    if (unlockPassword === unlockCategory.password) {
+    if (unlockPassword.trim() === unlockCategory.password.trim()) {
       setUnlockedCategoryIds((prev) =>
         prev.includes(unlockCategory.id) ? prev : [...prev, unlockCategory.id],
       );
@@ -182,7 +180,7 @@ export default function MyRecipeBook() {
   function saveCategoryPassword() {
     if (!passwordCategory) return;
 
-    if (passwordCategory.password && oldCategoryPassword !== passwordCategory.password) {
+    if (passwordCategory.password && oldCategoryPassword.trim() !== passwordCategory.password.trim()) {
       alert('Old password is incorrect.');
       setOldCategoryPassword('');
       return;
@@ -211,7 +209,7 @@ export default function MyRecipeBook() {
   function removeCategoryPassword() {
     if (!passwordCategory?.password) return;
 
-    if (oldCategoryPassword !== passwordCategory.password) {
+    if (oldCategoryPassword.trim() !== passwordCategory.password.trim()) {
       alert('Old password is incorrect.');
       setOldCategoryPassword('');
       return;
