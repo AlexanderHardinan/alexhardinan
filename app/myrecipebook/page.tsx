@@ -28,6 +28,10 @@ function uid() {
   return Math.random().toString(36).slice(2, 10);
 }
 
+function cleanPassword(value?: string) {
+  return (value ?? '').trim();
+}
+
 const DEFAULT_CATEGORIES: Category[] = [
   {
     id: 'the-globe',
@@ -128,7 +132,7 @@ export default function MyRecipeBook() {
   }
 
   function openCategory(category: Category) {
-    if (!category.password || unlockedCategoryIds.includes(category.id)) {
+    if (!cleanPassword(category.password) || unlockedCategoryIds.includes(category.id)) {
       setActiveCategoryId(category.id);
       return;
     }
@@ -141,7 +145,7 @@ export default function MyRecipeBook() {
   function submitUnlockCategory() {
     if (!unlockCategory) return;
 
-    if (unlockPassword.trim() === unlockCategory.password.trim()) {
+    if (cleanPassword(unlockPassword) === cleanPassword(unlockCategory.password)) {
       setUnlockedCategoryIds((prev) =>
         prev.includes(unlockCategory.id) ? prev : [...prev, unlockCategory.id],
       );
@@ -180,13 +184,16 @@ export default function MyRecipeBook() {
   function saveCategoryPassword() {
     if (!passwordCategory) return;
 
-    if (passwordCategory.password && oldCategoryPassword.trim() !== passwordCategory.password.trim()) {
+    if (
+      cleanPassword(passwordCategory.password) &&
+      cleanPassword(oldCategoryPassword) !== cleanPassword(passwordCategory.password)
+    ) {
       alert('Old password is incorrect.');
       setOldCategoryPassword('');
       return;
     }
 
-    if (!newCategoryPassword.trim()) {
+    if (!cleanPassword(newCategoryPassword)) {
       alert('Please enter a new password.');
       return;
     }
@@ -194,7 +201,7 @@ export default function MyRecipeBook() {
     setCategories((prev) =>
       prev.map((category) =>
         category.id === passwordCategory.id
-          ? { ...category, password: newCategoryPassword.trim() }
+          ? { ...category, password: cleanPassword(newCategoryPassword) }
           : category,
       ),
     );
@@ -207,9 +214,9 @@ export default function MyRecipeBook() {
   }
 
   function removeCategoryPassword() {
-    if (!passwordCategory?.password) return;
+    if (!passwordCategory || !cleanPassword(passwordCategory.password)) return;
 
-    if (oldCategoryPassword.trim() !== passwordCategory.password.trim()) {
+    if (cleanPassword(oldCategoryPassword) !== cleanPassword(passwordCategory.password)) {
       alert('Old password is incorrect.');
       setOldCategoryPassword('');
       return;
@@ -461,7 +468,7 @@ export default function MyRecipeBook() {
                 />
                 <div className="myrecipebook-card__body">
                   <h3 className="myrecipebook-card__title">
-                    {category.password ? '🔒 ' : ''}
+                    {cleanPassword(category.password) ? '🔒 ' : ''}
                     {category.title}
                   </h3>
                   <p className="myrecipebook-card__desc">{category.desc}</p>
@@ -476,7 +483,7 @@ export default function MyRecipeBook() {
                   Rename
                 </button>
                 <button type="button" className="btn-ghost" onClick={() => openPasswordModal(category.id)}>
-                  {category.password ? 'Change Password' : 'Set Password'}
+                  {cleanPassword(category.password) ? 'Change Password' : 'Set Password'}
                 </button>
                 <button type="button" className="btn-ghost" onClick={() => deleteCategory(category.id)}>
                   Delete
@@ -580,15 +587,15 @@ export default function MyRecipeBook() {
         <div className="myrecipebook-modal" role="dialog" aria-modal="true" aria-label="Set category password">
           <div className="myrecipebook-modal__card">
             <h2 className="myrecipebook-modal__title">
-              {passwordCategory.password ? 'Change Password' : 'Set Password'}
+              {cleanPassword(passwordCategory.password) ? 'Change Password' : 'Set Password'}
             </h2>
             <p className="myrecipebook-modal__desc">
-              {passwordCategory.password
+              {cleanPassword(passwordCategory.password)
                 ? `Enter the old password first to change "${passwordCategory.title}".`
                 : `Create a password for "${passwordCategory.title}".`}
             </p>
 
-            {passwordCategory.password && (
+            {cleanPassword(passwordCategory.password) && (
               <div className="myrecipebook-password-field">
                 <input
                   type={showOldCategoryPassword ? 'text' : 'password'}
@@ -630,7 +637,7 @@ export default function MyRecipeBook() {
               <button type="button" className="btn" onClick={saveCategoryPassword}>
                 Save Password
               </button>
-              {passwordCategory.password && (
+              {cleanPassword(passwordCategory.password) && (
                 <button type="button" className="btn-ghost" onClick={removeCategoryPassword}>
                   Remove Password
                 </button>
