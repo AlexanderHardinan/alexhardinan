@@ -1,0 +1,798 @@
+'use client';
+
+import Link from 'next/link';
+import { useEffect, useMemo, useState } from 'react';
+
+type BaseUom = 'gm' | 'ml' | 'pc';
+
+type RecipeIngredient = {
+  id: string;
+  rawMaterialId: string;
+  code: string;
+  name: string;
+  category: string;
+  supplier: string;
+  baseUom: BaseUom;
+  unitCost: number;
+  qtyUsed: number;
+  lineCost: number;
+};
+
+type Recipe = {
+  id: string;
+  code: string;
+  name: string;
+  courseCategory: string;
+  chefNote: string;
+  prepTime: string;
+  cookTime: string;
+  batchYield: string;
+  portionYield: number;
+  servingSize: string;
+  cuisine: string;
+  shelfLife: string;
+  calories: string;
+  allergens: string;
+  plateGlass: string;
+  createdDate: string;
+  createdBy: string;
+  level: string;
+  equipmentNeeded: string;
+  status: 'Draft' | 'Active' | 'Archived';
+  ingredients: RecipeIngredient[];
+  preparation: string;
+  cookingProcedure: string;
+  plating: string;
+  serviceNotes: string;
+  updatedAt: number;
+};
+
+type CostingRecord = {
+  recipeId: string;
+  markupPercent: number;
+  manualSellingPrice: number;
+  updatedAt: number;
+};
+
+const RECIPE_STORAGE_KEY = 'myrecipebook:recipes:v1';
+const COSTING_STORAGE_KEY = 'myrecipebook:costing:v1';
+
+function money(value: number) {
+  return `₱${value.toLocaleString('en-PH', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+}
+
+function percent(value: number) {
+  return `${value.toLocaleString('en-PH', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}%`;
+}
+
+function safeNumber(value: number) {
+  if (!Number.isFinite(value)) return 0;
+  return value;
+}
+
+function recipeTotalCost(recipe: Recipe) {
+  return recipe.ingredients.reduce((sum, item) => sum + safeNumber(item.lineCost), 0);
+}
+
+function recipeCostPerPortion(recipe: Recipe) {
+  const portions = Number(recipe.portionYield) || 1;
+  return recipeTotalCost(recipe) / portions;
+}
+
+export default function RecipeCostingPage() {
+  const [recipes, setRecipes] = useState<Recipe[]>([]);
+  const [costingRecords, setCostingRecords] = useState<CostingRecord[]>([]);
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'All' | Recipe['status']>('All');
+
+  useEffect(() => {
+    const rawRecipes = localStorage.getItem(RECIPE_STORAGE_KEY);
+    if (rawRecipes) {
+      try {
+        const parsed: Recipe[] = JSON.parse(rawRecipes);
+        if (Array.isArray(parsed)) setRecipes(parsed);
+      } catch {
+        setRecipes([]);
+      }
+    }
+
+    const rawCosting = localStorage.getItem(COSTING_STORAGE_KEY);
+    if (rawCosting) {
+      try {
+        const parsed: CostingRecord[] = JSON.parse(rawCosting);
+        if (Array.isArray(parsed)) setCostingRecords(parsed);
+      } catch {
+        setCostingRecords([]);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    localStorage.setItem(COSTING_STORAGE_KEY, JSON.stringify(costingRecords));
+  }, [costingRecords]);
+
+  const filteredRecipes = useMemo(() => {
+    const q = search.trim().toLowerCase();
+
+    return recipes.filter((recipe) => {
+      const statusMatch = statusFilter === 'All' || recipe.status === statusFilter;
+      const searchMatch =
+        !q ||
+        [
+          recipe.code,
+          recipe.name,
+          recipe.courseCategory,
+          recipe.cuisine,
+          recipe.status,
+          recipe.createdBy,
+          recipe.ingredients.map((item) => item.name).join(' '),
+        ]
+          .join(' ')
+          .toLowerCase()
+          .includes(q);
+
+      return statusMatch && searchMatch;
+    });
+  }, [recipes, search, statusFilter]);
+
+  const totalRecipeValue = useMemo(
+    () => recipes.reduce((sum, recipe) => sum + recipeTotalCost(recipe), 0),
+    [recipes],
+  );
+
+  const averageCostPerPortion = useMemo(() => {
+    if (!recipes.length) return 0;
+    return recipes.reduce((sum, recipe) => sum + recipeCostPerPortion(recipe), 0) / recipes.length;
+  }, [recipes]);
+
+  const activeRecipes = useMemo(
+    () => recipes.filter((recipe) => recipe.status === 'Active').length,
+    [recipes],
+  );
+
+  function getCostingRecord(recipeId: string) {
+    return (
+      costingRecords.find((record) => record.recipeId === recipeId) || {
+        recipeId,
+        markupPercent: 30,
+        manualSellingPrice: 0,
+        updatedAt: Date.now(),
+      }
+    );
+  }
+
+  function updateCosting(recipeId: string, key: 'markupPercent' | 'manualSellingPrice', value: number) {
+    setCostingRecords((prev) => {
+      const existing = prev.find((record) => record.recipeId === recipeId);
+      const nextValue = Number(value) || 0;
+
+      if (existing) {
+        return prev.map((record) =>
+          record.recipeId === recipeId
+            ? {
+                ...record,
+                [key]: nextValue,
+                updatedAt: Date.now(),
+              }
+            : record,
+        );
+      }
+
+      return [
+        ...prev,
+        {
+          recipeId,
+          markupPercent: key === 'markupPercent' ? nextValue : 30,
+          manualSellingPrice: key === 'manualSellingPrice' ? nextValue : 0,
+          updatedAt: Date.now(),
+        },
+      ];
+    });
+  }
+
+  function printCosting(recipe: Recipe) {
+    const record = getCostingRecord(recipe.id);
+    const totalCost = recipeTotalCost(recipe);
+    const portionCost = recipeCostPerPortion(recipe);
+    const suggestedSellingPrice = portionCost + portionCost * (record.markupPercent / 100);
+    const sellingPrice = record.manualSellingPrice > 0 ? record.manualSellingPrice : suggestedSellingPrice;
+    const costPercent = sellingPrice > 0 ? (portionCost / sellingPrice) * 100 : 0;
+    const grossProfit = sellingPrice - portionCost;
+    const grossMargin = sellingPrice > 0 ? (grossProfit / sellingPrice) * 100 : 0;
+
+    const rows = recipe.ingredients
+      .map(
+        (item) => `
+          <tr>
+            <td>${item.name}</td>
+            <td>${item.qtyUsed} ${item.baseUom}</td>
+            <td>${money(item.unitCost)}</td>
+            <td>${money(item.lineCost)}</td>
+          </tr>
+        `,
+      )
+      .join('');
+
+    const html = `
+      <!doctype html>
+      <html>
+        <head>
+          <title>${recipe.name} Costing</title>
+          <style>
+            body {
+              font-family: Arial, sans-serif;
+              color: #111;
+              padding: 32px;
+            }
+            header {
+              border-bottom: 2px solid #d6a13a;
+              padding-bottom: 16px;
+              margin-bottom: 24px;
+            }
+            h1 {
+              margin: 0;
+              font-size: 30px;
+            }
+            .meta {
+              margin-top: 8px;
+              color: #555;
+              font-size: 13px;
+            }
+            table {
+              width: 100%;
+              border-collapse: collapse;
+              margin-top: 18px;
+            }
+            th, td {
+              border: 1px solid #ddd;
+              padding: 10px;
+              text-align: left;
+              font-size: 13px;
+            }
+            th {
+              background: #f7efe1;
+            }
+            .summary {
+              display: grid;
+              grid-template-columns: repeat(2, 1fr);
+              gap: 10px;
+              margin-top: 20px;
+            }
+            .box {
+              border: 1px solid #ddd;
+              padding: 12px;
+              background: #fafafa;
+            }
+            .box strong {
+              display: block;
+              margin-top: 5px;
+              font-size: 18px;
+            }
+            footer {
+              margin-top: 36px;
+              padding-top: 14px;
+              border-top: 1px solid #ddd;
+              font-size: 11px;
+              color: #555;
+            }
+          </style>
+        </head>
+        <body>
+          <header>
+            <h1>${recipe.name}</h1>
+            <div class="meta">
+              Recipe Code: ${recipe.code} | Course: ${recipe.courseCategory} | Created By: ${recipe.createdBy}
+            </div>
+          </header>
+
+          <h2>Recipe Costing</h2>
+
+          <table>
+            <thead>
+              <tr>
+                <th>Ingredient</th>
+                <th>Quantity</th>
+                <th>Unit Cost</th>
+                <th>Line Cost</th>
+              </tr>
+            </thead>
+            <tbody>${rows}</tbody>
+          </table>
+
+          <div class="summary">
+            <div class="box">Total Recipe Cost<strong>${money(totalCost)}</strong></div>
+            <div class="box">Cost Per Portion<strong>${money(portionCost)}</strong></div>
+            <div class="box">Markup %<strong>${percent(record.markupPercent)}</strong></div>
+            <div class="box">Suggested Selling Price<strong>${money(suggestedSellingPrice)}</strong></div>
+            <div class="box">Manual Selling Price<strong>${money(record.manualSellingPrice)}</strong></div>
+            <div class="box">Food / Beverage Cost %<strong>${percent(costPercent)}</strong></div>
+            <div class="box">Gross Profit<strong>${money(grossProfit)}</strong></div>
+            <div class="box">Gross Margin<strong>${percent(grossMargin)}</strong></div>
+          </div>
+
+          <footer>
+            Copyright © Chef Alex. Unauthorized duplication, reproduction, or distribution of this recipe and costing document is strictly prohibited.
+          </footer>
+
+          <script>
+            window.print();
+          </script>
+        </body>
+      </html>
+    `;
+
+    const printWindow = window.open('', '_blank', 'width=1100,height=900');
+    if (!printWindow) return;
+
+    printWindow.document.open();
+    printWindow.document.write(html);
+    printWindow.document.close();
+  }
+
+  return (
+    <main className="costing-page">
+      <section className="costing-hero">
+        <div>
+          <p className="costing-eyebrow">Recipe System</p>
+          <h1>Recipe Costing</h1>
+          <p>Recipe cost, portion cost, markup, selling price, food cost percentage, and profit analysis.</p>
+        </div>
+
+        <div className="costing-hero-actions">
+          <Link href="/myrecipebook" className="costing-link">
+            Back
+          </Link>
+          <Link href="/myrecipebook/recipes" className="costing-link">
+            Recipe Cards
+          </Link>
+          <Link href="/myrecipebook/raw-materials" className="costing-link">
+            Raw Materials
+          </Link>
+        </div>
+      </section>
+
+      <section className="costing-stats">
+        <article>
+          <span>Total Recipes</span>
+          <strong>{recipes.length}</strong>
+        </article>
+        <article>
+          <span>Active Recipes</span>
+          <strong>{activeRecipes}</strong>
+        </article>
+        <article>
+          <span>Total Recipe Value</span>
+          <strong>{money(totalRecipeValue)}</strong>
+        </article>
+        <article>
+          <span>Average Portion Cost</span>
+          <strong>{money(averageCostPerPortion)}</strong>
+        </article>
+      </section>
+
+      <section className="costing-table-card">
+        <div className="costing-section-head">
+          <div>
+            <p className="costing-eyebrow">Costing Database</p>
+            <h2>Recipe Cost Analysis</h2>
+          </div>
+
+          <div className="costing-filters">
+            <input
+              className="costing-search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search recipe, course, cuisine, ingredient..."
+            />
+
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value as typeof statusFilter)}
+            >
+              <option value="All">All Status</option>
+              <option value="Draft">Draft</option>
+              <option value="Active">Active</option>
+              <option value="Archived">Archived</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="costing-table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Recipe</th>
+                <th>Course</th>
+                <th>Status</th>
+                <th>Recipe Cost</th>
+                <th>Cost / Portion</th>
+                <th>Markup %</th>
+                <th>Suggested Price</th>
+                <th>Manual Price</th>
+                <th>Cost %</th>
+                <th>Gross Profit</th>
+                <th>Margin %</th>
+                <th />
+              </tr>
+            </thead>
+
+            <tbody>
+              {filteredRecipes.map((recipe) => {
+                const record = getCostingRecord(recipe.id);
+                const totalCost = recipeTotalCost(recipe);
+                const portionCost = recipeCostPerPortion(recipe);
+                const suggestedSellingPrice = portionCost + portionCost * (record.markupPercent / 100);
+                const sellingPrice =
+                  record.manualSellingPrice > 0 ? record.manualSellingPrice : suggestedSellingPrice;
+                const costPercent = sellingPrice > 0 ? (portionCost / sellingPrice) * 100 : 0;
+                const grossProfit = sellingPrice - portionCost;
+                const grossMargin = sellingPrice > 0 ? (grossProfit / sellingPrice) * 100 : 0;
+
+                return (
+                  <tr key={recipe.id}>
+                    <td>
+                      <strong>{recipe.name}</strong>
+                      <span>{recipe.code}</span>
+                    </td>
+                    <td>{recipe.courseCategory}</td>
+                    <td>
+                      <em className={`status-${recipe.status.toLowerCase()}`}>{recipe.status}</em>
+                    </td>
+                    <td>{money(totalCost)}</td>
+                    <td>{money(portionCost)}</td>
+                    <td>
+                      <input
+                        type="number"
+                        min={0}
+                        step="any"
+                        value={record.markupPercent}
+                        onChange={(e) =>
+                          updateCosting(recipe.id, 'markupPercent', Number(e.target.value))
+                        }
+                      />
+                    </td>
+                    <td>{money(suggestedSellingPrice)}</td>
+                    <td>
+                      <input
+                        type="number"
+                        min={0}
+                        step="any"
+                        value={record.manualSellingPrice}
+                        onChange={(e) =>
+                          updateCosting(recipe.id, 'manualSellingPrice', Number(e.target.value))
+                        }
+                      />
+                    </td>
+                    <td>{percent(costPercent)}</td>
+                    <td>{money(grossProfit)}</td>
+                    <td>{percent(grossMargin)}</td>
+                    <td>
+                      <button type="button" className="costing-small-btn" onClick={() => printCosting(recipe)}>
+                        PDF
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+
+              {filteredRecipes.length === 0 && (
+                <tr>
+                  <td colSpan={12} className="costing-empty">
+                    No recipe costing records found.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <style jsx>{`
+        .costing-page {
+          width: min(1440px, calc(100% - 32px));
+          margin: 0 auto;
+          padding: 112px 0 64px;
+          color: #171d1f;
+        }
+
+        .costing-hero,
+        .costing-table-card,
+        .costing-stats article {
+          border: 1px solid rgba(214, 161, 58, 0.18);
+          background: rgba(255, 255, 255, 0.78);
+          box-shadow: 0 22px 70px rgba(11, 15, 16, 0.1);
+          backdrop-filter: blur(16px);
+        }
+
+        .costing-hero {
+          display: flex;
+          justify-content: space-between;
+          gap: 20px;
+          align-items: flex-end;
+          margin-bottom: 18px;
+          padding: clamp(28px, 5vw, 56px);
+          border-radius: 34px;
+          background:
+            radial-gradient(circle at 14% 12%, rgba(240, 185, 74, 0.18), transparent 34%),
+            radial-gradient(circle at 84% 24%, rgba(255, 200, 90, 0.14), transparent 30%),
+            rgba(255, 255, 255, 0.78);
+        }
+
+        .costing-eyebrow {
+          margin: 0 0 10px;
+          color: #9b6a20;
+          font-size: 11px;
+          font-weight: 950;
+          letter-spacing: 0.18em;
+          text-transform: uppercase;
+        }
+
+        .costing-hero h1,
+        .costing-section-head h2 {
+          margin: 0;
+          color: #171d1f;
+          letter-spacing: -0.07em;
+        }
+
+        .costing-hero h1 {
+          font-size: clamp(48px, 8vw, 112px);
+          line-height: 0.86;
+        }
+
+        .costing-hero p:not(.costing-eyebrow) {
+          max-width: 760px;
+          margin: 18px 0 0;
+          color: rgba(23, 29, 31, 0.68);
+          font-size: 15px;
+          line-height: 1.7;
+          font-weight: 650;
+        }
+
+        .costing-hero-actions {
+          display: flex;
+          gap: 10px;
+          flex-wrap: wrap;
+        }
+
+        .costing-link,
+        .costing-small-btn {
+          min-height: 42px;
+          padding: 0 16px;
+          border-radius: 999px;
+          border: 1px solid rgba(214, 161, 58, 0.22);
+          cursor: pointer;
+          text-decoration: none;
+          color: #171d1f;
+          background: rgba(255, 255, 255, 0.78);
+          font-size: 13px;
+          font-weight: 900;
+        }
+
+        .costing-link {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+        }
+
+        .costing-small-btn {
+          background: linear-gradient(135deg, #f0b94a, #d6a13a);
+        }
+
+        .costing-stats {
+          display: grid;
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+          gap: 14px;
+          margin-bottom: 18px;
+        }
+
+        .costing-stats article {
+          padding: 18px;
+          border-radius: 22px;
+        }
+
+        .costing-stats span {
+          display: block;
+          margin-bottom: 8px;
+          color: rgba(23, 29, 31, 0.62);
+          font-size: 12px;
+          font-weight: 850;
+          letter-spacing: 0.08em;
+          text-transform: uppercase;
+        }
+
+        .costing-stats strong {
+          display: block;
+          color: #171d1f;
+          font-size: clamp(22px, 2.5vw, 34px);
+          line-height: 1;
+          font-weight: 950;
+          letter-spacing: -0.05em;
+        }
+
+        .costing-table-card {
+          padding: clamp(18px, 3vw, 30px);
+          border-radius: 34px;
+        }
+
+        .costing-section-head {
+          display: flex;
+          justify-content: space-between;
+          gap: 16px;
+          align-items: flex-end;
+          margin-bottom: 20px;
+        }
+
+        .costing-section-head h2 {
+          font-size: clamp(32px, 4vw, 62px);
+          line-height: 0.94;
+        }
+
+        .costing-filters {
+          display: flex;
+          gap: 10px;
+          flex-wrap: wrap;
+          justify-content: flex-end;
+        }
+
+        input,
+        select {
+          width: 100%;
+          border: 1px solid rgba(23, 29, 31, 0.14);
+          border-radius: 14px;
+          padding: 12px;
+          color: #171d1f;
+          background: rgba(255, 255, 255, 0.86);
+          font-size: 14px;
+          outline: none;
+        }
+
+        .costing-search {
+          width: 360px;
+        }
+
+        .costing-filters select {
+          width: 160px;
+        }
+
+        input:focus,
+        select:focus {
+          border-color: rgba(214, 161, 58, 0.55);
+          box-shadow: 0 0 0 4px rgba(214, 161, 58, 0.12);
+        }
+
+        .costing-table-wrap {
+          overflow-x: auto;
+        }
+
+        table {
+          width: 100%;
+          min-width: 1420px;
+          border-collapse: separate;
+          border-spacing: 0 10px;
+        }
+
+        th {
+          padding: 8px 12px;
+          color: rgba(23, 29, 31, 0.56);
+          font-size: 11px;
+          font-weight: 950;
+          letter-spacing: 0.08em;
+          text-align: left;
+          text-transform: uppercase;
+        }
+
+        td {
+          padding: 14px 12px;
+          background: rgba(255, 255, 255, 0.72);
+          border-top: 1px solid rgba(214, 161, 58, 0.12);
+          border-bottom: 1px solid rgba(214, 161, 58, 0.12);
+          color: rgba(23, 29, 31, 0.76);
+          font-size: 13.5px;
+          font-weight: 650;
+          vertical-align: top;
+        }
+
+        td:first-child {
+          border-left: 1px solid rgba(214, 161, 58, 0.12);
+          border-radius: 18px 0 0 18px;
+        }
+
+        td:last-child {
+          border-right: 1px solid rgba(214, 161, 58, 0.12);
+          border-radius: 0 18px 18px 0;
+        }
+
+        td strong {
+          display: block;
+          color: #171d1f;
+          font-size: 14px;
+          font-weight: 900;
+        }
+
+        td span {
+          display: block;
+          margin-top: 4px;
+          color: rgba(23, 29, 31, 0.52);
+          font-size: 12px;
+        }
+
+        td input {
+          width: 110px;
+          padding: 8px 10px;
+        }
+
+        em {
+          display: inline-flex;
+          min-height: 28px;
+          align-items: center;
+          padding: 0 10px;
+          border-radius: 999px;
+          font-style: normal;
+          font-size: 12px;
+          font-weight: 900;
+        }
+
+        .status-active {
+          color: #14532d;
+          background: rgba(34, 197, 94, 0.12);
+        }
+
+        .status-draft {
+          color: #713f12;
+          background: rgba(245, 158, 11, 0.14);
+        }
+
+        .status-archived {
+          color: #7f1d1d;
+          background: rgba(239, 68, 68, 0.12);
+        }
+
+        .costing-empty {
+          padding: 18px;
+          border-radius: 18px;
+          text-align: center;
+          color: rgba(23, 29, 31, 0.58);
+          background: rgba(255, 255, 255, 0.72);
+          font-weight: 700;
+        }
+
+        @media (max-width: 1040px) {
+          .costing-stats {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+          }
+
+          .costing-hero,
+          .costing-section-head {
+            display: grid;
+          }
+
+          .costing-filters {
+            justify-content: flex-start;
+          }
+        }
+
+        @media (max-width: 720px) {
+          .costing-page {
+            width: min(100% - 24px, 1440px);
+            padding-top: 96px;
+          }
+
+          .costing-stats {
+            grid-template-columns: 1fr;
+          }
+
+          .costing-search,
+          .costing-filters select {
+            width: 100%;
+          }
+        }
+      `}</style>
+    </main>
+  );
+}
