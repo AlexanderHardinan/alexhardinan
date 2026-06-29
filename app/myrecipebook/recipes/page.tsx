@@ -1,0 +1,1166 @@
+'use client';
+
+import Link from 'next/link';
+import { useEffect, useMemo, useState } from 'react';
+
+type BaseUom = 'gm' | 'ml' | 'pc';
+
+type RawMaterial = {
+  id: string;
+  code: string;
+  name: string;
+  category: string;
+  brand: string;
+  supplier: string;
+  supplierContact: string;
+  sku: string;
+  purchaseUom: string;
+  purchaseQty: number;
+  purchasePrice: number;
+  conversionQty: number;
+  baseUom: BaseUom;
+  unitCost: number;
+  status: 'Active' | 'Inactive';
+  notes: string;
+  updatedAt: number;
+};
+
+type RecipeIngredient = {
+  id: string;
+  rawMaterialId: string;
+  code: string;
+  name: string;
+  category: string;
+  supplier: string;
+  baseUom: BaseUom;
+  unitCost: number;
+  qtyUsed: number;
+  lineCost: number;
+};
+
+type Recipe = {
+  id: string;
+  code: string;
+  name: string;
+  courseCategory: string;
+  chefNote: string;
+  prepTime: string;
+  cookTime: string;
+  batchYield: string;
+  portionYield: number;
+  servingSize: string;
+  cuisine: string;
+  shelfLife: string;
+  calories: string;
+  allergens: string;
+  plateGlass: string;
+  createdDate: string;
+  createdBy: string;
+  level: string;
+  equipmentNeeded: string;
+  status: 'Draft' | 'Active' | 'Archived';
+  ingredients: RecipeIngredient[];
+  preparation: string;
+  cookingProcedure: string;
+  plating: string;
+  serviceNotes: string;
+  updatedAt: number;
+};
+
+const RAW_STORAGE_KEY = 'myrecipebook:raw-materials:v1';
+const RECIPE_STORAGE_KEY = 'myrecipebook:recipes:v1';
+
+function uid() {
+  return Math.random().toString(36).slice(2, 10);
+}
+
+function today() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function createRecipeCode() {
+  return `RC-${Date.now().toString().slice(-6)}`;
+}
+
+function money(value: number) {
+  return `₱${value.toLocaleString('en-PH', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+}
+
+function cleanNumber(value: number) {
+  if (!Number.isFinite(value)) return 0;
+  return value;
+}
+
+function emptyRecipe(): Recipe {
+  return {
+    id: uid(),
+    code: createRecipeCode(),
+    name: '',
+    courseCategory: '',
+    chefNote: '',
+    prepTime: '',
+    cookTime: '',
+    batchYield: '',
+    portionYield: 1,
+    servingSize: '',
+    cuisine: '',
+    shelfLife: '',
+    calories: '',
+    allergens: '',
+    plateGlass: '',
+    createdDate: today(),
+    createdBy: 'Chef Alex',
+    level: '',
+    equipmentNeeded: '',
+    status: 'Draft',
+    ingredients: [],
+    preparation: '',
+    cookingProcedure: '',
+    plating: '',
+    serviceNotes: '',
+    updatedAt: Date.now(),
+  };
+}
+
+export default function RecipesPage() {
+  const [rawMaterials, setRawMaterials] = useState<RawMaterial[]>([]);
+  const [recipes, setRecipes] = useState<Recipe[]>([]);
+  const [draft, setDraft] = useState<Recipe>(emptyRecipe());
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [recipeSearch, setRecipeSearch] = useState('');
+  const [materialSearch, setMaterialSearch] = useState('');
+
+  useEffect(() => {
+    const raw = localStorage.getItem(RAW_STORAGE_KEY);
+    if (raw) {
+      try {
+        const parsed: RawMaterial[] = JSON.parse(raw);
+        if (Array.isArray(parsed)) setRawMaterials(parsed);
+      } catch {
+        setRawMaterials([]);
+      }
+    }
+
+    const savedRecipes = localStorage.getItem(RECIPE_STORAGE_KEY);
+    if (savedRecipes) {
+      try {
+        const parsed: Recipe[] = JSON.parse(savedRecipes);
+        if (Array.isArray(parsed)) setRecipes(parsed);
+      } catch {
+        setRecipes([]);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    localStorage.setItem(RECIPE_STORAGE_KEY, JSON.stringify(recipes));
+  }, [recipes]);
+
+  const activeRawMaterials = useMemo(
+    () => rawMaterials.filter((item) => item.status === 'Active'),
+    [rawMaterials],
+  );
+
+  const filteredRawMaterials = useMemo(() => {
+    const q = materialSearch.trim().toLowerCase();
+    if (!q) return activeRawMaterials.slice(0, 12);
+
+    return activeRawMaterials
+      .filter((item) =>
+        [item.code, item.name, item.category, item.brand, item.supplier, item.sku]
+          .join(' ')
+          .toLowerCase()
+          .includes(q),
+      )
+      .slice(0, 20);
+  }, [activeRawMaterials, materialSearch]);
+
+  const filteredRecipes = useMemo(() => {
+    const q = recipeSearch.trim().toLowerCase();
+    if (!q) return recipes;
+
+    return recipes.filter((recipe) =>
+      [
+        recipe.code,
+        recipe.name,
+        recipe.courseCategory,
+        recipe.cuisine,
+        recipe.status,
+        recipe.createdBy,
+        recipe.ingredients.map((item) => item.name).join(' '),
+      ]
+        .join(' ')
+        .toLowerCase()
+        .includes(q),
+    );
+  }, [recipes, recipeSearch]);
+
+  const totalRecipeCost = useMemo(
+    () => draft.ingredients.reduce((sum, item) => sum + cleanNumber(item.lineCost), 0),
+    [draft.ingredients],
+  );
+
+  const costPerPortion = useMemo(() => {
+    const portions = Number(draft.portionYield) || 1;
+    return totalRecipeCost / portions;
+  }, [draft.portionYield, totalRecipeCost]);
+
+  const activeRecipes = useMemo(
+    () => recipes.filter((recipe) => recipe.status === 'Active').length,
+    [recipes],
+  );
+
+  const averageRecipeCost = useMemo(() => {
+    if (!recipes.length) return 0;
+
+    const total = recipes.reduce(
+      (sum, recipe) =>
+        sum + recipe.ingredients.reduce((ingredientSum, item) => ingredientSum + item.lineCost, 0),
+      0,
+    );
+
+    return total / recipes.length;
+  }, [recipes]);
+
+  function updateDraft<K extends keyof Recipe>(key: K, value: Recipe[K]) {
+    setDraft((prev) => ({
+      ...prev,
+      [key]: value,
+      updatedAt: Date.now(),
+    }));
+  }
+
+  function addIngredient(material: RawMaterial) {
+    const alreadyAdded = draft.ingredients.some((item) => item.rawMaterialId === material.id);
+
+    if (alreadyAdded) {
+      alert('This product is already added to the recipe.');
+      return;
+    }
+
+    const ingredient: RecipeIngredient = {
+      id: uid(),
+      rawMaterialId: material.id,
+      code: material.code,
+      name: material.name,
+      category: material.category,
+      supplier: material.supplier,
+      baseUom: material.baseUom,
+      unitCost: material.unitCost,
+      qtyUsed: 0,
+      lineCost: 0,
+    };
+
+    setDraft((prev) => ({
+      ...prev,
+      ingredients: [...prev.ingredients, ingredient],
+      updatedAt: Date.now(),
+    }));
+
+    setMaterialSearch('');
+  }
+
+  function updateIngredientQty(ingredientId: string, qtyUsed: number) {
+    setDraft((prev) => ({
+      ...prev,
+      ingredients: prev.ingredients.map((item) =>
+        item.id === ingredientId
+          ? {
+              ...item,
+              qtyUsed: Number(qtyUsed) || 0,
+              lineCost: (Number(qtyUsed) || 0) * item.unitCost,
+            }
+          : item,
+      ),
+      updatedAt: Date.now(),
+    }));
+  }
+
+  function removeIngredient(ingredientId: string) {
+    setDraft((prev) => ({
+      ...prev,
+      ingredients: prev.ingredients.filter((item) => item.id !== ingredientId),
+      updatedAt: Date.now(),
+    }));
+  }
+
+  function resetForm() {
+    setDraft(emptyRecipe());
+    setEditingId(null);
+    setMaterialSearch('');
+  }
+
+  function saveRecipe() {
+    if (!draft.name.trim()) {
+      alert('Recipe name is required.');
+      return;
+    }
+
+    if (!draft.courseCategory.trim()) {
+      alert('Course category is required.');
+      return;
+    }
+
+    const cleaned: Recipe = {
+      ...draft,
+      name: draft.name.trim(),
+      courseCategory: draft.courseCategory.trim(),
+      chefNote: draft.chefNote.trim(),
+      prepTime: draft.prepTime.trim(),
+      cookTime: draft.cookTime.trim(),
+      batchYield: draft.batchYield.trim(),
+      portionYield: Number(draft.portionYield) || 1,
+      servingSize: draft.servingSize.trim(),
+      cuisine: draft.cuisine.trim(),
+      shelfLife: draft.shelfLife.trim(),
+      calories: draft.calories.trim(),
+      allergens: draft.allergens.trim(),
+      plateGlass: draft.plateGlass.trim(),
+      createdBy: draft.createdBy.trim() || 'Chef Alex',
+      level: draft.level.trim(),
+      equipmentNeeded: draft.equipmentNeeded.trim(),
+      preparation: draft.preparation.trim(),
+      cookingProcedure: draft.cookingProcedure.trim(),
+      plating: draft.plating.trim(),
+      serviceNotes: draft.serviceNotes.trim(),
+      updatedAt: Date.now(),
+    };
+
+    if (editingId) {
+      setRecipes((prev) =>
+        prev.map((recipe) => (recipe.id === editingId ? { ...cleaned, id: editingId } : recipe)),
+      );
+    } else {
+      setRecipes((prev) => [{ ...cleaned, id: uid(), code: cleaned.code || createRecipeCode() }, ...prev]);
+    }
+
+    resetForm();
+  }
+
+  function editRecipe(recipe: Recipe) {
+    setDraft(recipe);
+    setEditingId(recipe.id);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function duplicateRecipe(recipe: Recipe) {
+    const copy: Recipe = {
+      ...recipe,
+      id: uid(),
+      code: createRecipeCode(),
+      name: `${recipe.name} Copy`,
+      status: 'Draft',
+      updatedAt: Date.now(),
+    };
+
+    setRecipes((prev) => [copy, ...prev]);
+  }
+
+  function deleteRecipe(recipeId: string) {
+    const recipe = recipes.find((item) => item.id === recipeId);
+    if (!recipe) return;
+
+    if (!confirm(`Delete recipe "${recipe.name}"?`)) return;
+
+    setRecipes((prev) => prev.filter((item) => item.id !== recipeId));
+
+    if (editingId === recipeId) resetForm();
+  }
+
+  return (
+    <main className="recipes-page">
+      <section className="recipes-hero">
+        <div>
+          <p className="recipes-eyebrow">Recipe System</p>
+          <h1>Recipe Cards</h1>
+          <p>Linked recipe cards with masterlist ingredients and automatic costing.</p>
+        </div>
+
+        <div className="recipes-hero-actions">
+          <Link href="/myrecipebook" className="recipes-link">
+            Back
+          </Link>
+          <Link href="/myrecipebook/raw-materials" className="recipes-link">
+            Raw Materials
+          </Link>
+          <button type="button" className="recipes-primary" onClick={resetForm}>
+            New Recipe
+          </button>
+        </div>
+      </section>
+
+      <section className="recipes-stats">
+        <article>
+          <span>Total Recipes</span>
+          <strong>{recipes.length}</strong>
+        </article>
+        <article>
+          <span>Active</span>
+          <strong>{activeRecipes}</strong>
+        </article>
+        <article>
+          <span>Raw Materials</span>
+          <strong>{activeRawMaterials.length}</strong>
+        </article>
+        <article>
+          <span>Average Recipe Cost</span>
+          <strong>{money(averageRecipeCost)}</strong>
+        </article>
+      </section>
+
+      <section className="recipes-form-card">
+        <div className="recipes-section-head">
+          <div>
+            <p className="recipes-eyebrow">{editingId ? 'Edit Recipe' : 'Create Recipe'}</p>
+            <h2>{editingId ? 'Update Recipe Card' : 'New Recipe Card'}</h2>
+          </div>
+        </div>
+
+        <div className="recipes-form-grid">
+          <label>
+            Recipe Code
+            <input value={draft.code} onChange={(e) => updateDraft('code', e.target.value)} />
+          </label>
+
+          <label>
+            Recipe Name
+            <input value={draft.name} onChange={(e) => updateDraft('name', e.target.value)} />
+          </label>
+
+          <label>
+            Course Category
+            <input
+              value={draft.courseCategory}
+              onChange={(e) => updateDraft('courseCategory', e.target.value)}
+            />
+          </label>
+
+          <label>
+            Cuisine
+            <input value={draft.cuisine} onChange={(e) => updateDraft('cuisine', e.target.value)} />
+          </label>
+
+          <label>
+            Prep Time
+            <input value={draft.prepTime} onChange={(e) => updateDraft('prepTime', e.target.value)} />
+          </label>
+
+          <label>
+            Cook Time
+            <input value={draft.cookTime} onChange={(e) => updateDraft('cookTime', e.target.value)} />
+          </label>
+
+          <label>
+            Batch Yield
+            <input value={draft.batchYield} onChange={(e) => updateDraft('batchYield', e.target.value)} />
+          </label>
+
+          <label>
+            Portion Yield
+            <input
+              type="number"
+              min={1}
+              step="any"
+              value={draft.portionYield}
+              onChange={(e) => updateDraft('portionYield', Number(e.target.value))}
+            />
+          </label>
+
+          <label>
+            Serving Size
+            <input
+              value={draft.servingSize}
+              onChange={(e) => updateDraft('servingSize', e.target.value)}
+            />
+          </label>
+
+          <label>
+            Shelf Life
+            <input value={draft.shelfLife} onChange={(e) => updateDraft('shelfLife', e.target.value)} />
+          </label>
+
+          <label>
+            Calories
+            <input value={draft.calories} onChange={(e) => updateDraft('calories', e.target.value)} />
+          </label>
+
+          <label>
+            Allergens
+            <input value={draft.allergens} onChange={(e) => updateDraft('allergens', e.target.value)} />
+          </label>
+
+          <label>
+            Plate / Glass
+            <input value={draft.plateGlass} onChange={(e) => updateDraft('plateGlass', e.target.value)} />
+          </label>
+
+          <label>
+            Created Date
+            <input
+              type="date"
+              value={draft.createdDate}
+              onChange={(e) => updateDraft('createdDate', e.target.value)}
+            />
+          </label>
+
+          <label>
+            Created By
+            <input value={draft.createdBy} onChange={(e) => updateDraft('createdBy', e.target.value)} />
+          </label>
+
+          <label>
+            Level
+            <input value={draft.level} onChange={(e) => updateDraft('level', e.target.value)} />
+          </label>
+
+          <label>
+            Status
+            <select
+              value={draft.status}
+              onChange={(e) => updateDraft('status', e.target.value as Recipe['status'])}
+            >
+              <option value="Draft">Draft</option>
+              <option value="Active">Active</option>
+              <option value="Archived">Archived</option>
+            </select>
+          </label>
+
+          <label className="recipes-span-2">
+            Equipment Needed
+            <textarea
+              value={draft.equipmentNeeded}
+              onChange={(e) => updateDraft('equipmentNeeded', e.target.value)}
+              rows={3}
+            />
+          </label>
+
+          <label className="recipes-span-2">
+            Chef Note
+            <textarea
+              value={draft.chefNote}
+              onChange={(e) => updateDraft('chefNote', e.target.value)}
+              rows={3}
+            />
+          </label>
+        </div>
+      </section>
+
+      <section className="recipes-form-card">
+        <div className="recipes-section-head">
+          <div>
+            <p className="recipes-eyebrow">Ingredient Builder</p>
+            <h2>Linked Ingredients</h2>
+          </div>
+
+          <input
+            className="recipes-search"
+            value={materialSearch}
+            onChange={(e) => setMaterialSearch(e.target.value)}
+            placeholder="Search raw material..."
+          />
+        </div>
+
+        <div className="material-results">
+          {filteredRawMaterials.map((material) => (
+            <button key={material.id} type="button" onClick={() => addIngredient(material)}>
+              <strong>{material.name}</strong>
+              <span>
+                {material.code} · {material.category} · {money(material.unitCost)} / {material.baseUom}
+              </span>
+            </button>
+          ))}
+
+          {filteredRawMaterials.length === 0 && (
+            <div className="recipes-empty">No active raw materials found.</div>
+          )}
+        </div>
+
+        <div className="recipes-table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Ingredient</th>
+                <th>Category</th>
+                <th>Qty Used</th>
+                <th>UOM</th>
+                <th>Unit Cost</th>
+                <th>Line Cost</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {draft.ingredients.map((item) => (
+                <tr key={item.id}>
+                  <td>
+                    <strong>{item.name}</strong>
+                    <span>{item.code}</span>
+                  </td>
+                  <td>{item.category}</td>
+                  <td>
+                    <input
+                      type="number"
+                      min={0}
+                      step="any"
+                      value={item.qtyUsed}
+                      onChange={(e) => updateIngredientQty(item.id, Number(e.target.value))}
+                    />
+                  </td>
+                  <td>{item.baseUom}</td>
+                  <td>{money(item.unitCost)}</td>
+                  <td>{money(item.lineCost)}</td>
+                  <td>
+                    <button type="button" className="recipes-small-btn" onClick={() => removeIngredient(item.id)}>
+                      Remove
+                    </button>
+                  </td>
+                </tr>
+              ))}
+
+              {draft.ingredients.length === 0 && (
+                <tr>
+                  <td colSpan={7} className="recipes-empty">
+                    No ingredients added.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        <div className="cost-summary">
+          <article>
+            <span>Total Recipe Cost</span>
+            <strong>{money(totalRecipeCost)}</strong>
+          </article>
+          <article>
+            <span>Cost Per Portion</span>
+            <strong>{money(costPerPortion)}</strong>
+          </article>
+          <article>
+            <span>Ingredients</span>
+            <strong>{draft.ingredients.length}</strong>
+          </article>
+          <article>
+            <span>Portion Yield</span>
+            <strong>{draft.portionYield || 1}</strong>
+          </article>
+        </div>
+      </section>
+
+      <section className="recipes-form-card">
+        <div className="recipes-section-head">
+          <div>
+            <p className="recipes-eyebrow">Method</p>
+            <h2>Procedure</h2>
+          </div>
+        </div>
+
+        <div className="recipes-form-grid">
+          <label className="recipes-span-2">
+            Preparation
+            <textarea
+              value={draft.preparation}
+              onChange={(e) => updateDraft('preparation', e.target.value)}
+              rows={5}
+            />
+          </label>
+
+          <label className="recipes-span-2">
+            Cooking Procedure
+            <textarea
+              value={draft.cookingProcedure}
+              onChange={(e) => updateDraft('cookingProcedure', e.target.value)}
+              rows={5}
+            />
+          </label>
+
+          <label className="recipes-span-2">
+            Plating
+            <textarea value={draft.plating} onChange={(e) => updateDraft('plating', e.target.value)} rows={4} />
+          </label>
+
+          <label className="recipes-span-2">
+            Service Notes
+            <textarea
+              value={draft.serviceNotes}
+              onChange={(e) => updateDraft('serviceNotes', e.target.value)}
+              rows={4}
+            />
+          </label>
+        </div>
+
+        <div className="recipes-actions">
+          <button type="button" className="recipes-primary" onClick={saveRecipe}>
+            {editingId ? 'Save Changes' : 'Save Recipe'}
+          </button>
+          <button type="button" className="recipes-secondary" onClick={resetForm}>
+            Clear
+          </button>
+        </div>
+      </section>
+
+      <section className="recipes-table-card">
+        <div className="recipes-section-head">
+          <div>
+            <p className="recipes-eyebrow">Recipe Database</p>
+            <h2>Saved Recipes</h2>
+          </div>
+
+          <input
+            className="recipes-search"
+            value={recipeSearch}
+            onChange={(e) => setRecipeSearch(e.target.value)}
+            placeholder="Search recipe, course, cuisine, ingredient..."
+          />
+        </div>
+
+        <div className="recipes-table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Recipe</th>
+                <th>Course</th>
+                <th>Status</th>
+                <th>Ingredients</th>
+                <th>Total Cost</th>
+                <th>Cost / Portion</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {filteredRecipes.map((recipe) => {
+                const recipeCost = recipe.ingredients.reduce((sum, item) => sum + item.lineCost, 0);
+                const recipePortionCost = recipeCost / (Number(recipe.portionYield) || 1);
+
+                return (
+                  <tr key={recipe.id}>
+                    <td>
+                      <strong>{recipe.name}</strong>
+                      <span>{recipe.code}</span>
+                    </td>
+                    <td>{recipe.courseCategory}</td>
+                    <td>
+                      <em className={`status-${recipe.status.toLowerCase()}`}>{recipe.status}</em>
+                    </td>
+                    <td>{recipe.ingredients.length}</td>
+                    <td>{money(recipeCost)}</td>
+                    <td>{money(recipePortionCost)}</td>
+                    <td>
+                      <div className="recipes-row-actions">
+                        <button type="button" onClick={() => editRecipe(recipe)}>
+                          Edit
+                        </button>
+                        <button type="button" onClick={() => duplicateRecipe(recipe)}>
+                          Duplicate
+                        </button>
+                        <button type="button" onClick={() => deleteRecipe(recipe.id)}>
+                          Delete
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+
+              {filteredRecipes.length === 0 && (
+                <tr>
+                  <td colSpan={7} className="recipes-empty">
+                    No recipes found.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <style jsx>{`
+        .recipes-page {
+          width: min(1320px, calc(100% - 32px));
+          margin: 0 auto;
+          padding: 112px 0 64px;
+          color: #171d1f;
+        }
+
+        .recipes-hero,
+        .recipes-form-card,
+        .recipes-table-card,
+        .recipes-stats article {
+          border: 1px solid rgba(214, 161, 58, 0.18);
+          background: rgba(255, 255, 255, 0.78);
+          box-shadow: 0 22px 70px rgba(11, 15, 16, 0.1);
+          backdrop-filter: blur(16px);
+        }
+
+        .recipes-hero {
+          display: flex;
+          justify-content: space-between;
+          gap: 20px;
+          align-items: flex-end;
+          margin-bottom: 18px;
+          padding: clamp(28px, 5vw, 56px);
+          border-radius: 34px;
+          background:
+            radial-gradient(circle at 14% 12%, rgba(240, 185, 74, 0.18), transparent 34%),
+            radial-gradient(circle at 84% 24%, rgba(255, 200, 90, 0.14), transparent 30%),
+            rgba(255, 255, 255, 0.78);
+        }
+
+        .recipes-eyebrow {
+          margin: 0 0 10px;
+          color: #9b6a20;
+          font-size: 11px;
+          font-weight: 950;
+          letter-spacing: 0.18em;
+          text-transform: uppercase;
+        }
+
+        .recipes-hero h1,
+        .recipes-section-head h2 {
+          margin: 0;
+          color: #171d1f;
+          letter-spacing: -0.07em;
+        }
+
+        .recipes-hero h1 {
+          font-size: clamp(48px, 8vw, 112px);
+          line-height: 0.86;
+        }
+
+        .recipes-hero p:not(.recipes-eyebrow) {
+          max-width: 660px;
+          margin: 18px 0 0;
+          color: rgba(23, 29, 31, 0.68);
+          font-size: 15px;
+          line-height: 1.7;
+          font-weight: 650;
+        }
+
+        .recipes-hero-actions,
+        .recipes-actions,
+        .recipes-row-actions {
+          display: flex;
+          gap: 10px;
+          flex-wrap: wrap;
+        }
+
+        .recipes-primary,
+        .recipes-secondary,
+        .recipes-link,
+        .recipes-row-actions button,
+        .recipes-small-btn {
+          min-height: 42px;
+          padding: 0 16px;
+          border-radius: 999px;
+          border: 1px solid rgba(214, 161, 58, 0.22);
+          cursor: pointer;
+          text-decoration: none;
+          font-size: 13px;
+          font-weight: 900;
+        }
+
+        .recipes-primary {
+          color: #171d1f;
+          background: linear-gradient(135deg, #f0b94a, #d6a13a);
+          box-shadow: 0 12px 34px rgba(214, 161, 58, 0.22);
+        }
+
+        .recipes-secondary,
+        .recipes-link,
+        .recipes-row-actions button,
+        .recipes-small-btn {
+          color: #171d1f;
+          background: rgba(255, 255, 255, 0.78);
+        }
+
+        .recipes-link {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+        }
+
+        .recipes-stats,
+        .cost-summary {
+          display: grid;
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+          gap: 14px;
+          margin-bottom: 18px;
+        }
+
+        .recipes-stats article,
+        .cost-summary article {
+          padding: 18px;
+          border-radius: 22px;
+        }
+
+        .cost-summary article {
+          border: 1px solid rgba(214, 161, 58, 0.14);
+          background: rgba(255, 255, 255, 0.72);
+        }
+
+        .recipes-stats span,
+        .cost-summary span {
+          display: block;
+          margin-bottom: 8px;
+          color: rgba(23, 29, 31, 0.62);
+          font-size: 12px;
+          font-weight: 850;
+          letter-spacing: 0.08em;
+          text-transform: uppercase;
+        }
+
+        .recipes-stats strong,
+        .cost-summary strong {
+          display: block;
+          color: #171d1f;
+          font-size: clamp(22px, 2.5vw, 34px);
+          line-height: 1;
+          font-weight: 950;
+          letter-spacing: -0.05em;
+        }
+
+        .recipes-form-card,
+        .recipes-table-card {
+          padding: clamp(18px, 3vw, 30px);
+          border-radius: 34px;
+          margin-bottom: 18px;
+        }
+
+        .recipes-section-head {
+          display: flex;
+          justify-content: space-between;
+          gap: 16px;
+          align-items: flex-end;
+          margin-bottom: 20px;
+        }
+
+        .recipes-section-head h2 {
+          font-size: clamp(32px, 4vw, 62px);
+          line-height: 0.94;
+        }
+
+        .recipes-form-grid {
+          display: grid;
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+          gap: 14px;
+        }
+
+        label {
+          display: grid;
+          gap: 8px;
+          color: rgba(23, 29, 31, 0.68);
+          font-size: 12px;
+          font-weight: 850;
+          letter-spacing: 0.04em;
+          text-transform: uppercase;
+        }
+
+        input,
+        select,
+        textarea {
+          width: 100%;
+          border: 1px solid rgba(23, 29, 31, 0.14);
+          border-radius: 14px;
+          padding: 12px;
+          color: #171d1f;
+          background: rgba(255, 255, 255, 0.86);
+          font-size: 14px;
+          outline: none;
+        }
+
+        textarea {
+          resize: vertical;
+        }
+
+        input:focus,
+        select:focus,
+        textarea:focus {
+          border-color: rgba(214, 161, 58, 0.55);
+          box-shadow: 0 0 0 4px rgba(214, 161, 58, 0.12);
+        }
+
+        .recipes-span-2 {
+          grid-column: span 2;
+        }
+
+        .recipes-actions {
+          margin-top: 18px;
+        }
+
+        .recipes-search {
+          max-width: 380px;
+        }
+
+        .material-results {
+          display: grid;
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          gap: 10px;
+          margin-bottom: 18px;
+        }
+
+        .material-results button {
+          padding: 14px;
+          border-radius: 18px;
+          border: 1px solid rgba(214, 161, 58, 0.14);
+          background: rgba(255, 255, 255, 0.72);
+          cursor: pointer;
+          text-align: left;
+        }
+
+        .material-results strong {
+          display: block;
+          color: #171d1f;
+          font-size: 14px;
+          font-weight: 900;
+        }
+
+        .material-results span {
+          display: block;
+          margin-top: 6px;
+          color: rgba(23, 29, 31, 0.58);
+          font-size: 12px;
+          line-height: 1.4;
+        }
+
+        .recipes-table-wrap {
+          overflow-x: auto;
+        }
+
+        table {
+          width: 100%;
+          min-width: 980px;
+          border-collapse: separate;
+          border-spacing: 0 10px;
+        }
+
+        th {
+          padding: 8px 12px;
+          color: rgba(23, 29, 31, 0.56);
+          font-size: 11px;
+          font-weight: 950;
+          letter-spacing: 0.08em;
+          text-align: left;
+          text-transform: uppercase;
+        }
+
+        td {
+          padding: 14px 12px;
+          background: rgba(255, 255, 255, 0.72);
+          border-top: 1px solid rgba(214, 161, 58, 0.12);
+          border-bottom: 1px solid rgba(214, 161, 58, 0.12);
+          color: rgba(23, 29, 31, 0.76);
+          font-size: 13.5px;
+          font-weight: 650;
+          vertical-align: top;
+        }
+
+        td:first-child {
+          border-left: 1px solid rgba(214, 161, 58, 0.12);
+          border-radius: 18px 0 0 18px;
+        }
+
+        td:last-child {
+          border-right: 1px solid rgba(214, 161, 58, 0.12);
+          border-radius: 0 18px 18px 0;
+        }
+
+        td strong {
+          display: block;
+          color: #171d1f;
+          font-size: 14px;
+          font-weight: 900;
+        }
+
+        td span {
+          display: block;
+          margin-top: 4px;
+          color: rgba(23, 29, 31, 0.52);
+          font-size: 12px;
+        }
+
+        td input {
+          max-width: 120px;
+          padding: 8px 10px;
+        }
+
+        em {
+          display: inline-flex;
+          min-height: 28px;
+          align-items: center;
+          padding: 0 10px;
+          border-radius: 999px;
+          font-style: normal;
+          font-size: 12px;
+          font-weight: 900;
+        }
+
+        .status-active {
+          color: #14532d;
+          background: rgba(34, 197, 94, 0.12);
+        }
+
+        .status-draft {
+          color: #713f12;
+          background: rgba(245, 158, 11, 0.14);
+        }
+
+        .status-archived {
+          color: #7f1d1d;
+          background: rgba(239, 68, 68, 0.12);
+        }
+
+        .recipes-empty {
+          padding: 18px;
+          border-radius: 18px;
+          text-align: center;
+          color: rgba(23, 29, 31, 0.58);
+          background: rgba(255, 255, 255, 0.72);
+          font-weight: 700;
+        }
+
+        @media (max-width: 1040px) {
+          .recipes-stats,
+          .cost-summary,
+          .recipes-form-grid,
+          .material-results {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+          }
+
+          .recipes-span-2 {
+            grid-column: span 2;
+          }
+        }
+
+        @media (max-width: 720px) {
+          .recipes-page {
+            width: min(100% - 24px, 1320px);
+            padding-top: 96px;
+          }
+
+          .recipes-hero,
+          .recipes-section-head {
+            display: grid;
+          }
+
+          .recipes-stats,
+          .cost-summary,
+          .recipes-form-grid,
+          .material-results {
+            grid-template-columns: 1fr;
+          }
+
+          .recipes-span-2 {
+            grid-column: auto;
+          }
+
+          .recipes-search {
+            max-width: none;
+          }
+        }
+      `}</style>
+    </main>
+  );
+}
