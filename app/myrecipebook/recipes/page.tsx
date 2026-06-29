@@ -94,6 +94,52 @@ function cleanNumber(value: number) {
   return value;
 }
 
+function syncIngredientCost(ingredient: RecipeIngredient, materials: RawMaterial[]): RecipeIngredient {
+  const material = materials.find((item) => item.id === ingredient.rawMaterialId);
+
+  if (!material) {
+    const qtyUsed = Number(ingredient.qtyUsed) || 0;
+    const unitCost = Number(ingredient.unitCost) || 0;
+
+    return {
+      ...ingredient,
+      qtyUsed,
+      unitCost,
+      lineCost: qtyUsed * unitCost,
+    };
+  }
+
+  const qtyUsed = Number(ingredient.qtyUsed) || 0;
+  const unitCost = Number(material.unitCost) || 0;
+
+  return {
+    ...ingredient,
+    code: material.code,
+    name: material.name,
+    category: material.category,
+    supplier: material.supplier,
+    baseUom: material.baseUom,
+    unitCost,
+    qtyUsed,
+    lineCost: qtyUsed * unitCost,
+  };
+}
+
+function syncRecipeCosts(recipe: Recipe, materials: RawMaterial[]): Recipe {
+  return {
+    ...recipe,
+    ingredients: recipe.ingredients.map((ingredient) => syncIngredientCost(ingredient, materials)),
+  };
+}
+
+function recipeTotalCost(recipe: Recipe) {
+  return recipe.ingredients.reduce((sum, item) => sum + cleanNumber(item.lineCost), 0);
+}
+
+function recipePortionCost(recipe: Recipe) {
+  return recipeTotalCost(recipe) / (Number(recipe.portionYield) || 1);
+}
+
 function emptyRecipe(): Recipe {
   return {
     id: uid(),
@@ -132,6 +178,7 @@ export default function RecipesPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [recipeSearch, setRecipeSearch] = useState('');
   const [materialSearch, setMaterialSearch] = useState('');
+  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     const raw = localStorage.getItem(RAW_STORAGE_KEY);
@@ -153,11 +200,19 @@ export default function RecipesPage() {
         setRecipes([]);
       }
     }
+
+    setLoaded(true);
   }, []);
 
+  const liveRecipes = useMemo(
+    () => recipes.map((recipe) => syncRecipeCosts(recipe, rawMaterials)),
+    [recipes, rawMaterials],
+  );
+
   useEffect(() => {
-    localStorage.setItem(RECIPE_STORAGE_KEY, JSON.stringify(recipes));
-  }, [recipes]);
+    if (!loaded) return;
+    localStorage.setItem(RECIPE_STORAGE_KEY, JSON.stringify(liveRecipes));
+  }, [loaded, liveRecipes]);
 
   const activeRawMaterials = useMemo(
     () => rawMaterials.filter((item) => item.status === 'Active'),
@@ -180,9 +235,9 @@ export default function RecipesPage() {
 
   const filteredRecipes = useMemo(() => {
     const q = recipeSearch.trim().toLowerCase();
-    if (!q) return recipes;
+    if (!q) return liveRecipes;
 
-    return recipes.filter((recipe) =>
+    return liveRecipes.filter((recipe) =>
       [
         recipe.code,
         recipe.name,
@@ -196,7 +251,7 @@ export default function RecipesPage() {
         .toLowerCase()
         .includes(q),
     );
-  }, [recipes, recipeSearch]);
+  }, [liveRecipes, recipeSearch]);
 
   const totalRecipeCost = useMemo(
     () => draft.ingredients.reduce((sum, item) => sum + cleanNumber(item.lineCost), 0),
@@ -209,21 +264,21 @@ export default function RecipesPage() {
   }, [draft.portionYield, totalRecipeCost]);
 
   const activeRecipes = useMemo(
-    () => recipes.filter((recipe) => recipe.status === 'Active').length,
-    [recipes],
+    () => liveRecipes.filter((recipe) => recipe.status === 'Active').length,
+    [liveRecipes],
   );
 
   const averageRecipeCost = useMemo(() => {
-    if (!recipes.length) return 0;
+    if (!liveRecipes.length) return 0;
 
-    const total = recipes.reduce(
+    const total = liveRecipes.reduce(
       (sum, recipe) =>
         sum + recipe.ingredients.reduce((ingredientSum, item) => ingredientSum + item.lineCost, 0),
       0,
     );
 
-    return total / recipes.length;
-  }, [recipes]);
+    return total / liveRecipes.length;
+  }, [liveRecipes]);
 
   function updateDraft<K extends keyof Recipe>(key: K, value: Recipe[K]) {
     setDraft((prev) => ({
@@ -266,15 +321,25 @@ export default function RecipesPage() {
   function updateIngredientQty(ingredientId: string, qtyUsed: number) {
     setDraft((prev) => ({
       ...prev,
-      ingredients: prev.ingredients.map((item) =>
-        item.id === ingredientId
-          ? {
-              ...item,
-              qtyUsed: Number(qtyUsed) || 0,
-              lineCost: (Number(qtyUsed) || 0) * item.unitCost,
-            }
-          : item,
-      ),
+      ingredients: prev.ingredients.map((item) => {
+        if (item.id !== ingredientId) return item;
+
+        const material = rawMaterials.find((rawMaterial) => rawMaterial.id === item.rawMaterialId);
+        const currentUnitCost = Number(material?.unitCost ?? item.unitCost) || 0;
+        const currentQty = Number(qtyUsed) || 0;
+
+        return {
+          ...item,
+          code: material?.code ?? item.code,
+          name: material?.name ?? item.name,
+          category: material?.category ?? item.category,
+          supplier: material?.supplier ?? item.supplier,
+          baseUom: material?.baseUom ?? item.baseUom,
+          unitCost: currentUnitCost,
+          qtyUsed: currentQty,
+          lineCost: currentQty * currentUnitCost,
+        };
+      }),
       updatedAt: Date.now(),
     }));
   }
@@ -329,26 +394,33 @@ export default function RecipesPage() {
       updatedAt: Date.now(),
     };
 
+    const costSynced = syncRecipeCosts(cleaned, rawMaterials);
+
     if (editingId) {
       setRecipes((prev) =>
-        prev.map((recipe) => (recipe.id === editingId ? { ...cleaned, id: editingId } : recipe)),
+        prev.map((recipe) => (recipe.id === editingId ? { ...costSynced, id: editingId } : recipe)),
       );
     } else {
-      setRecipes((prev) => [{ ...cleaned, id: uid(), code: cleaned.code || createRecipeCode() }, ...prev]);
+      setRecipes((prev) => [
+        { ...costSynced, id: uid(), code: costSynced.code || createRecipeCode() },
+        ...prev,
+      ]);
     }
 
     resetForm();
   }
 
   function editRecipe(recipe: Recipe) {
-    setDraft(recipe);
+    setDraft(syncRecipeCosts(recipe, rawMaterials));
     setEditingId(recipe.id);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   function duplicateRecipe(recipe: Recipe) {
+    const costSyncedRecipe = syncRecipeCosts(recipe, rawMaterials);
+
     const copy: Recipe = {
-      ...recipe,
+      ...costSyncedRecipe,
       id: uid(),
       code: createRecipeCode(),
       name: `${recipe.name} Copy`,
@@ -395,7 +467,7 @@ export default function RecipesPage() {
       <section className="recipes-stats">
         <article>
           <span>Total Recipes</span>
-          <strong>{recipes.length}</strong>
+          <strong>{liveRecipes.length}</strong>
         </article>
         <article>
           <span>Active</span>
@@ -732,8 +804,8 @@ export default function RecipesPage() {
             </thead>
             <tbody>
               {filteredRecipes.map((recipe) => {
-                const recipeCost = recipe.ingredients.reduce((sum, item) => sum + item.lineCost, 0);
-                const recipePortionCost = recipeCost / (Number(recipe.portionYield) || 1);
+                const recipeCost = recipeTotalCost(recipe);
+                const portionCost = recipePortionCost(recipe);
 
                 return (
                   <tr key={recipe.id}>
@@ -747,7 +819,7 @@ export default function RecipesPage() {
                     </td>
                     <td>{recipe.ingredients.length}</td>
                     <td>{money(recipeCost)}</td>
-                    <td>{money(recipePortionCost)}</td>
+                    <td>{money(portionCost)}</td>
                     <td>
                       <div className="recipes-row-actions">
                         <button type="button" onClick={() => editRecipe(recipe)}>
