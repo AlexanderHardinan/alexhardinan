@@ -32,7 +32,63 @@ function cleanPassword(value?: string) {
   return (value ?? '').trim();
 }
 
+const RECIPE_SYSTEM_CATEGORY: Category = {
+  id: 'recipe-management-system',
+  title: 'Recipe Management System',
+  image: '/allabout.png',
+  desc: 'Masterlist, recipe cards, recipe costing, dashboard, and PDF export tools.',
+  groups: [
+    {
+      id: 'recipe-dashboard',
+      title: 'Dashboard',
+      image: '/allabout.png',
+      link: '/myrecipebook/dashboard',
+      desc: 'Recipe system overview, controls, quick actions, and connected module access.',
+    },
+    {
+      id: 'raw-materials-masterlist',
+      title: 'Raw Materials Masterlist',
+      image: '/allabout.png',
+      link: '/myrecipebook/raw-materials',
+      desc: 'Product masterlist, supplier details, unit prices, and UOM control.',
+    },
+    {
+      id: 'recipe-cards',
+      title: 'Recipe Cards',
+      image: '/allabout.png',
+      link: '/myrecipebook/recipes',
+      desc: 'Recipe information, linked ingredients, methods, and automatic ingredient costing.',
+    },
+    {
+      id: 'recipe-costing',
+      title: 'Recipe Costing',
+      image: '/allabout.png',
+      link: '/myrecipebook/recipe-costing',
+      desc: 'Recipe cost, portion cost, markup, selling price, cost percentage, and PDF export.',
+    },
+  ],
+  password: '',
+};
+
+function mergeRequiredCategories(savedCategories: Category[]) {
+  const existingSystem = savedCategories.find((category) => category.id === RECIPE_SYSTEM_CATEGORY.id);
+  const otherCategories = savedCategories.filter((category) => category.id !== RECIPE_SYSTEM_CATEGORY.id);
+
+  const systemCategory: Category = existingSystem
+    ? {
+        ...existingSystem,
+        title: RECIPE_SYSTEM_CATEGORY.title,
+        image: RECIPE_SYSTEM_CATEGORY.image,
+        desc: RECIPE_SYSTEM_CATEGORY.desc,
+        groups: RECIPE_SYSTEM_CATEGORY.groups,
+      }
+    : RECIPE_SYSTEM_CATEGORY;
+
+  return [systemCategory, ...otherCategories];
+}
+
 const DEFAULT_CATEGORIES: Category[] = [
+  RECIPE_SYSTEM_CATEGORY,
   {
     id: 'the-globe',
     title: 'The Globe',
@@ -97,7 +153,7 @@ export default function MyRecipeBook() {
     try {
       const parsed: Category[] = JSON.parse(raw);
       if (Array.isArray(parsed) && parsed.length > 0) {
-        setCategories(parsed);
+        setCategories(mergeRequiredCategories(parsed));
       }
     } catch {
       setCategories(DEFAULT_CATEGORIES);
@@ -477,29 +533,29 @@ export default function MyRecipeBook() {
           </section>
 
           <section className="recipe-module-board">
-            <article className="recipe-module-card recipe-module-card--gold">
+            <Link href="/myrecipebook/dashboard" className="recipe-module-card recipe-module-card--gold">
               <span>01</span>
+              <h2>Dashboard</h2>
+              <p>Connected control center for masterlist, recipe cards, costing, and PDF export.</p>
+            </Link>
+
+            <Link href="/myrecipebook/raw-materials" className="recipe-module-card">
+              <span>02</span>
               <h2>Raw Materials</h2>
               <p>Product masterlist, supplier details, unit price, and UOM control.</p>
-            </article>
+            </Link>
 
-            <article className="recipe-module-card">
-              <span>02</span>
-              <h2>Recipe Cards</h2>
-              <p>Recipe information, ingredient linking, methods, and documentation.</p>
-            </article>
-
-            <article className="recipe-module-card">
+            <Link href="/myrecipebook/recipes" className="recipe-module-card">
               <span>03</span>
-              <h2>Recipe Costing</h2>
-              <p>Ingredient cost, recipe cost, selling price, markup, and cost percentage.</p>
-            </article>
+              <h2>Recipe Cards</h2>
+              <p>Recipe information, ingredient linking, methods, and automatic recipe costing.</p>
+            </Link>
 
-            <article className="recipe-module-card">
+            <Link href="/myrecipebook/recipe-costing" className="recipe-module-card">
               <span>04</span>
-              <h2>PDF Export</h2>
-              <p>Header, footer, costing table, recipe card, and rights notice.</p>
-            </article>
+              <h2>Recipe Costing</h2>
+              <p>Recipe cost, portion cost, selling price, cost percentage, and PDF export.</p>
+            </Link>
           </section>
         </>
       )}
@@ -791,7 +847,10 @@ export default function MyRecipeBook() {
         }
 
         .recipe-module-card {
+          display: block;
           min-height: 210px;
+          text-decoration: none;
+          cursor: pointer;
           padding: 20px;
           border-radius: 26px;
           border: 1px solid rgba(214, 161, 58, 0.18);
