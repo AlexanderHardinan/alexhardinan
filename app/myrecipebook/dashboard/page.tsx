@@ -1,7 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
+import type { CSSProperties, MouseEvent } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 
 type RawMaterial = {
   id: string;
@@ -48,6 +50,21 @@ type CostingRecord = {
   updatedAt: number;
 };
 
+type ActionToastVariant = 'navigation' | 'module' | 'dashboard';
+
+type ActionToast = {
+  id: number;
+  label: string;
+  message: string;
+  variant: ActionToastVariant;
+};
+
+type ClickBurst = {
+  id: number;
+  x: number;
+  y: number;
+};
+
 const RAW_STORAGE_KEY = 'myrecipebook:raw-materials:v1';
 const RECIPE_STORAGE_KEY = 'myrecipebook:recipes:v1';
 const COSTING_STORAGE_KEY = 'myrecipebook:costing:v1';
@@ -79,6 +96,13 @@ export default function RecipeDashboardPage() {
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [costingRecords, setCostingRecords] = useState<CostingRecord[]>([]);
   const [search, setSearch] = useState('');
+  const [actionToast, setActionToast] = useState<ActionToast | null>(null);
+  const [clickBurst, setClickBurst] = useState<ClickBurst | null>(null);
+
+  const toastTimerRef = useRef<number | null>(null);
+  const burstTimerRef = useRef<number | null>(null);
+  const actionTimerRef = useRef<number | null>(null);
+  const router = useRouter();
 
   useEffect(() => {
     try {
@@ -101,6 +125,14 @@ export default function RecipeDashboardPage() {
     } catch {
       setCostingRecords([]);
     }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+      if (burstTimerRef.current) window.clearTimeout(burstTimerRef.current);
+      if (actionTimerRef.current) window.clearTimeout(actionTimerRef.current);
+    };
   }, []);
 
   const activeRecipes = useMemo(
@@ -224,7 +256,7 @@ export default function RecipeDashboardPage() {
     label: string;
     href: string;
     text: string;
-    motion: 'gear' | 'chef' | 'money' | 'runner';
+    motion: 'gear' | 'chef' | 'money' | 'dashboard';
     icon: string;
   }[] = [
     {
@@ -232,7 +264,7 @@ export default function RecipeDashboardPage() {
       href: '/myrecipebook/raw-materials',
       text: 'Product masterlist, suppliers, prices, and UOM control.',
       motion: 'gear',
-      icon: '⚙️',
+      icon: '⚙',
     },
     {
       label: 'Recipe Cards',
@@ -249,13 +281,122 @@ export default function RecipeDashboardPage() {
       icon: '₱',
     },
     {
-      label: 'Main Recipe Book',
-      href: '/myrecipebook',
-      text: 'Categories, recipe groups, and protected sections.',
-      motion: 'runner',
-      icon: '🏃',
+      label: 'Dashboard Home',
+      href: '/myrecipebook/dashboard',
+      text: 'Return to the unlocked recipe system dashboard without opening the password gate.',
+      motion: 'dashboard',
+      icon: '⌂',
     },
   ];
+
+  function getPointerPosition(event: MouseEvent<HTMLElement>) {
+    const rect = event.currentTarget.getBoundingClientRect();
+
+    return {
+      x: event.clientX || rect.left + rect.width / 2,
+      y: event.clientY || rect.top + rect.height / 2,
+    };
+  }
+
+  function getToastMessage(variant: ActionToastVariant) {
+    if (variant === 'navigation') return 'Opening linked recipe module...';
+    if (variant === 'module') return 'Opening management panel...';
+    return 'Staying inside the unlocked dashboard.';
+  }
+
+  function triggerClickFeedback(
+    event: MouseEvent<HTMLElement>,
+    label: string,
+    variant: ActionToastVariant = 'module',
+  ) {
+    const { x, y } = getPointerPosition(event);
+    const id = Date.now();
+
+    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    if (burstTimerRef.current) window.clearTimeout(burstTimerRef.current);
+
+    setClickBurst({ id, x, y });
+    setActionToast({
+      id,
+      label,
+      variant,
+      message: getToastMessage(variant),
+    });
+
+    burstTimerRef.current = window.setTimeout(() => {
+      setClickBurst((current) => (current?.id === id ? null : current));
+    }, 980);
+
+    toastTimerRef.current = window.setTimeout(() => {
+      setActionToast((current) => (current?.id === id ? null : current));
+    }, 1550);
+  }
+
+  function runAnimatedNavigation(
+    event: MouseEvent<HTMLAnchorElement>,
+    href: string,
+    label: string,
+    variant: ActionToastVariant = 'navigation',
+  ) {
+    event.preventDefault();
+    triggerClickFeedback(event, label, variant);
+
+    if (actionTimerRef.current) window.clearTimeout(actionTimerRef.current);
+
+    actionTimerRef.current = window.setTimeout(() => {
+      router.push(href);
+    }, 520);
+  }
+
+  function renderActionFeedback() {
+    return (
+      <>
+        {clickBurst && (
+          <div
+            key={`burst-${clickBurst.id}`}
+            className="dash-click-fireworks"
+            style={
+              {
+                '--burst-x': `${clickBurst.x}px`,
+                '--burst-y': `${clickBurst.y}px`,
+              } as CSSProperties
+            }
+            aria-hidden="true"
+          >
+            {Array.from({ length: 20 }).map((_, index) => (
+              <span key={`${clickBurst.id}-${index}`} style={{ '--i': index } as CSSProperties} />
+            ))}
+          </div>
+        )}
+
+        {actionToast && (
+          <div
+            key={`toast-${actionToast.id}`}
+            className={`dash-action-toast dash-action-toast--${actionToast.variant}`}
+            role="status"
+          >
+            <div className="dash-action-toast__fireworks" aria-hidden="true">
+              {Array.from({ length: 18 }).map((_, index) => (
+                <span
+                  key={`${actionToast.id}-toast-${index}`}
+                  style={{ '--i': index } as CSSProperties}
+                />
+              ))}
+            </div>
+
+            <div className="dash-action-toast__icon" aria-hidden="true">
+              {actionToast.variant === 'dashboard' ? '⌂' : actionToast.variant === 'navigation' ? '→' : '✦'}
+            </div>
+
+            <div className="dash-action-toast__copy">
+              <strong>{actionToast.label}</strong>
+              <p>{actionToast.message}</p>
+            </div>
+          </div>
+        )}
+      </>
+    );
+  }
 
   return (
     <main className="dashboard-page">
@@ -267,22 +408,40 @@ export default function RecipeDashboardPage() {
         </div>
 
         <div className="dashboard-actions">
-          <Link href="/myrecipebook" className="dash-link motion-link motion-link--runner">
-            <span className="motion-icon motion-icon--runner" aria-hidden="true">🏃</span>
-            <span className="motion-text">Back</span>
-            <span className="motion-arrow" aria-hidden="true">←</span>
+          <Link
+            href="/myrecipebook/dashboard"
+            className="dash-link dash-ui-button dash-ui-button--dashboard"
+            onClick={(event) =>
+              runAnimatedNavigation(event, '/myrecipebook/dashboard', 'Dashboard', 'dashboard')
+            }
+          >
+            <span className="dash-ui-button__icon" aria-hidden="true">⌂</span>
+            <span className="dash-ui-button__text">Dashboard</span>
+            <span className="dash-ui-button__arrow" aria-hidden="true">←</span>
           </Link>
 
-          <Link href="/myrecipebook/raw-materials" className="dash-primary motion-link motion-link--gear">
-            <span className="motion-icon motion-icon--gear" aria-hidden="true">⚙️</span>
-            <span className="motion-text">Add Raw Material</span>
-            <span className="motion-arrow" aria-hidden="true">→</span>
+          <Link
+            href="/myrecipebook/raw-materials"
+            className="dash-primary dash-ui-button dash-ui-button--gear"
+            onClick={(event) =>
+              runAnimatedNavigation(event, '/myrecipebook/raw-materials', 'Raw Materials', 'navigation')
+            }
+          >
+            <span className="dash-ui-button__icon" aria-hidden="true">⚙</span>
+            <span className="dash-ui-button__text">Add Raw Material</span>
+            <span className="dash-ui-button__arrow" aria-hidden="true">→</span>
           </Link>
 
-          <Link href="/myrecipebook/recipes" className="dash-primary motion-link motion-link--chef">
-            <span className="motion-icon motion-icon--chef" aria-hidden="true">👨‍🍳</span>
-            <span className="motion-text">Add Recipe</span>
-            <span className="motion-arrow" aria-hidden="true">→</span>
+          <Link
+            href="/myrecipebook/recipes"
+            className="dash-primary dash-ui-button dash-ui-button--chef"
+            onClick={(event) =>
+              runAnimatedNavigation(event, '/myrecipebook/recipes', 'Recipe Cards', 'navigation')
+            }
+          >
+            <span className="dash-ui-button__icon" aria-hidden="true">👨‍🍳</span>
+            <span className="dash-ui-button__text">Add Recipe</span>
+            <span className="dash-ui-button__arrow" aria-hidden="true">→</span>
           </Link>
         </div>
       </section>
@@ -359,7 +518,19 @@ export default function RecipeDashboardPage() {
 
       <section className="module-grid">
         {moduleLinks.map((item, index) => (
-          <Link key={item.href} href={item.href} className={`module-card module-card--${item.motion}`}>
+          <Link
+            key={item.href}
+            href={item.href}
+            className={`module-card module-card--${item.motion}`}
+            onClick={(event) =>
+              runAnimatedNavigation(
+                event,
+                item.href,
+                item.label,
+                item.href === '/myrecipebook/dashboard' ? 'dashboard' : 'module',
+              )
+            }
+          >
             <span className={`module-live-icon module-live-icon--${item.motion}`} aria-hidden="true">
               {item.icon}
             </span>
@@ -459,6 +630,8 @@ export default function RecipeDashboardPage() {
         </article>
       </section>
 
+      {renderActionFeedback()}
+
       <style jsx global>{`
         .dashboard-page {
           width: min(1440px, calc(100% - 32px));
@@ -552,55 +725,87 @@ export default function RecipeDashboardPage() {
           box-shadow: 0 12px 34px rgba(214, 161, 58, 0.22);
         }
 
-        .motion-link {
+        .dash-ui-button,
+        .module-card {
           position: relative;
-          overflow: hidden;
           isolation: isolate;
-          gap: 10px;
-          animation: visibleButtonPulse 0.55s ease-in-out infinite;
+          overflow: hidden;
+          transform: translate3d(0, 0, 0);
+          transform-origin: center;
           transition:
-            transform 120ms ease,
-            box-shadow 120ms ease,
-            filter 120ms ease,
-            border-color 120ms ease;
+            transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+            box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
+            border-color 220ms ease,
+            filter 220ms ease,
+            background 220ms ease;
         }
 
-        .motion-link::before,
+        .dash-ui-button::before,
         .module-card::before {
           content: '';
           position: absolute;
-          inset: -80% auto -80% -85%;
+          inset: -70% auto -70% -85%;
           z-index: 1;
-          width: 70%;
+          width: 65%;
           background: linear-gradient(
             115deg,
             transparent,
-            rgba(255, 255, 255, 0.72),
+            rgba(255, 255, 255, 0.58),
             transparent
           );
-          transform: rotate(12deg);
-          animation: visibleLightSweep 1s ease-in-out infinite;
+          transform: translateX(0) rotate(12deg);
+          opacity: 0;
           pointer-events: none;
         }
 
-        .motion-link:hover {
-          transform: translateY(-8px) scale(1.06);
-          border-color: rgba(214, 161, 58, 0.58);
-          filter: saturate(1.2);
+        .dash-ui-button::after,
+        .module-card::after {
+          content: '';
+          position: absolute;
+          inset: 0;
+          z-index: 0;
+          opacity: 0;
+          background:
+            radial-gradient(circle at 18% 10%, rgba(240, 185, 74, 0.22), transparent 30%),
+            radial-gradient(circle at 88% 14%, rgba(255, 255, 255, 0.42), transparent 32%);
+          transition: opacity 220ms ease;
+          pointer-events: none;
+        }
+
+        .dash-ui-button:hover,
+        .module-card:hover {
+          transform: translateY(-8px) scale(1.025);
+          border-color: rgba(214, 161, 58, 0.48);
+          filter: saturate(1.12);
           box-shadow:
-            0 28px 72px rgba(11, 15, 16, 0.18),
-            0 12px 36px rgba(214, 161, 58, 0.34);
-          animation-duration: 0.28s;
+            0 34px 90px rgba(11, 15, 16, 0.16),
+            0 12px 34px rgba(214, 161, 58, 0.24);
         }
 
-        .motion-link:active,
+        .dash-ui-button:hover::before,
+        .module-card:hover::before {
+          opacity: 1;
+          animation: dashPremiumSweep 760ms ease forwards;
+        }
+
+        .dash-ui-button:hover::after,
+        .module-card:hover::after {
+          opacity: 1;
+        }
+
+        .dash-ui-button:active,
         .module-card:active {
-          transform: scale(0.92);
+          transform: scale(0.95);
         }
 
-        .motion-icon {
+        .dash-ui-button__icon,
+        .dash-ui-button__text,
+        .dash-ui-button__arrow {
           position: relative;
           z-index: 3;
+        }
+
+        .dash-ui-button__icon {
           width: 42px;
           height: 42px;
           display: grid;
@@ -614,37 +819,40 @@ export default function RecipeDashboardPage() {
           box-shadow:
             0 12px 26px rgba(155, 106, 32, 0.26),
             inset 0 1px 0 rgba(255, 255, 255, 0.8);
-          font-size: 24px;
+          font-size: 22px;
           line-height: 1;
+          transition:
+            transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
+            box-shadow 260ms ease;
         }
 
-        .motion-icon--runner {
-          animation: runnerMove 0.22s ease-in-out infinite;
+        .dash-ui-button:hover .dash-ui-button__icon {
+          transform: translateY(-5px) rotate(-6deg) scale(1.12);
+          box-shadow:
+            0 18px 38px rgba(214, 161, 58, 0.3),
+            inset 0 1px 0 rgba(255, 255, 255, 0.85);
         }
 
-        .motion-icon--gear {
-          animation: gearSpin 0.34s linear infinite;
+        .dash-ui-button--gear:hover .dash-ui-button__icon {
+          animation: dashGearSpin 820ms linear infinite;
         }
 
-        .motion-icon--chef {
-          animation: chefBounce 0.28s ease-in-out infinite;
+        .dash-ui-button--chef:hover .dash-ui-button__icon {
+          animation: dashChefLift 860ms ease-in-out infinite;
         }
 
-        .motion-text,
-        .motion-arrow {
-          position: relative;
-          z-index: 3;
-          white-space: nowrap;
-        }
-
-        .motion-arrow {
+        .dash-ui-button__arrow {
           display: inline-grid;
           place-items: center;
-          width: 26px;
-          height: 26px;
+          width: 28px;
+          height: 28px;
           border-radius: 999px;
-          background: rgba(255, 255, 255, 0.65);
-          animation: arrowMove 0.36s ease-in-out infinite;
+          background: rgba(255, 255, 255, 0.72);
+          transition: transform 220ms ease;
+        }
+
+        .dash-ui-button:hover .dash-ui-button__arrow {
+          transform: translateX(7px) scale(1.12);
         }
 
         .dash-search-panel {
@@ -666,13 +874,15 @@ export default function RecipeDashboardPage() {
           transition:
             border-color 160ms ease,
             box-shadow 160ms ease,
-            transform 160ms ease;
+            transform 160ms ease,
+            background 160ms ease;
         }
 
         .dash-search-panel input:focus {
           border-color: rgba(214, 161, 58, 0.58);
           box-shadow: 0 0 0 4px rgba(214, 161, 58, 0.12);
           transform: translateY(-1px);
+          background: rgba(255, 255, 255, 0.96);
         }
 
         .dash-search-results {
@@ -687,6 +897,16 @@ export default function RecipeDashboardPage() {
           border-radius: 18px;
           background: rgba(255, 255, 255, 0.7);
           border: 1px solid rgba(214, 161, 58, 0.12);
+          transition:
+            transform 200ms ease,
+            box-shadow 200ms ease,
+            border-color 200ms ease;
+        }
+
+        .dash-search-results article:hover {
+          transform: translateY(-4px);
+          border-color: rgba(214, 161, 58, 0.3);
+          box-shadow: 0 18px 46px rgba(11, 15, 16, 0.1);
         }
 
         .dash-search-results span,
@@ -723,6 +943,18 @@ export default function RecipeDashboardPage() {
         .dash-kpis article {
           padding: 18px;
           border-radius: 22px;
+          transition:
+            transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+            box-shadow 220ms ease,
+            border-color 220ms ease;
+        }
+
+        .dash-kpis article:hover {
+          transform: translateY(-5px);
+          border-color: rgba(214, 161, 58, 0.34);
+          box-shadow:
+            0 26px 76px rgba(11, 15, 16, 0.13),
+            0 10px 26px rgba(214, 161, 58, 0.15);
         }
 
         .dash-kpis strong {
@@ -757,24 +989,6 @@ export default function RecipeDashboardPage() {
           border-radius: 26px;
           text-decoration: none;
           color: inherit;
-          overflow: hidden;
-          isolation: isolate;
-          animation: visibleCardPulse 0.75s ease-in-out infinite;
-          transition:
-            transform 120ms ease,
-            box-shadow 120ms ease,
-            border-color 120ms ease,
-            filter 120ms ease;
-        }
-
-        .module-card:hover {
-          transform: translateY(-10px) scale(1.045);
-          border-color: rgba(214, 161, 58, 0.5);
-          box-shadow:
-            0 36px 92px rgba(11, 15, 16, 0.18),
-            0 12px 34px rgba(214, 161, 58, 0.26);
-          filter: saturate(1.18);
-          animation-duration: 0.28s;
         }
 
         .module-live-icon {
@@ -796,22 +1010,32 @@ export default function RecipeDashboardPage() {
             inset 0 1px 0 rgba(255, 255, 255, 0.8);
           font-size: 42px;
           line-height: 1;
+          transition:
+            transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
+            box-shadow 260ms ease;
         }
 
-        .module-live-icon--gear {
-          animation: gearSpin 0.42s linear infinite;
+        .module-card:hover .module-live-icon {
+          transform: translateY(-8px) rotate(-6deg) scale(1.12);
+          box-shadow:
+            0 20px 46px rgba(214, 161, 58, 0.3),
+            inset 0 1px 0 rgba(255, 255, 255, 0.85);
         }
 
-        .module-live-icon--chef {
-          animation: chefBounce 0.3s ease-in-out infinite;
+        .module-card--gear:hover .module-live-icon {
+          animation: dashGearSpin 820ms linear infinite;
         }
 
-        .module-live-icon--money {
-          animation: moneyTap 0.3s ease-in-out infinite;
+        .module-card--chef:hover .module-live-icon {
+          animation: dashChefLift 860ms ease-in-out infinite;
         }
 
-        .module-live-icon--runner {
-          animation: runnerMove 0.22s ease-in-out infinite;
+        .module-card--money:hover .module-live-icon {
+          animation: dashCostPulse 760ms ease-in-out infinite;
+        }
+
+        .module-card--dashboard:hover .module-live-icon {
+          animation: dashHomeLift 860ms ease-in-out infinite;
         }
 
         .module-card__index {
@@ -868,13 +1092,26 @@ export default function RecipeDashboardPage() {
           box-shadow: 0 10px 24px rgba(214, 161, 58, 0.16);
           font-size: 12px;
           font-weight: 950;
-          animation: footerMove 0.36s ease-in-out infinite;
+          transition:
+            transform 220ms ease,
+            background 220ms ease,
+            box-shadow 220ms ease;
+        }
+
+        .module-card:hover .module-motion-footer {
+          transform: translateX(6px);
+          background: rgba(255, 255, 255, 0.92);
+          box-shadow: 0 12px 28px rgba(214, 161, 58, 0.18);
         }
 
         .module-motion-footer strong {
           font-size: 22px;
           line-height: 1;
-          animation: arrowMove 0.28s ease-in-out infinite;
+          transition: transform 220ms ease;
+        }
+
+        .module-card:hover .module-motion-footer strong {
+          transform: translateX(8px);
         }
 
         .dash-board-grid {
@@ -886,6 +1123,16 @@ export default function RecipeDashboardPage() {
         .dash-panel {
           padding: clamp(18px, 3vw, 30px);
           border-radius: 34px;
+          transition:
+            transform 220ms ease,
+            box-shadow 220ms ease,
+            border-color 220ms ease;
+        }
+
+        .dash-panel:hover {
+          transform: translateY(-4px);
+          border-color: rgba(214, 161, 58, 0.3);
+          box-shadow: 0 28px 82px rgba(11, 15, 16, 0.14);
         }
 
         .dash-panel--wide {
@@ -991,93 +1238,199 @@ export default function RecipeDashboardPage() {
           font-size: 12px;
         }
 
-        @keyframes visibleButtonPulse {
-          0%,
-          100% {
-            transform: translateY(0) scale(1);
-          }
-          50% {
-            transform: translateY(-6px) scale(1.045);
-          }
+        .dash-action-toast {
+          position: fixed;
+          right: 24px;
+          bottom: 24px;
+          z-index: 2147483647;
+          min-width: min(360px, calc(100vw - 48px));
+          display: flex;
+          align-items: center;
+          gap: 14px;
+          padding: 16px 18px;
+          border-radius: 22px;
+          border: 1px solid rgba(214, 161, 58, 0.32);
+          color: #171d1f;
+          background:
+            radial-gradient(circle at 16% 0%, rgba(240, 185, 74, 0.26), transparent 42%),
+            rgba(255, 255, 255, 0.94);
+          box-shadow:
+            0 28px 90px rgba(11, 15, 16, 0.22),
+            0 0 0 8px rgba(214, 161, 58, 0.08);
+          backdrop-filter: blur(18px);
+          animation: dashToastGrandEntrance 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
         }
 
-        @keyframes visibleCardPulse {
-          0%,
-          100% {
-            transform: translateY(0) scale(1);
-          }
-          50% {
-            transform: translateY(-8px) scale(1.02);
-          }
+        .dash-action-toast__icon {
+          width: 48px;
+          height: 48px;
+          display: grid;
+          place-items: center;
+          flex: 0 0 48px;
+          border-radius: 18px;
+          color: #171d1f;
+          background: linear-gradient(135deg, #f0b94a, #d6a13a);
+          box-shadow:
+            0 14px 30px rgba(214, 161, 58, 0.34),
+            inset 0 1px 0 rgba(255, 255, 255, 0.62);
+          font-size: 22px;
+          font-weight: 950;
+          animation: dashToastIconPop 780ms ease both;
         }
 
-        @keyframes visibleLightSweep {
-          0% {
+        .dash-action-toast__copy strong {
+          display: block;
+          color: #171d1f;
+          font-size: 14px;
+          font-weight: 950;
+        }
+
+        .dash-action-toast__copy p {
+          margin: 4px 0 0;
+          color: rgba(23, 29, 31, 0.62);
+          font-size: 12px;
+          font-weight: 750;
+        }
+
+        .dash-action-toast__fireworks {
+          position: absolute;
+          inset: 50% auto auto 50%;
+          pointer-events: none;
+        }
+
+        .dash-action-toast__fireworks span {
+          --angle: calc(var(--i) * 20deg);
+          position: absolute;
+          left: 0;
+          top: 0;
+          width: 7px;
+          height: 7px;
+          border-radius: 999px;
+          background: linear-gradient(135deg, #f0b94a, #fff4c2);
+          box-shadow: 0 0 18px rgba(255, 200, 90, 0.9);
+          transform: rotate(var(--angle)) translateX(0);
+          animation: dashToastFirework 900ms ease-out both;
+        }
+
+        .dash-click-fireworks {
+          position: fixed;
+          left: var(--burst-x);
+          top: var(--burst-y);
+          z-index: 2147483646;
+          width: 1px;
+          height: 1px;
+          pointer-events: none;
+        }
+
+        .dash-click-fireworks span {
+          --angle: calc(var(--i) * 18deg);
+          position: absolute;
+          left: 0;
+          top: 0;
+          width: 8px;
+          height: 8px;
+          border-radius: 999px;
+          background: linear-gradient(135deg, #f0b94a, #fff4c2);
+          box-shadow:
+            0 0 18px rgba(255, 200, 90, 0.95),
+            0 0 34px rgba(214, 161, 58, 0.5);
+          transform: rotate(var(--angle)) translateX(0);
+          animation: dashClickFirework 880ms ease-out both;
+        }
+
+        @keyframes dashPremiumSweep {
+          from {
             transform: translateX(0) rotate(12deg);
-            opacity: 0;
           }
-          18% {
-            opacity: 0.75;
-          }
-          100% {
-            transform: translateX(470%) rotate(12deg);
-            opacity: 0;
-          }
-        }
-
-        @keyframes gearSpin {
           to {
-            transform: rotate(360deg) scale(1.08);
+            transform: translateX(440%) rotate(12deg);
           }
         }
 
-        @keyframes chefBounce {
-          0%,
-          100% {
-            transform: translateY(0) rotate(0deg) scale(1);
-          }
-          50% {
-            transform: translateY(-10px) rotate(-8deg) scale(1.18);
+        @keyframes dashGearSpin {
+          to {
+            transform: translateY(-8px) rotate(354deg) scale(1.12);
           }
         }
 
-        @keyframes runnerMove {
+        @keyframes dashChefLift {
           0%,
           100% {
-            transform: translateX(0) translateY(0) scale(1);
+            transform: translateY(-8px) rotate(-6deg) scale(1.12);
           }
           50% {
-            transform: translateX(14px) translateY(-7px) scale(1.2);
+            transform: translateY(-12px) rotate(4deg) scale(1.16);
           }
         }
 
-        @keyframes moneyTap {
+        @keyframes dashCostPulse {
           0%,
           100% {
-            transform: translateY(0) rotate(0deg) scale(1);
+            transform: translateY(-8px) scale(1.12);
           }
           50% {
-            transform: translateY(-9px) rotate(-7deg) scale(1.18);
+            transform: translateY(-12px) scale(1.2);
+            box-shadow:
+              0 0 0 8px rgba(214, 161, 58, 0.1),
+              0 20px 46px rgba(214, 161, 58, 0.32);
           }
         }
 
-        @keyframes arrowMove {
+        @keyframes dashHomeLift {
           0%,
           100% {
-            transform: translateX(0) scale(1);
+            transform: translateY(-8px) scale(1.12);
           }
           50% {
-            transform: translateX(7px) scale(1.14);
+            transform: translateY(-12px) scale(1.18);
           }
         }
 
-        @keyframes footerMove {
-          0%,
-          100% {
-            transform: translateX(0);
+        @keyframes dashToastGrandEntrance {
+          from {
+            opacity: 0;
+            transform: translateY(24px) scale(0.92);
           }
-          50% {
-            transform: translateX(8px);
+          to {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+          }
+        }
+
+        @keyframes dashToastIconPop {
+          0% {
+            transform: scale(0.72) rotate(-12deg);
+          }
+          55% {
+            transform: scale(1.18) rotate(8deg);
+          }
+          100% {
+            transform: scale(1) rotate(0deg);
+          }
+        }
+
+        @keyframes dashToastFirework {
+          0% {
+            opacity: 1;
+            transform: rotate(var(--angle)) translateX(0) scale(1);
+          }
+          100% {
+            opacity: 0;
+            transform: rotate(var(--angle)) translateX(118px) scale(0.15);
+          }
+        }
+
+        @keyframes dashClickFirework {
+          0% {
+            opacity: 1;
+            transform: rotate(var(--angle)) translateX(0) scale(1);
+          }
+          62% {
+            opacity: 1;
+          }
+          100% {
+            opacity: 0;
+            transform: rotate(var(--angle)) translateX(96px) scale(0.12);
           }
         }
 
@@ -1128,6 +1481,12 @@ export default function RecipeDashboardPage() {
             width: 68px;
             height: 68px;
             font-size: 34px;
+          }
+
+          .dash-action-toast {
+            right: 14px;
+            bottom: 14px;
+            min-width: calc(100vw - 28px);
           }
         }
       `}</style>
