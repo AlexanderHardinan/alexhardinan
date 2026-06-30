@@ -554,48 +554,73 @@ export default function MyRecipeBook() {
       </section>
 
       {!activeCategory && (
-        <section className="recipe-command-center" aria-label="Recipe system dashboard">
-          <div className="recipe-command-head">
-            <div>
-              <p className="recipe-eyebrow">Dashboard</p>
-              <h2>Recipe Management System</h2>
-              <p>Start with the masterlist, build recipe cards, then complete costing and PDF export.</p>
-            </div>
-          </div>
-
-          <div className="recipe-command-grid">
-            {recipeSystemModules.map((module) => (
-              <Link key={module.id} href={module.href} className="recipe-command-card">
-                <span>{module.meta}</span>
-                <h3>{module.label}</h3>
-                <p>{module.desc}</p>
-              </Link>
-            ))}
-          </div>
-
-          <div className="recipe-command-stats">
-            <article>
-              <span>Categories</span>
+        <section className="recipe-dashboard-shell" aria-label="My Recipe Book dashboard">
+          <div className="recipe-kpi-grid">
+            <article className="recipe-kpi-card">
+              <span>Total Categories</span>
               <strong>{visibleCategories.length}</strong>
+              <p>Recipe groups and collections</p>
             </article>
-            <article>
-              <span>Groups</span>
+            <article className="recipe-kpi-card">
+              <span>Total Groups</span>
               <strong>{visibleTotalGroups}</strong>
+              <p>Organized recipe sections</p>
             </article>
-            <article>
+            <article className="recipe-kpi-card">
               <span>Protected</span>
               <strong>{visibleProtectedCategories}</strong>
+              <p>Password controlled categories</p>
             </article>
-            <article>
+            <article className="recipe-kpi-card">
               <span>Created By</span>
               <strong>Chef Alex</strong>
+              <p>System owner</p>
             </article>
           </div>
+
+          <section className="recipe-modules-panel" aria-label="Recipe system modules">
+            <div className="recipe-panel-head">
+              <div>
+                <p className="recipe-eyebrow">Control Center</p>
+                <h2>Recipe Management Modules</h2>
+                <p>Start from the masterlist, build recipe cards, then finalize recipe costing and exports.</p>
+              </div>
+            </div>
+
+            <div className="recipe-module-grid">
+              {recipeSystemModules.map((module) => (
+                <Link key={module.id} href={module.href} className={`recipe-module-card recipe-module-card--${module.id}`}>
+                  <div className="recipe-module-icon" aria-hidden="true">
+                    {module.id === 'dashboard' && '▦'}
+                    {module.id === 'raw-materials' && '□'}
+                    {module.id === 'recipe-cards' && '▤'}
+                    {module.id === 'recipe-costing' && '₱'}
+                  </div>
+                  <span>{module.meta}</span>
+                  <h3>{module.label}</h3>
+                  <p>{module.desc}</p>
+                  <div className="recipe-module-action">
+                    <strong>Open Module</strong>
+                    <b>→</b>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </section>
         </section>
       )}
 
       {!activeCategory ? (
-        <div className="myrecipebook-grid">
+        <section className="recipe-categories-panel" aria-label="Recipe categories">
+          <div className="recipe-panel-head recipe-panel-head--compact">
+            <div>
+              <p className="recipe-eyebrow">Collections</p>
+              <h2>Recent Categories</h2>
+              <p>Your recipe groups and protected collections.</p>
+            </div>
+          </div>
+
+          <div className="myrecipebook-grid">
           {visibleCategories.map((category) => (
             <div key={category.id} className="myrecipebook-card">
               <button
@@ -643,7 +668,8 @@ export default function MyRecipeBook() {
               </div>
             </div>
           ))}
-        </div>
+          </div>
+        </section>
       ) : (
         <div className="myrecipebook-grid">
           {activeCategory.groups.map((group) => (
@@ -1040,6 +1066,215 @@ export default function MyRecipeBook() {
           flex-wrap: wrap;
           gap: 10px;
           margin-top: 16px;
+        }
+
+
+        .recipe-dashboard-shell {
+          display: grid;
+          gap: 18px;
+          margin: 0 auto 24px;
+        }
+
+        .recipe-kpi-grid {
+          display: grid;
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+          gap: 14px;
+        }
+
+        .recipe-kpi-card,
+        .recipe-modules-panel,
+        .recipe-categories-panel {
+          border: 1px solid rgba(214, 161, 58, 0.18);
+          background:
+            radial-gradient(circle at 12% 0%, rgba(240, 185, 74, 0.13), transparent 34%),
+            rgba(255, 255, 255, 0.82);
+          box-shadow: 0 22px 70px rgba(11, 15, 16, 0.1);
+          backdrop-filter: blur(16px);
+        }
+
+        .recipe-kpi-card {
+          min-height: 126px;
+          padding: 20px;
+          border-radius: 24px;
+          display: flex;
+          flex-direction: column;
+          justify-content: space-between;
+        }
+
+        .recipe-kpi-card span {
+          color: rgba(23, 29, 31, 0.58);
+          font-size: 11px;
+          font-weight: 950;
+          letter-spacing: 0.1em;
+          text-transform: uppercase;
+        }
+
+        .recipe-kpi-card strong {
+          display: block;
+          color: #171d1f;
+          font-size: clamp(28px, 3vw, 42px);
+          line-height: 0.9;
+          font-weight: 950;
+          letter-spacing: -0.06em;
+        }
+
+        .recipe-kpi-card p {
+          margin: 0;
+          color: rgba(23, 29, 31, 0.58);
+          font-size: 13px;
+          font-weight: 650;
+        }
+
+        .recipe-modules-panel,
+        .recipe-categories-panel {
+          padding: clamp(18px, 3vw, 30px);
+          border-radius: 34px;
+        }
+
+        .recipe-panel-head {
+          display: flex;
+          justify-content: space-between;
+          align-items: flex-end;
+          gap: 18px;
+          margin-bottom: 20px;
+          padding-bottom: 18px;
+          border-bottom: 1px solid rgba(214, 161, 58, 0.16);
+        }
+
+        .recipe-panel-head--compact {
+          margin-bottom: 18px;
+        }
+
+        .recipe-panel-head h2 {
+          margin: 0;
+          color: #171d1f;
+          font-size: clamp(32px, 4vw, 62px);
+          line-height: 0.94;
+          letter-spacing: -0.075em;
+        }
+
+        .recipe-panel-head p:not(.recipe-eyebrow) {
+          max-width: 760px;
+          margin: 10px 0 0;
+          color: rgba(23, 29, 31, 0.68);
+          font-size: 14px;
+          line-height: 1.65;
+          font-weight: 650;
+        }
+
+        .recipe-module-grid {
+          display: grid;
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+          gap: 16px;
+        }
+
+        .recipe-module-card {
+          position: relative;
+          min-height: 250px;
+          display: flex;
+          flex-direction: column;
+          justify-content: space-between;
+          gap: 14px;
+          padding: 22px;
+          border-radius: 28px;
+          border: 1px solid rgba(214, 161, 58, 0.18);
+          background:
+            linear-gradient(135deg, rgba(255, 255, 255, 0.9), rgba(247, 242, 232, 0.72)),
+            radial-gradient(circle at top right, rgba(240, 185, 74, 0.16), transparent 34%);
+          box-shadow: 0 18px 54px rgba(11, 15, 16, 0.08);
+          color: inherit;
+          text-decoration: none;
+          overflow: hidden;
+          transition:
+            transform 220ms ease,
+            box-shadow 220ms ease,
+            border-color 220ms ease;
+        }
+
+        .recipe-module-card::after {
+          content: '';
+          position: absolute;
+          inset: auto 16px 16px 16px;
+          height: 1px;
+          background: linear-gradient(90deg, transparent, rgba(214, 161, 58, 0.35), transparent);
+          opacity: 0.75;
+        }
+
+        .recipe-module-card:hover {
+          transform: translateY(-6px);
+          border-color: rgba(214, 161, 58, 0.38);
+          box-shadow: 0 34px 90px rgba(11, 15, 16, 0.15);
+        }
+
+        .recipe-module-icon {
+          width: 58px;
+          height: 58px;
+          display: grid;
+          place-items: center;
+          border-radius: 20px;
+          border: 1px solid rgba(214, 161, 58, 0.28);
+          background:
+            radial-gradient(circle at 30% 20%, rgba(255, 255, 255, 0.72), transparent 42%),
+            linear-gradient(135deg, rgba(240, 185, 74, 0.28), rgba(214, 161, 58, 0.12));
+          color: #9b6a20;
+          font-size: 30px;
+          font-weight: 950;
+          box-shadow: 0 16px 34px rgba(214, 161, 58, 0.16);
+        }
+
+        .recipe-module-card span {
+          color: #9b6a20;
+          font-size: 11px;
+          font-weight: 950;
+          letter-spacing: 0.14em;
+          text-transform: uppercase;
+        }
+
+        .recipe-module-card h3 {
+          margin: 0;
+          color: #171d1f;
+          font-size: clamp(24px, 2.5vw, 36px);
+          line-height: 0.98;
+          letter-spacing: -0.06em;
+        }
+
+        .recipe-module-card p {
+          margin: 0;
+          color: rgba(23, 29, 31, 0.68);
+          font-size: 13.5px;
+          line-height: 1.65;
+          font-weight: 650;
+        }
+
+        .recipe-module-action {
+          min-height: 46px;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 12px;
+          padding: 0 14px;
+          border-radius: 16px;
+          border: 1px solid rgba(214, 161, 58, 0.24);
+          background: rgba(255, 255, 255, 0.76);
+        }
+
+        .recipe-module-action strong,
+        .recipe-module-action b {
+          color: #9b6a20;
+          font-size: 13px;
+          font-weight: 950;
+        }
+
+        .recipe-categories-panel .myrecipebook-grid {
+          margin-top: 0;
+        }
+
+
+        @media (max-width: 1180px) {
+          .recipe-module-grid,
+          .recipe-kpi-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+          }
         }
 
         @media (max-width: 980px) {
