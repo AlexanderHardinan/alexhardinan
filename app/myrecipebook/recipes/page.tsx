@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 
 type BaseUom = 'gm' | 'ml' | 'pc';
@@ -89,6 +90,15 @@ function money(value: number) {
   })}`;
 }
 
+function escapeHtml(input: string) {
+  return input
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#039;');
+}
+
 function cleanNumber(value: number) {
   if (!Number.isFinite(value)) return 0;
   return value;
@@ -150,7 +160,7 @@ function emptyRecipe(): Recipe {
     prepTime: '',
     cookTime: '',
     batchYield: '',
-    portionYield: 1,
+    portionYield: 0,
     servingSize: '',
     cuisine: '',
     shelfLife: '',
@@ -172,6 +182,7 @@ function emptyRecipe(): Recipe {
 }
 
 export default function RecipesPage() {
+  const router = useRouter();
   const [rawMaterials, setRawMaterials] = useState<RawMaterial[]>([]);
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [draft, setDraft] = useState<Recipe>(emptyRecipe());
@@ -442,6 +453,251 @@ export default function RecipesPage() {
     if (editingId === recipeId) resetForm();
   }
 
+  function exportRecipePdf(recipe: Recipe) {
+    const liveRecipe = syncRecipeCosts(recipe, rawMaterials);
+    const totalCost = recipeTotalCost(liveRecipe);
+    const portionCost = recipePortionCost(liveRecipe);
+
+    const ingredientRows = liveRecipe.ingredients
+      .map(
+        (item) => `
+          <tr>
+            <td>
+              <strong>${escapeHtml(item.name)}</strong><br />
+              <small>${escapeHtml(item.code)}</small>
+            </td>
+            <td>${escapeHtml(item.category || '—')}</td>
+            <td>${item.qtyUsed} ${item.baseUom}</td>
+            <td>${money(item.unitCost)} / ${item.baseUom}</td>
+            <td>${money(item.lineCost)}</td>
+          </tr>
+        `,
+      )
+      .join('');
+
+    const html = `
+      <!doctype html>
+      <html>
+        <head>
+          <title>${escapeHtml(liveRecipe.name || 'Recipe Card')}</title>
+          <style>
+            @page {
+              size: A4;
+              margin: 16mm;
+            }
+
+            body {
+              font-family: Arial, Helvetica, sans-serif;
+              color: #171d1f;
+              margin: 0;
+              padding: 0;
+            }
+
+            header {
+              border-bottom: 3px solid #d6a13a;
+              padding-bottom: 14px;
+              margin-bottom: 18px;
+            }
+
+            .eyebrow {
+              color: #9b6a20;
+              font-size: 11px;
+              font-weight: 800;
+              letter-spacing: 0.16em;
+              text-transform: uppercase;
+              margin: 0 0 6px;
+            }
+
+            h1 {
+              margin: 0;
+              font-size: 30px;
+              letter-spacing: -0.04em;
+            }
+
+            h2 {
+              margin: 22px 0 10px;
+              font-size: 18px;
+              border-bottom: 1px solid #ddd;
+              padding-bottom: 6px;
+            }
+
+            .meta {
+              margin-top: 8px;
+              color: #555;
+              font-size: 12px;
+            }
+
+            .info-grid,
+            .summary-grid {
+              display: grid;
+              grid-template-columns: repeat(3, 1fr);
+              gap: 8px;
+              margin-top: 10px;
+            }
+
+            .box {
+              border: 1px solid #ddd;
+              background: #fafafa;
+              padding: 9px;
+              font-size: 11px;
+            }
+
+            .box span {
+              display: block;
+              color: #777;
+              font-size: 9px;
+              text-transform: uppercase;
+              letter-spacing: 0.08em;
+              margin-bottom: 4px;
+            }
+
+            .box strong {
+              font-size: 12px;
+              color: #171d1f;
+            }
+
+            table {
+              width: 100%;
+              border-collapse: collapse;
+              margin-top: 10px;
+            }
+
+            th {
+              background: #f7efe1;
+              color: #171d1f;
+              font-size: 10px;
+              text-transform: uppercase;
+              letter-spacing: 0.08em;
+            }
+
+            th,
+            td {
+              border: 1px solid #ddd;
+              padding: 9px;
+              text-align: left;
+              vertical-align: top;
+              font-size: 11px;
+            }
+
+            td strong {
+              font-size: 12px;
+            }
+
+            small {
+              color: #666;
+              font-size: 10px;
+            }
+
+            .text-block {
+              white-space: pre-wrap;
+              border: 1px solid #ddd;
+              background: #fafafa;
+              padding: 10px;
+              font-size: 11px;
+              line-height: 1.55;
+              margin-bottom: 8px;
+            }
+
+            footer {
+              position: fixed;
+              left: 0;
+              right: 0;
+              bottom: 0;
+              border-top: 1px solid #ddd;
+              padding-top: 8px;
+              color: #555;
+              font-size: 10px;
+              display: flex;
+              justify-content: space-between;
+              gap: 12px;
+            }
+          </style>
+        </head>
+        <body>
+          <header>
+            <p class="eyebrow">Recipe Card</p>
+            <h1>${escapeHtml(liveRecipe.name || 'Unsaved Recipe Draft')}</h1>
+            <div class="meta">
+              Recipe Code: ${escapeHtml(liveRecipe.code)} · Created By: ${escapeHtml(liveRecipe.createdBy || 'Chef Alex')} · Generated: ${new Date().toLocaleDateString('en-PH')}
+            </div>
+          </header>
+
+          <h2>Recipe Information</h2>
+          <div class="info-grid">
+            <div class="box"><span>Course Category</span><strong>${escapeHtml(liveRecipe.courseCategory || '—')}</strong></div>
+            <div class="box"><span>Prep Time</span><strong>${escapeHtml(liveRecipe.prepTime || '—')}</strong></div>
+            <div class="box"><span>Cook Time</span><strong>${escapeHtml(liveRecipe.cookTime || '—')}</strong></div>
+            <div class="box"><span>Batch Yield</span><strong>${escapeHtml(liveRecipe.batchYield || '—')}</strong></div>
+            <div class="box"><span>Portion Yield</span><strong>${liveRecipe.portionYield || 0}</strong></div>
+            <div class="box"><span>Serving Size</span><strong>${escapeHtml(liveRecipe.servingSize || '—')}</strong></div>
+            <div class="box"><span>Cuisine</span><strong>${escapeHtml(liveRecipe.cuisine || '—')}</strong></div>
+            <div class="box"><span>Shelf Life</span><strong>${escapeHtml(liveRecipe.shelfLife || '—')}</strong></div>
+            <div class="box"><span>Calories</span><strong>${escapeHtml(liveRecipe.calories || '—')}</strong></div>
+            <div class="box"><span>Allergens</span><strong>${escapeHtml(liveRecipe.allergens || '—')}</strong></div>
+            <div class="box"><span>Plate / Glass</span><strong>${escapeHtml(liveRecipe.plateGlass || '—')}</strong></div>
+            <div class="box"><span>Level</span><strong>${escapeHtml(liveRecipe.level || '—')}</strong></div>
+            <div class="box"><span>Created Date</span><strong>${escapeHtml(liveRecipe.createdDate || '—')}</strong></div>
+            <div class="box"><span>Status</span><strong>${escapeHtml(liveRecipe.status)}</strong></div>
+            <div class="box"><span>Equipment Needed</span><strong>${escapeHtml(liveRecipe.equipmentNeeded || '—')}</strong></div>
+          </div>
+
+          <h2>Chef Note</h2>
+          <div class="text-block">${escapeHtml(liveRecipe.chefNote || '—')}</div>
+
+          <h2>Ingredients</h2>
+          <table>
+            <thead>
+              <tr>
+                <th>Ingredient</th>
+                <th>Category</th>
+                <th>Quantity</th>
+                <th>Unit Cost</th>
+                <th>Line Cost</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${ingredientRows || `<tr><td colspan="5" style="text-align:center;">No ingredients added.</td></tr>`}
+            </tbody>
+          </table>
+
+          <div class="summary-grid">
+            <div class="box"><span>Total Recipe Cost</span><strong>${money(totalCost)}</strong></div>
+            <div class="box"><span>Cost Per Portion</span><strong>${money(portionCost)}</strong></div>
+            <div class="box"><span>Ingredients</span><strong>${liveRecipe.ingredients.length}</strong></div>
+          </div>
+
+          <h2>Preparation</h2>
+          <div class="text-block">${escapeHtml(liveRecipe.preparation || '—')}</div>
+
+          <h2>Cooking Procedure</h2>
+          <div class="text-block">${escapeHtml(liveRecipe.cookingProcedure || '—')}</div>
+
+          <h2>Plating</h2>
+          <div class="text-block">${escapeHtml(liveRecipe.plating || '—')}</div>
+
+          <h2>Service Notes</h2>
+          <div class="text-block">${escapeHtml(liveRecipe.serviceNotes || '—')}</div>
+
+          <footer>
+            <span>Copyright © Chef Alex. Unauthorized duplication or distribution is prohibited.</span>
+            <span>Recipe Card</span>
+          </footer>
+
+          <script>
+            window.print();
+          </script>
+        </body>
+      </html>
+    `;
+
+    const printWindow = window.open('', '_blank', 'width=1100,height=900');
+    if (!printWindow) return;
+
+    printWindow.document.open();
+    printWindow.document.write(html);
+    printWindow.document.close();
+  }
+
   return (
     <main className="recipes-page">
       <section className="recipes-hero">
@@ -452,12 +708,15 @@ export default function RecipesPage() {
         </div>
 
         <div className="recipes-hero-actions">
-          <Link href="/myrecipebook" className="recipes-link">
+          <button type="button" className="recipes-link" onClick={() => router.back()}>
             Back
-          </Link>
+          </button>
           <Link href="/myrecipebook/raw-materials" className="recipes-link">
             Raw Materials
           </Link>
+          <button type="button" className="recipes-link" onClick={() => exportRecipePdf(draft)}>
+            Export Current PDF
+          </button>
           <button type="button" className="recipes-primary" onClick={resetForm}>
             New Recipe
           </button>
@@ -534,7 +793,7 @@ export default function RecipesPage() {
             Portion Yield
             <input
               type="number"
-              min={1}
+              min={0}
               step="any"
               value={draft.portionYield}
               onChange={(e) => updateDraft('portionYield', Number(e.target.value))}
@@ -822,6 +1081,9 @@ export default function RecipesPage() {
                     <td>{money(portionCost)}</td>
                     <td>
                       <div className="recipes-row-actions">
+                        <button type="button" onClick={() => exportRecipePdf(recipe)}>
+                          PDF
+                        </button>
                         <button type="button" onClick={() => editRecipe(recipe)}>
                           Edit
                         </button>
