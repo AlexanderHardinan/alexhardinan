@@ -240,6 +240,21 @@ export default function MyRecipeBook() {
     }
   }
 
+  function lockDashboard() {
+    sessionStorage.removeItem(ACCESS_SESSION_KEY);
+    setAccessGranted(false);
+    setPassword('');
+    setActiveCategoryId(null);
+    setUnlockCategoryId(null);
+    setUnlockPassword('');
+    setShowUnlockPassword(false);
+    setPasswordCategoryId(null);
+    setOldCategoryPassword('');
+    setNewCategoryPassword('');
+    setShowOldCategoryPassword(false);
+    setShowNewCategoryPassword(false);
+  }
+
   function openCategory(category: Category) {
     if (!cleanPassword(category.password) || unlockedCategoryIds.includes(category.id)) {
       setActiveCategoryId(category.id);
@@ -546,9 +561,14 @@ export default function MyRecipeBook() {
                 </button>
               </>
             ) : (
-              <button type="button" className="btn" onClick={addCategory}>
-                Add Category
-              </button>
+              <>
+                <button type="button" className="btn" onClick={addCategory}>
+                  Add Category
+                </button>
+                <button type="button" className="btn btn-ghost" onClick={lockDashboard}>
+                  Lock Dashboard
+                </button>
+              </>
             )}
           </div>
         </div>
