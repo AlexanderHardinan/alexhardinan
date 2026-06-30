@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useState } from 'react';
+import { ChangeEvent, useEffect, useMemo, useState } from 'react';
 
 type BaseUom = 'gm' | 'ml' | 'pc';
 
@@ -36,6 +36,7 @@ type RecipeIngredient = {
   baseUom: BaseUom;
   unitCost: number;
   qtyUsed: number;
+  wastePercent: number;
   lineCost: number;
 };
 
@@ -43,6 +44,7 @@ type Recipe = {
   id: string;
   code: string;
   name: string;
+  imageDataUrl?: string;
   courseCategory: string;
   chefNote: string;
   prepTime: string;
@@ -83,13 +85,6 @@ function createRecipeCode() {
   return `RC-${Date.now().toString().slice(-6)}`;
 }
 
-function money(value: number) {
-  return `₱${value.toLocaleString('en-PH', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })}`;
-}
-
 function escapeHtml(input: string) {
   return input
     .replaceAll('&', '&amp;')
@@ -99,27 +94,29 @@ function escapeHtml(input: string) {
     .replaceAll("'", '&#039;');
 }
 
-function cleanNumber(value: number) {
-  if (!Number.isFinite(value)) return 0;
-  return value;
+function effectiveQty(qtyUsed: number, wastePercent: number) {
+  const qty = Number(qtyUsed) || 0;
+  const waste = Number(wastePercent) || 0;
+  return qty + qty * (waste / 100);
 }
 
 function syncIngredientCost(ingredient: RecipeIngredient, materials: RawMaterial[]): RecipeIngredient {
   const material = materials.find((item) => item.id === ingredient.rawMaterialId);
+  const qtyUsed = Number(ingredient.qtyUsed) || 0;
+  const wastePercent = Number(ingredient.wastePercent) || 0;
 
   if (!material) {
-    const qtyUsed = Number(ingredient.qtyUsed) || 0;
     const unitCost = Number(ingredient.unitCost) || 0;
 
     return {
       ...ingredient,
       qtyUsed,
+      wastePercent,
       unitCost,
-      lineCost: qtyUsed * unitCost,
+      lineCost: effectiveQty(qtyUsed, wastePercent) * unitCost,
     };
   }
 
-  const qtyUsed = Number(ingredient.qtyUsed) || 0;
   const unitCost = Number(material.unitCost) || 0;
 
   return {
@@ -131,23 +128,25 @@ function syncIngredientCost(ingredient: RecipeIngredient, materials: RawMaterial
     baseUom: material.baseUom,
     unitCost,
     qtyUsed,
-    lineCost: qtyUsed * unitCost,
+    wastePercent,
+    lineCost: effectiveQty(qtyUsed, wastePercent) * unitCost,
   };
 }
 
 function syncRecipeCosts(recipe: Recipe, materials: RawMaterial[]): Recipe {
   return {
     ...recipe,
-    ingredients: recipe.ingredients.map((ingredient) => syncIngredientCost(ingredient, materials)),
+    imageDataUrl: recipe.imageDataUrl || '',
+    ingredients: recipe.ingredients.map((ingredient) =>
+      syncIngredientCost(
+        {
+          ...ingredient,
+          wastePercent: Number(ingredient.wastePercent) || 0,
+        },
+        materials,
+      ),
+    ),
   };
-}
-
-function recipeTotalCost(recipe: Recipe) {
-  return recipe.ingredients.reduce((sum, item) => sum + cleanNumber(item.lineCost), 0);
-}
-
-function recipePortionCost(recipe: Recipe) {
-  return recipeTotalCost(recipe) / (Number(recipe.portionYield) || 1);
 }
 
 function emptyRecipe(): Recipe {
@@ -155,6 +154,7 @@ function emptyRecipe(): Recipe {
     id: uid(),
     code: createRecipeCode(),
     name: '',
+    imageDataUrl: '',
     courseCategory: '',
     chefNote: '',
     prepTime: '',
@@ -181,6 +181,40 @@ function emptyRecipe(): Recipe {
   };
 }
 
+async function compressImage(file: File): Promise<string> {
+  const dataUrl = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error('Unable to read image file.'));
+    reader.readAsDataURL(file);
+  });
+
+  const image = await new Promise<HTMLImageElement>((resolve, reject) => {
+    const img = new Image();
+
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error('Unable to load image file.'));
+    img.src = dataUrl;
+  });
+
+  const maxWidth = 1400;
+  const maxHeight = 1000;
+  const ratio = Math.min(maxWidth / image.width, maxHeight / image.height, 1);
+  const width = Math.max(1, Math.round(image.width * ratio));
+  const height = Math.max(1, Math.round(image.height * ratio));
+
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+
+  const context = canvas.getContext('2d');
+  if (!context) return dataUrl;
+
+  context.drawImage(image, 0, 0, width, height);
+  return canvas.toDataURL('image/jpeg', 0.76);
+}
+
 export default function RecipesPage() {
   const router = useRouter();
   const [rawMaterials, setRawMaterials] = useState<RawMaterial[]>([]);
@@ -190,6 +224,7 @@ export default function RecipesPage() {
   const [recipeSearch, setRecipeSearch] = useState('');
   const [materialSearch, setMaterialSearch] = useState('');
   const [loaded, setLoaded] = useState(false);
+  const [imageStatus, setImageStatus] = useState('');
 
   useEffect(() => {
     const raw = localStorage.getItem(RAW_STORAGE_KEY);
@@ -264,37 +299,58 @@ export default function RecipesPage() {
     );
   }, [liveRecipes, recipeSearch]);
 
-  const totalRecipeCost = useMemo(
-    () => draft.ingredients.reduce((sum, item) => sum + cleanNumber(item.lineCost), 0),
-    [draft.ingredients],
-  );
-
-  const costPerPortion = useMemo(() => {
-    const portions = Number(draft.portionYield) || 1;
-    return totalRecipeCost / portions;
-  }, [draft.portionYield, totalRecipeCost]);
-
   const activeRecipes = useMemo(
     () => liveRecipes.filter((recipe) => recipe.status === 'Active').length,
     [liveRecipes],
   );
 
-  const averageRecipeCost = useMemo(() => {
-    if (!liveRecipes.length) return 0;
-
-    const total = liveRecipes.reduce(
-      (sum, recipe) =>
-        sum + recipe.ingredients.reduce((ingredientSum, item) => ingredientSum + item.lineCost, 0),
-      0,
-    );
-
-    return total / liveRecipes.length;
-  }, [liveRecipes]);
+  const recipesWithImages = useMemo(
+    () => liveRecipes.filter((recipe) => Boolean(recipe.imageDataUrl)).length,
+    [liveRecipes],
+  );
 
   function updateDraft<K extends keyof Recipe>(key: K, value: Recipe[K]) {
     setDraft((prev) => ({
       ...prev,
       [key]: value,
+      updatedAt: Date.now(),
+    }));
+  }
+
+  async function handleImageUpload(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      alert('Please upload a valid image file.');
+      event.target.value = '';
+      return;
+    }
+
+    try {
+      setImageStatus('Compressing image...');
+      const compressed = await compressImage(file);
+
+      setDraft((prev) => ({
+        ...prev,
+        imageDataUrl: compressed,
+        updatedAt: Date.now(),
+      }));
+
+      setImageStatus('Image uploaded and compressed.');
+    } catch {
+      alert('Image upload failed. Please try another image.');
+      setImageStatus('');
+    } finally {
+      event.target.value = '';
+      setTimeout(() => setImageStatus(''), 2500);
+    }
+  }
+
+  function removeRecipeImage() {
+    setDraft((prev) => ({
+      ...prev,
+      imageDataUrl: '',
       updatedAt: Date.now(),
     }));
   }
@@ -317,6 +373,7 @@ export default function RecipesPage() {
       baseUom: material.baseUom,
       unitCost: material.unitCost,
       qtyUsed: 0,
+      wastePercent: 0,
       lineCost: 0,
     };
 
@@ -338,6 +395,7 @@ export default function RecipesPage() {
         const material = rawMaterials.find((rawMaterial) => rawMaterial.id === item.rawMaterialId);
         const currentUnitCost = Number(material?.unitCost ?? item.unitCost) || 0;
         const currentQty = Number(qtyUsed) || 0;
+        const currentWaste = Number(item.wastePercent) || 0;
 
         return {
           ...item,
@@ -348,7 +406,35 @@ export default function RecipesPage() {
           baseUom: material?.baseUom ?? item.baseUom,
           unitCost: currentUnitCost,
           qtyUsed: currentQty,
-          lineCost: currentQty * currentUnitCost,
+          wastePercent: currentWaste,
+          lineCost: effectiveQty(currentQty, currentWaste) * currentUnitCost,
+        };
+      }),
+      updatedAt: Date.now(),
+    }));
+  }
+
+  function updateIngredientWaste(ingredientId: string, wastePercent: number) {
+    setDraft((prev) => ({
+      ...prev,
+      ingredients: prev.ingredients.map((item) => {
+        if (item.id !== ingredientId) return item;
+
+        const material = rawMaterials.find((rawMaterial) => rawMaterial.id === item.rawMaterialId);
+        const currentUnitCost = Number(material?.unitCost ?? item.unitCost) || 0;
+        const currentQty = Number(item.qtyUsed) || 0;
+        const currentWaste = Number(wastePercent) || 0;
+
+        return {
+          ...item,
+          code: material?.code ?? item.code,
+          name: material?.name ?? item.name,
+          category: material?.category ?? item.category,
+          supplier: material?.supplier ?? item.supplier,
+          baseUom: material?.baseUom ?? item.baseUom,
+          unitCost: currentUnitCost,
+          wastePercent: currentWaste,
+          lineCost: effectiveQty(currentQty, currentWaste) * currentUnitCost,
         };
       }),
       updatedAt: Date.now(),
@@ -367,6 +453,7 @@ export default function RecipesPage() {
     setDraft(emptyRecipe());
     setEditingId(null);
     setMaterialSearch('');
+    setImageStatus('');
   }
 
   function saveRecipe() {
@@ -382,13 +469,14 @@ export default function RecipesPage() {
 
     const cleaned: Recipe = {
       ...draft,
+      imageDataUrl: draft.imageDataUrl || '',
       name: draft.name.trim(),
       courseCategory: draft.courseCategory.trim(),
       chefNote: draft.chefNote.trim(),
       prepTime: draft.prepTime.trim(),
       cookTime: draft.cookTime.trim(),
       batchYield: draft.batchYield.trim(),
-      portionYield: Number(draft.portionYield) || 1,
+      portionYield: Number(draft.portionYield) || 0,
       servingSize: draft.servingSize.trim(),
       cuisine: draft.cuisine.trim(),
       shelfLife: draft.shelfLife.trim(),
@@ -402,6 +490,11 @@ export default function RecipesPage() {
       cookingProcedure: draft.cookingProcedure.trim(),
       plating: draft.plating.trim(),
       serviceNotes: draft.serviceNotes.trim(),
+      ingredients: draft.ingredients.map((ingredient) => ({
+        ...ingredient,
+        qtyUsed: Number(ingredient.qtyUsed) || 0,
+        wastePercent: Number(ingredient.wastePercent) || 0,
+      })),
       updatedAt: Date.now(),
     };
 
@@ -424,6 +517,7 @@ export default function RecipesPage() {
   function editRecipe(recipe: Recipe) {
     setDraft(syncRecipeCosts(recipe, rawMaterials));
     setEditingId(recipe.id);
+    setImageStatus('');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -455,8 +549,6 @@ export default function RecipesPage() {
 
   function exportRecipePdf(recipe: Recipe) {
     const liveRecipe = syncRecipeCosts(recipe, rawMaterials);
-    const totalCost = recipeTotalCost(liveRecipe);
-    const portionCost = recipePortionCost(liveRecipe);
 
     const ingredientRows = liveRecipe.ingredients
       .map(
@@ -468,12 +560,18 @@ export default function RecipesPage() {
             </td>
             <td>${escapeHtml(item.category || '—')}</td>
             <td>${item.qtyUsed} ${item.baseUom}</td>
-            <td>${money(item.unitCost)} / ${item.baseUom}</td>
-            <td>${money(item.lineCost)}</td>
+            <td>${item.wastePercent || 0}%</td>
+            <td>${effectiveQty(item.qtyUsed, item.wastePercent).toLocaleString('en-PH', {
+              maximumFractionDigits: 3,
+            })} ${item.baseUom}</td>
           </tr>
         `,
       )
       .join('');
+
+    const imageBlock = liveRecipe.imageDataUrl
+      ? `<img class="recipe-image" src="${liveRecipe.imageDataUrl}" alt="${escapeHtml(liveRecipe.name)}" />`
+      : `<div class="recipe-image-placeholder">No recipe image uploaded</div>`;
 
     const html = `
       <!doctype html>
@@ -527,8 +625,26 @@ export default function RecipesPage() {
               font-size: 12px;
             }
 
-            .info-grid,
-            .summary-grid {
+            .recipe-image {
+              width: 100%;
+              max-height: 260px;
+              object-fit: cover;
+              border-radius: 14px;
+              border: 1px solid #ddd;
+              margin-bottom: 14px;
+            }
+
+            .recipe-image-placeholder {
+              border: 1px dashed #bbb;
+              border-radius: 14px;
+              padding: 24px;
+              color: #777;
+              text-align: center;
+              font-size: 12px;
+              margin-bottom: 14px;
+            }
+
+            .info-grid {
               display: grid;
               grid-template-columns: repeat(3, 1fr);
               gap: 8px;
@@ -622,6 +738,8 @@ export default function RecipesPage() {
             </div>
           </header>
 
+          ${imageBlock}
+
           <h2>Recipe Information</h2>
           <div class="info-grid">
             <div class="box"><span>Course Category</span><strong>${escapeHtml(liveRecipe.courseCategory || '—')}</strong></div>
@@ -650,21 +768,15 @@ export default function RecipesPage() {
               <tr>
                 <th>Ingredient</th>
                 <th>Category</th>
-                <th>Quantity</th>
-                <th>Unit Cost</th>
-                <th>Line Cost</th>
+                <th>Qty Used</th>
+                <th>Waste %</th>
+                <th>Total Qty</th>
               </tr>
             </thead>
             <tbody>
               ${ingredientRows || `<tr><td colspan="5" style="text-align:center;">No ingredients added.</td></tr>`}
             </tbody>
           </table>
-
-          <div class="summary-grid">
-            <div class="box"><span>Total Recipe Cost</span><strong>${money(totalCost)}</strong></div>
-            <div class="box"><span>Cost Per Portion</span><strong>${money(portionCost)}</strong></div>
-            <div class="box"><span>Ingredients</span><strong>${liveRecipe.ingredients.length}</strong></div>
-          </div>
 
           <h2>Preparation</h2>
           <div class="text-block">${escapeHtml(liveRecipe.preparation || '—')}</div>
@@ -704,7 +816,7 @@ export default function RecipesPage() {
         <div>
           <p className="recipes-eyebrow">Recipe System</p>
           <h1>Recipe Cards</h1>
-          <p>Linked recipe cards with masterlist ingredients and automatic costing.</p>
+          <p>Recipe documentation with masterlist-linked ingredients, waste allowance, image upload, and PDF export.</p>
         </div>
 
         <div className="recipes-hero-actions">
@@ -737,8 +849,8 @@ export default function RecipesPage() {
           <strong>{activeRawMaterials.length}</strong>
         </article>
         <article>
-          <span>Average Recipe Cost</span>
-          <strong>{money(averageRecipeCost)}</strong>
+          <span>With Images</span>
+          <strong>{recipesWithImages}</strong>
         </article>
       </section>
 
@@ -747,6 +859,29 @@ export default function RecipesPage() {
           <div>
             <p className="recipes-eyebrow">{editingId ? 'Edit Recipe' : 'Create Recipe'}</p>
             <h2>{editingId ? 'Update Recipe Card' : 'New Recipe Card'}</h2>
+          </div>
+        </div>
+
+        <div className="recipe-image-panel">
+          <div className="recipe-image-preview">
+            {draft.imageDataUrl ? (
+              <img src={draft.imageDataUrl} alt={draft.name || 'Recipe preview'} />
+            ) : (
+              <span>No image uploaded</span>
+            )}
+          </div>
+
+          <div className="recipe-image-actions">
+            <label className="recipe-upload-label">
+              Recipe Image
+              <input type="file" accept="image/*" onChange={handleImageUpload} />
+            </label>
+            {draft.imageDataUrl && (
+              <button type="button" className="recipes-secondary" onClick={removeRecipeImage}>
+                Remove Image
+              </button>
+            )}
+            {imageStatus && <p>{imageStatus}</p>}
           </div>
         </div>
 
@@ -899,7 +1034,7 @@ export default function RecipesPage() {
             <button key={material.id} type="button" onClick={() => addIngredient(material)}>
               <strong>{material.name}</strong>
               <span>
-                {material.code} · {material.category} · {money(material.unitCost)} / {material.baseUom}
+                {material.code} · {material.category} · {material.baseUom}
               </span>
             </button>
           ))}
@@ -916,9 +1051,9 @@ export default function RecipesPage() {
                 <th>Ingredient</th>
                 <th>Category</th>
                 <th>Qty Used</th>
+                <th>Waste %</th>
+                <th>Total Qty</th>
                 <th>UOM</th>
-                <th>Unit Cost</th>
-                <th>Line Cost</th>
                 <th />
               </tr>
             </thead>
@@ -939,9 +1074,21 @@ export default function RecipesPage() {
                       onChange={(e) => updateIngredientQty(item.id, Number(e.target.value))}
                     />
                   </td>
+                  <td>
+                    <input
+                      type="number"
+                      min={0}
+                      step="any"
+                      value={item.wastePercent}
+                      onChange={(e) => updateIngredientWaste(item.id, Number(e.target.value))}
+                    />
+                  </td>
+                  <td>
+                    {effectiveQty(item.qtyUsed, item.wastePercent).toLocaleString('en-PH', {
+                      maximumFractionDigits: 3,
+                    })}
+                  </td>
                   <td>{item.baseUom}</td>
-                  <td>{money(item.unitCost)}</td>
-                  <td>{money(item.lineCost)}</td>
                   <td>
                     <button type="button" className="recipes-small-btn" onClick={() => removeIngredient(item.id)}>
                       Remove
@@ -961,23 +1108,8 @@ export default function RecipesPage() {
           </table>
         </div>
 
-        <div className="cost-summary">
-          <article>
-            <span>Total Recipe Cost</span>
-            <strong>{money(totalRecipeCost)}</strong>
-          </article>
-          <article>
-            <span>Cost Per Portion</span>
-            <strong>{money(costPerPortion)}</strong>
-          </article>
-          <article>
-            <span>Ingredients</span>
-            <strong>{draft.ingredients.length}</strong>
-          </article>
-          <article>
-            <span>Portion Yield</span>
-            <strong>{draft.portionYield || 1}</strong>
-          </article>
+        <div className="recipe-note-panel">
+          <strong>Costing rule:</strong> Recipe Card stays cost-free. Recipe Costing uses linked raw material unit costs and computes quantity with waste allowance.
         </div>
       </section>
 
@@ -1056,48 +1188,43 @@ export default function RecipesPage() {
                 <th>Course</th>
                 <th>Status</th>
                 <th>Ingredients</th>
-                <th>Total Cost</th>
-                <th>Cost / Portion</th>
+                <th>Image</th>
+                <th>Updated</th>
                 <th />
               </tr>
             </thead>
             <tbody>
-              {filteredRecipes.map((recipe) => {
-                const recipeCost = recipeTotalCost(recipe);
-                const portionCost = recipePortionCost(recipe);
-
-                return (
-                  <tr key={recipe.id}>
-                    <td>
-                      <strong>{recipe.name}</strong>
-                      <span>{recipe.code}</span>
-                    </td>
-                    <td>{recipe.courseCategory}</td>
-                    <td>
-                      <em className={`status-${recipe.status.toLowerCase()}`}>{recipe.status}</em>
-                    </td>
-                    <td>{recipe.ingredients.length}</td>
-                    <td>{money(recipeCost)}</td>
-                    <td>{money(portionCost)}</td>
-                    <td>
-                      <div className="recipes-row-actions">
-                        <button type="button" onClick={() => exportRecipePdf(recipe)}>
-                          PDF
-                        </button>
-                        <button type="button" onClick={() => editRecipe(recipe)}>
-                          Edit
-                        </button>
-                        <button type="button" onClick={() => duplicateRecipe(recipe)}>
-                          Duplicate
-                        </button>
-                        <button type="button" onClick={() => deleteRecipe(recipe.id)}>
-                          Delete
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
+              {filteredRecipes.map((recipe) => (
+                <tr key={recipe.id}>
+                  <td>
+                    <strong>{recipe.name}</strong>
+                    <span>{recipe.code}</span>
+                  </td>
+                  <td>{recipe.courseCategory}</td>
+                  <td>
+                    <em className={`status-${recipe.status.toLowerCase()}`}>{recipe.status}</em>
+                  </td>
+                  <td>{recipe.ingredients.length}</td>
+                  <td>{recipe.imageDataUrl ? 'Uploaded' : '—'}</td>
+                  <td>{new Date(recipe.updatedAt).toLocaleDateString('en-PH')}</td>
+                  <td>
+                    <div className="recipes-row-actions">
+                      <button type="button" onClick={() => exportRecipePdf(recipe)}>
+                        PDF
+                      </button>
+                      <button type="button" onClick={() => editRecipe(recipe)}>
+                        Edit
+                      </button>
+                      <button type="button" onClick={() => duplicateRecipe(recipe)}>
+                        Duplicate
+                      </button>
+                      <button type="button" onClick={() => deleteRecipe(recipe.id)}>
+                        Delete
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
 
               {filteredRecipes.length === 0 && (
                 <tr>
@@ -1216,27 +1343,19 @@ export default function RecipesPage() {
           justify-content: center;
         }
 
-        .recipes-stats,
-        .cost-summary {
+        .recipes-stats {
           display: grid;
           grid-template-columns: repeat(4, minmax(0, 1fr));
           gap: 14px;
           margin-bottom: 18px;
         }
 
-        .recipes-stats article,
-        .cost-summary article {
+        .recipes-stats article {
           padding: 18px;
           border-radius: 22px;
         }
 
-        .cost-summary article {
-          border: 1px solid rgba(214, 161, 58, 0.14);
-          background: rgba(255, 255, 255, 0.72);
-        }
-
-        .recipes-stats span,
-        .cost-summary span {
+        .recipes-stats span {
           display: block;
           margin-bottom: 8px;
           color: rgba(23, 29, 31, 0.62);
@@ -1246,8 +1365,7 @@ export default function RecipesPage() {
           text-transform: uppercase;
         }
 
-        .recipes-stats strong,
-        .cost-summary strong {
+        .recipes-stats strong {
           display: block;
           color: #171d1f;
           font-size: clamp(22px, 2.5vw, 34px);
@@ -1282,7 +1400,51 @@ export default function RecipesPage() {
           gap: 14px;
         }
 
-        label {
+        .recipe-image-panel {
+          display: grid;
+          grid-template-columns: minmax(260px, 0.8fr) minmax(0, 1.2fr);
+          gap: 18px;
+          align-items: center;
+          margin-bottom: 18px;
+        }
+
+        .recipe-image-preview {
+          min-height: 220px;
+          display: grid;
+          place-items: center;
+          overflow: hidden;
+          border-radius: 24px;
+          border: 1px solid rgba(214, 161, 58, 0.18);
+          background: rgba(255, 255, 255, 0.62);
+        }
+
+        .recipe-image-preview img {
+          width: 100%;
+          height: 100%;
+          max-height: 320px;
+          object-fit: cover;
+          display: block;
+        }
+
+        .recipe-image-preview span {
+          color: rgba(23, 29, 31, 0.56);
+          font-weight: 800;
+        }
+
+        .recipe-image-actions {
+          display: grid;
+          gap: 12px;
+        }
+
+        .recipe-image-actions p {
+          margin: 0;
+          color: rgba(23, 29, 31, 0.62);
+          font-size: 13px;
+          font-weight: 700;
+        }
+
+        label,
+        .recipe-upload-label {
           display: grid;
           gap: 8px;
           color: rgba(23, 29, 31, 0.68);
@@ -1357,6 +1519,21 @@ export default function RecipesPage() {
           color: rgba(23, 29, 31, 0.58);
           font-size: 12px;
           line-height: 1.4;
+        }
+
+        .recipe-note-panel {
+          margin-top: 14px;
+          padding: 14px 16px;
+          border-radius: 18px;
+          border: 1px solid rgba(214, 161, 58, 0.16);
+          background: rgba(255, 255, 255, 0.72);
+          color: rgba(23, 29, 31, 0.68);
+          font-size: 13.5px;
+          line-height: 1.55;
+        }
+
+        .recipe-note-panel strong {
+          color: #171d1f;
         }
 
         .recipes-table-wrap {
@@ -1457,10 +1634,13 @@ export default function RecipesPage() {
 
         @media (max-width: 1040px) {
           .recipes-stats,
-          .cost-summary,
           .recipes-form-grid,
           .material-results {
             grid-template-columns: repeat(2, minmax(0, 1fr));
+          }
+
+          .recipe-image-panel {
+            grid-template-columns: 1fr;
           }
 
           .recipes-span-2 {
@@ -1480,7 +1660,6 @@ export default function RecipesPage() {
           }
 
           .recipes-stats,
-          .cost-summary,
           .recipes-form-grid,
           .material-results {
             grid-template-columns: 1fr;
