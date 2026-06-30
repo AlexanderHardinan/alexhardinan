@@ -24,6 +24,7 @@ type Category = {
 };
 
 const STORAGE_KEY = 'myrecipebook:categories:v1';
+const ACCESS_SESSION_KEY = 'myrecipebook:access-granted:v1';
 
 function uid() {
   return Math.random().toString(36).slice(2, 10);
@@ -148,6 +149,12 @@ export default function MyRecipeBook() {
   const correctPassword = 'TH9999';
 
   useEffect(() => {
+    if (sessionStorage.getItem(ACCESS_SESSION_KEY) === 'true') {
+      setAccessGranted(true);
+    }
+  }, []);
+
+  useEffect(() => {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return;
 
@@ -202,13 +209,6 @@ export default function MyRecipeBook() {
 
   const recipeSystemModules = [
     {
-      id: 'dashboard',
-      href: '/myrecipebook/dashboard',
-      label: 'Dashboard',
-      desc: 'Control center for recipe activity, linked records, and system overview.',
-      meta: 'Overview',
-    },
-    {
       id: 'raw-materials',
       href: '/myrecipebook/raw-materials',
       label: 'Raw Materials',
@@ -233,6 +233,7 @@ export default function MyRecipeBook() {
 
   function handleAccess() {
     if (password.trim() === correctPassword) {
+      sessionStorage.setItem(ACCESS_SESSION_KEY, 'true');
       setAccessGranted(true);
     } else {
       alert('Incorrect password. Please try again.');
@@ -526,19 +527,19 @@ export default function MyRecipeBook() {
     <main className="myrecipebook-page">
       <section className="myrecipebook-hero myrecipebook-hero-upgrade">
         <div className="recipe-hero-panel">
-          <p className="recipe-eyebrow">Commercial Recipe System</p>
-          <h1 className="title">{activeCategory ? activeCategory.title : 'My Recipe Book'}</h1>
+          <p className="recipe-eyebrow">Recipe System Dashboard</p>
+          <h1 className="title">{activeCategory ? activeCategory.title : 'My Recipe Book Dashboard'}</h1>
           <p className="subtitle">
             {activeCategory
               ? 'Select a recipe group under this category.'
-              : 'Masterlist, recipe cards, costing, and controlled recipe documentation.'}
+              : 'Manage raw materials, build recipe cards, and finalize recipe costing from one dashboard.'}
           </p>
 
           <div className="recipe-hero-actions">
             {activeCategory ? (
               <>
                 <button type="button" className="btn" onClick={() => setActiveCategoryId(null)}>
-                  Back to Categories
+                  Dashboard
                 </button>
                 <button type="button" className="btn" onClick={() => addGroup(activeCategory.id)}>
                   Add Group
@@ -582,8 +583,8 @@ export default function MyRecipeBook() {
             <div className="recipe-panel-head">
               <div>
                 <p className="recipe-eyebrow">Control Center</p>
-                <h2>Recipe Management Modules</h2>
-                <p>Start from the masterlist, build recipe cards, then finalize recipe costing and exports.</p>
+                <h2>Management Panels</h2>
+                <p>Choose one panel to manage the complete flow from masterlist to recipe card to recipe costing.</p>
               </div>
             </div>
 
@@ -591,7 +592,6 @@ export default function MyRecipeBook() {
               {recipeSystemModules.map((module) => (
                 <Link key={module.id} href={module.href} className={`recipe-module-card recipe-module-card--${module.id}`}>
                   <div className="recipe-module-icon" aria-hidden="true">
-                    {module.id === 'dashboard' && '▦'}
                     {module.id === 'raw-materials' && '□'}
                     {module.id === 'recipe-cards' && '▤'}
                     {module.id === 'recipe-costing' && '₱'}
@@ -1164,7 +1164,7 @@ export default function MyRecipeBook() {
 
         .recipe-module-grid {
           display: grid;
-          grid-template-columns: repeat(4, minmax(0, 1fr));
+          grid-template-columns: repeat(3, minmax(0, 1fr));
           gap: 16px;
         }
 
