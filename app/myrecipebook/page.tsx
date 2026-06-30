@@ -3,7 +3,7 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
 type Group = {
@@ -132,6 +132,7 @@ const DEFAULT_CATEGORIES: Category[] = [
 export default function MyRecipeBook() {
   const [password, setPassword] = useState('');
   const [accessGranted, setAccessGranted] = useState(false);
+  const [gateStatus, setGateStatus] = useState<'idle' | 'error' | 'unlocking'>('idle');
   const [categories, setCategories] = useState<Category[]>(DEFAULT_CATEGORIES);
   const [activeCategoryId, setActiveCategoryId] = useState<string | null>(null);
   const [unlockedCategoryIds, setUnlockedCategoryIds] = useState<string[]>([]);
@@ -143,6 +144,7 @@ export default function MyRecipeBook() {
   const [newCategoryPassword, setNewCategoryPassword] = useState('');
   const [showOldCategoryPassword, setShowOldCategoryPassword] = useState(false);
   const [showNewCategoryPassword, setShowNewCategoryPassword] = useState(false);
+  const gateTimerRef = useRef<ReturnType<typeof window.setTimeout> | null>(null);
   const router = useRouter();
 
   const correctPassword = 'TH9999';
@@ -164,6 +166,14 @@ export default function MyRecipeBook() {
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(categories));
   }, [categories]);
+
+  useEffect(() => {
+    return () => {
+      if (gateTimerRef.current) {
+        window.clearTimeout(gateTimerRef.current);
+      }
+    };
+  }, []);
 
   const activeCategory = useMemo(
     () => categories.find((category) => category.id === activeCategoryId) || null,
@@ -225,14 +235,25 @@ export default function MyRecipeBook() {
   ];
 
   function handleAccess() {
+    if (gateTimerRef.current) {
+      window.clearTimeout(gateTimerRef.current);
+    }
+
     if (password.trim() === correctPassword) {
-      setAccessGranted(true);
+      setGateStatus('unlocking');
+
+      gateTimerRef.current = window.setTimeout(() => {
+        setAccessGranted(true);
+      }, 950);
     } else {
-      alert('Incorrect password. Please try again.');
+      setGateStatus('error');
+      setPassword('');
+
+      gateTimerRef.current = window.setTimeout(() => {
+        setGateStatus('idle');
+      }, 900);
     }
   }
-
-
 
   function openCategory(category: Category) {
     if (!cleanPassword(category.password) || unlockedCategoryIds.includes(category.id)) {
@@ -499,26 +520,521 @@ export default function MyRecipeBook() {
 
   if (!accessGranted) {
     return (
-      <main className="myrecipebook-auth">
-        <h1 className="title myrecipebook-auth__title">My Recipe Book</h1>
+      <main className={`myrecipebook-auth myrecipebook-auth--${gateStatus}`}>
+        <div className="recipe-vault-card" aria-live="polite">
+          <div className="recipe-vault-glow" aria-hidden="true" />
 
-        <input
-          type="password"
-          placeholder="Enter Password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          className="myrecipebook-auth__input"
-        />
+          <div className="recipe-vault-lock" aria-hidden="true">
+            <span className="recipe-vault-lock__shackle" />
+            <span className="recipe-vault-lock__body">
+              <span className="recipe-vault-lock__keyhole" />
+            </span>
+          </div>
 
-        <button onClick={handleAccess} className="btn myrecipebook-auth__btn">
-          Access
-        </button>
+          <p className="recipe-vault-eyebrow">Golden Recipe Vault</p>
+          <h1 className="title myrecipebook-auth__title">My Recipe Book</h1>
+          <p className="recipe-vault-subtitle">
+            Protected culinary system. Enter your access password to open the dashboard.
+          </p>
+
+          <input
+            type="password"
+            placeholder="Enter Password"
+            value={password}
+            onChange={(e) => {
+              setPassword(e.target.value);
+              if (gateStatus === 'error') setGateStatus('idle');
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && gateStatus !== 'unlocking') {
+                handleAccess();
+              }
+            }}
+            className="myrecipebook-auth__input"
+            disabled={gateStatus === 'unlocking'}
+            aria-invalid={gateStatus === 'error'}
+          />
+
+          {gateStatus === 'error' && (
+            <p className="recipe-vault-message recipe-vault-message--error">
+              Incorrect password. Please try again.
+            </p>
+          )}
+
+          {gateStatus === 'unlocking' && (
+            <p className="recipe-vault-message recipe-vault-message--success">
+              Access granted. Opening your recipe vault.
+            </p>
+          )}
+
+          <button
+            type="button"
+            onClick={handleAccess}
+            className="btn myrecipebook-auth__btn"
+            disabled={gateStatus === 'unlocking'}
+          >
+            <span>{gateStatus === 'unlocking' ? 'Unlocking...' : 'Unlock My Recipe Book'}</span>
+          </button>
+        </div>
+
+        <style jsx>{`
+          .myrecipebook-auth {
+            min-height: 100vh;
+            display: grid;
+            place-items: center;
+            padding: 22px;
+            position: relative;
+            overflow: hidden;
+            background:
+              radial-gradient(circle at 20% 10%, rgba(240, 185, 74, 0.2), transparent 34%),
+              radial-gradient(circle at 82% 18%, rgba(255, 200, 90, 0.16), transparent 30%),
+              linear-gradient(135deg, #090909, #171d1f 52%, #2b2112);
+          }
+
+          .myrecipebook-auth::before {
+            content: '';
+            position: absolute;
+            inset: -30%;
+            background:
+              linear-gradient(115deg, transparent 35%, rgba(214, 161, 58, 0.1), transparent 65%),
+              repeating-linear-gradient(
+                90deg,
+                rgba(255, 255, 255, 0.025) 0,
+                rgba(255, 255, 255, 0.025) 1px,
+                transparent 1px,
+                transparent 72px
+              );
+            animation: vaultBackdropMove 16s linear infinite;
+            pointer-events: none;
+          }
+
+          .recipe-vault-card {
+            width: min(460px, 100%);
+            position: relative;
+            z-index: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+            padding: clamp(26px, 5vw, 42px);
+            border-radius: 34px;
+            border: 1px solid rgba(214, 161, 58, 0.28);
+            background:
+              radial-gradient(circle at 50% 0%, rgba(240, 185, 74, 0.18), transparent 42%),
+              rgba(255, 255, 255, 0.92);
+            box-shadow:
+              0 34px 100px rgba(0, 0, 0, 0.38),
+              inset 0 1px 0 rgba(255, 255, 255, 0.8);
+            backdrop-filter: blur(18px);
+            overflow: hidden;
+            animation: vaultCardEnter 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
+          }
+
+          .recipe-vault-card::after {
+            content: '';
+            position: absolute;
+            inset: auto 24px 20px 24px;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, rgba(214, 161, 58, 0.46), transparent);
+          }
+
+          .recipe-vault-glow {
+            position: absolute;
+            inset: -45%;
+            background: conic-gradient(
+              from 180deg,
+              transparent,
+              rgba(214, 161, 58, 0.12),
+              rgba(255, 200, 90, 0.22),
+              transparent,
+              rgba(214, 161, 58, 0.12),
+              transparent
+            );
+            opacity: 0.72;
+            animation: vaultGlowSpin 18s linear infinite;
+            pointer-events: none;
+          }
+
+          .recipe-vault-lock {
+            width: 92px;
+            height: 92px;
+            position: relative;
+            z-index: 1;
+            margin-bottom: 18px;
+            display: grid;
+            place-items: end center;
+            filter: drop-shadow(0 16px 26px rgba(214, 161, 58, 0.28));
+          }
+
+          .recipe-vault-lock__shackle {
+            position: absolute;
+            top: 5px;
+            left: 50%;
+            width: 48px;
+            height: 46px;
+            border: 8px solid #d6a13a;
+            border-bottom: 0;
+            border-radius: 28px 28px 0 0;
+            transform: translateX(-50%);
+            transform-origin: 12px 42px;
+            transition:
+              transform 480ms cubic-bezier(0.22, 1, 0.36, 1),
+              border-color 220ms ease;
+          }
+
+          .recipe-vault-lock__body {
+            width: 66px;
+            height: 54px;
+            position: relative;
+            display: grid;
+            place-items: center;
+            border-radius: 18px;
+            background: linear-gradient(135deg, #f0b94a, #d6a13a 55%, #9b6a20);
+            box-shadow:
+              inset 0 2px 0 rgba(255, 255, 255, 0.42),
+              0 18px 34px rgba(155, 106, 32, 0.32);
+          }
+
+          .recipe-vault-lock__keyhole {
+            width: 12px;
+            height: 22px;
+            border-radius: 999px 999px 6px 6px;
+            background: rgba(23, 29, 31, 0.82);
+            position: relative;
+          }
+
+          .recipe-vault-lock__keyhole::after {
+            content: '';
+            position: absolute;
+            left: 50%;
+            bottom: -6px;
+            width: 6px;
+            height: 10px;
+            border-radius: 999px;
+            background: rgba(23, 29, 31, 0.82);
+            transform: translateX(-50%);
+          }
+
+          .recipe-vault-eyebrow {
+            position: relative;
+            z-index: 1;
+            margin: 0 0 10px;
+            color: #9b6a20;
+            font-size: 11px;
+            font-weight: 950;
+            letter-spacing: 0.18em;
+            text-transform: uppercase;
+          }
+
+          .myrecipebook-auth__title {
+            position: relative;
+            z-index: 1;
+            margin-bottom: 10px;
+          }
+
+          .recipe-vault-subtitle {
+            position: relative;
+            z-index: 1;
+            max-width: 340px;
+            margin: 0 0 20px;
+            color: rgba(23, 29, 31, 0.64);
+            font-size: 14px;
+            line-height: 1.6;
+            font-weight: 650;
+          }
+
+          .myrecipebook-auth__input {
+            width: 100%;
+            position: relative;
+            z-index: 1;
+            min-height: 52px;
+            padding: 0 16px;
+            border-radius: 16px;
+            border: 1px solid rgba(214, 161, 58, 0.28);
+            background: rgba(255, 255, 255, 0.88);
+            color: #171d1f;
+            font-size: 15px;
+            font-weight: 750;
+            text-align: center;
+            outline: none;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+            transition:
+              border-color 180ms ease,
+              box-shadow 180ms ease,
+              transform 180ms ease;
+          }
+
+          .myrecipebook-auth__input:focus {
+            border-color: rgba(214, 161, 58, 0.7);
+            box-shadow:
+              0 0 0 4px rgba(214, 161, 58, 0.14),
+              inset 0 1px 0 rgba(255, 255, 255, 0.9);
+          }
+
+          .myrecipebook-auth__input:disabled {
+            opacity: 0.78;
+            cursor: not-allowed;
+          }
+
+          .recipe-vault-message {
+            position: relative;
+            z-index: 1;
+            margin: 12px 0 0;
+            font-size: 13px;
+            font-weight: 850;
+            line-height: 1.4;
+          }
+
+          .recipe-vault-message--error {
+            color: #b42318;
+          }
+
+          .recipe-vault-message--success {
+            color: #8a5a10;
+          }
+
+          .myrecipebook-auth__btn {
+            position: relative;
+            z-index: 1;
+            margin-top: 16px;
+            overflow: hidden;
+            min-height: 48px;
+            min-width: 210px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            transition:
+              transform 180ms ease,
+              box-shadow 180ms ease,
+              filter 180ms ease;
+          }
+
+          .myrecipebook-auth__btn::before {
+            content: '';
+            position: absolute;
+            inset: -60% auto -60% -80%;
+            width: 54%;
+            background: linear-gradient(
+              115deg,
+              transparent,
+              rgba(255, 255, 255, 0.5),
+              transparent
+            );
+            transform: rotate(12deg);
+            opacity: 0;
+            pointer-events: none;
+          }
+
+          .myrecipebook-auth__btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            filter: saturate(1.08);
+            box-shadow: 0 16px 34px rgba(214, 161, 58, 0.28);
+          }
+
+          .myrecipebook-auth__btn:hover:not(:disabled)::before {
+            opacity: 1;
+            animation: vaultButtonSweep 760ms ease forwards;
+          }
+
+          .myrecipebook-auth__btn:active:not(:disabled) {
+            transform: scale(0.965);
+          }
+
+          .myrecipebook-auth__btn:disabled {
+            cursor: wait;
+            opacity: 0.88;
+          }
+
+          .myrecipebook-auth--error .recipe-vault-card {
+            animation: vaultShake 520ms ease both;
+          }
+
+          .myrecipebook-auth--error .recipe-vault-lock {
+            animation: vaultLockError 520ms ease both;
+          }
+
+          .myrecipebook-auth--error .myrecipebook-auth__input {
+            border-color: rgba(180, 35, 24, 0.6);
+            box-shadow: 0 0 0 4px rgba(180, 35, 24, 0.1);
+          }
+
+          .myrecipebook-auth--unlocking .recipe-vault-card {
+            animation: vaultUnlockReveal 980ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+          }
+
+          .myrecipebook-auth--unlocking .recipe-vault-lock__shackle {
+            transform: translateX(-50%) rotate(-34deg) translate(-6px, -6px);
+            border-color: #f0b94a;
+          }
+
+          .myrecipebook-auth--unlocking .recipe-vault-lock__body {
+            animation: vaultLockOpenGlow 760ms ease forwards;
+          }
+
+          .myrecipebook-auth--unlocking .recipe-vault-glow {
+            animation: vaultUnlockGlow 980ms ease forwards;
+          }
+
+          @keyframes vaultBackdropMove {
+            to {
+              transform: translate3d(72px, 0, 0);
+            }
+          }
+
+          @keyframes vaultCardEnter {
+            from {
+              opacity: 0;
+              transform: translateY(16px) scale(0.96);
+            }
+            to {
+              opacity: 1;
+              transform: translateY(0) scale(1);
+            }
+          }
+
+          @keyframes vaultGlowSpin {
+            to {
+              transform: rotate(360deg);
+            }
+          }
+
+          @keyframes vaultButtonSweep {
+            from {
+              transform: translateX(0) rotate(12deg);
+            }
+            to {
+              transform: translateX(430%) rotate(12deg);
+            }
+          }
+
+          @keyframes vaultShake {
+            0%,
+            100% {
+              transform: translateX(0);
+            }
+            18% {
+              transform: translateX(-10px);
+            }
+            36% {
+              transform: translateX(9px);
+            }
+            54% {
+              transform: translateX(-6px);
+            }
+            72% {
+              transform: translateX(5px);
+            }
+          }
+
+          @keyframes vaultLockError {
+            0%,
+            100% {
+              transform: rotate(0);
+            }
+            25% {
+              transform: rotate(-5deg);
+            }
+            50% {
+              transform: rotate(5deg);
+            }
+            75% {
+              transform: rotate(-3deg);
+            }
+          }
+
+          @keyframes vaultLockOpenGlow {
+            0% {
+              box-shadow:
+                inset 0 2px 0 rgba(255, 255, 255, 0.42),
+                0 18px 34px rgba(155, 106, 32, 0.32);
+            }
+            100% {
+              box-shadow:
+                inset 0 2px 0 rgba(255, 255, 255, 0.52),
+                0 0 0 12px rgba(214, 161, 58, 0.1),
+                0 0 48px rgba(255, 200, 90, 0.72);
+            }
+          }
+
+          @keyframes vaultUnlockGlow {
+            0% {
+              opacity: 0.58;
+              transform: scale(1) rotate(0deg);
+            }
+            58% {
+              opacity: 1;
+              transform: scale(1.2) rotate(160deg);
+            }
+            100% {
+              opacity: 0;
+              transform: scale(1.52) rotate(240deg);
+            }
+          }
+
+          @keyframes vaultUnlockReveal {
+            0% {
+              opacity: 1;
+              transform: translateY(0) scale(1);
+            }
+            52% {
+              opacity: 1;
+              transform: translateY(-4px) scale(1.015);
+              box-shadow:
+                0 34px 100px rgba(0, 0, 0, 0.38),
+                0 0 0 10px rgba(214, 161, 58, 0.08),
+                0 0 70px rgba(255, 200, 90, 0.52);
+            }
+            100% {
+              opacity: 0;
+              transform: translateY(-18px) scale(1.04);
+            }
+          }
+
+          @media (prefers-reduced-motion: reduce) {
+            .myrecipebook-auth,
+            .myrecipebook-auth::before,
+            .recipe-vault-card,
+            .recipe-vault-glow,
+            .recipe-vault-lock,
+            .recipe-vault-lock__shackle,
+            .recipe-vault-lock__body,
+            .myrecipebook-auth__input,
+            .myrecipebook-auth__btn,
+            .myrecipebook-auth__btn::before {
+              animation: none !important;
+              transition: none !important;
+            }
+          }
+
+          @media (max-width: 520px) {
+            .recipe-vault-card {
+              border-radius: 28px;
+            }
+
+            .recipe-vault-lock {
+              width: 78px;
+              height: 78px;
+            }
+
+            .recipe-vault-lock__body {
+              width: 58px;
+              height: 48px;
+            }
+
+            .recipe-vault-lock__shackle {
+              width: 42px;
+              height: 40px;
+              border-width: 7px;
+            }
+          }
+        `}</style>
       </main>
     );
   }
 
   return (
-    <main className="myrecipebook-page">
+    <main className="myrecipebook-page myrecipebook-page--revealed">
       <section className="myrecipebook-hero myrecipebook-hero-upgrade">
         <div className="recipe-hero-panel">
           <p className="recipe-eyebrow">Recipe System Dashboard</p>
@@ -825,6 +1341,10 @@ export default function MyRecipeBook() {
       )}
 
       <style jsx>{`
+        .myrecipebook-page--revealed {
+          animation: recipeDashboardReveal 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+
         .myrecipebook-hero-upgrade {
           margin-bottom: 18px;
         }
@@ -1064,7 +1584,6 @@ export default function MyRecipeBook() {
           margin-top: 16px;
         }
 
-
         .recipe-dashboard-shell {
           display: grid;
           gap: 18px;
@@ -1265,6 +1784,22 @@ export default function MyRecipeBook() {
           margin-top: 0;
         }
 
+        @keyframes recipeDashboardReveal {
+          from {
+            opacity: 0;
+            transform: translateY(14px) scale(0.985);
+          }
+          to {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+          }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+          .myrecipebook-page--revealed {
+            animation: none !important;
+          }
+        }
 
         @media (max-width: 1180px) {
           .recipe-module-grid,
