@@ -1,7 +1,7 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
-import { useRouter } from 'next/navigation';
 
 type BaseUom = 'gm' | 'ml' | 'pc';
 type PurchaseUom = 'kg' | 'gm' | 'l' | 'ml' | 'bottle' | 'case' | 'box' | 'pack' | 'pc';
@@ -80,7 +80,6 @@ function emptyMaterial(): RawMaterial {
 }
 
 export default function RawMaterialsPage() {
-  const router = useRouter();
   const [materials, setMaterials] = useState<RawMaterial[]>([]);
   const [draft, setDraft] = useState<RawMaterial>(emptyMaterial());
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -414,9 +413,9 @@ export default function RawMaterialsPage() {
         </div>
 
         <div className="raw-hero-actions">
-          <button type="button" className="raw-link" onClick={() => router.back()}>
-            Back
-          </button>
+          <Link href="/myrecipebook" className="raw-link">
+            Dashboard
+          </Link>
           <button type="button" className="raw-link" onClick={exportPdf}>
             Export PDF
           </button>
