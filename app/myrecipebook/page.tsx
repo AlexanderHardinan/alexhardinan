@@ -144,7 +144,7 @@ export default function MyRecipeBook() {
   const [newCategoryPassword, setNewCategoryPassword] = useState('');
   const [showOldCategoryPassword, setShowOldCategoryPassword] = useState(false);
   const [showNewCategoryPassword, setShowNewCategoryPassword] = useState(false);
-  const gateTimerRef = useRef<ReturnType<typeof window.setTimeout> | null>(null);
+  const gateTimerRef = useRef<number | null>(null);
   const router = useRouter();
 
   const correctPassword = 'TH9999';
