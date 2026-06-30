@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import Image from 'next/image';
 import Bubbles from '../components/Bubbles';
 import ImageCard from '../components/ImageCard';
@@ -32,7 +32,18 @@ const journeyCountries = [
   },
 ];
 
+type RunnerState = {
+  key: number;
+  x: number;
+  y: number;
+  direction: 'forward' | 'back';
+};
+
 export default function Page() {
+  const [runner, setRunner] = useState<RunnerState | null>(null);
+  const navTimerRef = useRef<number | null>(null);
+  const runnerTimerRef = useRef<number | null>(null);
+
   useEffect(() => {
     const observer = new IntersectionObserver(
       (entries) => {
@@ -47,11 +58,117 @@ export default function Page() {
       .querySelectorAll('.fade-up, .fade-left, .fade-right')
       .forEach((el) => observer.observe(el));
 
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+
+      if (navTimerRef.current) {
+        window.clearTimeout(navTimerRef.current);
+      }
+
+      if (runnerTimerRef.current) {
+        window.clearTimeout(runnerTimerRef.current);
+      }
+    };
   }, []);
+
+  const prefersReducedMotion = () => {
+    if (typeof window === 'undefined') return true;
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  };
+
+  const showRunner = (
+    element: HTMLAnchorElement,
+    direction: 'forward' | 'back' = 'forward'
+  ) => {
+    if (prefersReducedMotion()) return;
+
+    const rect = element.getBoundingClientRect();
+
+    setRunner({
+      key: Date.now(),
+      x: rect.left + rect.width / 2,
+      y: rect.top + rect.height / 2,
+      direction,
+    });
+
+    if (runnerTimerRef.current) {
+      window.clearTimeout(runnerTimerRef.current);
+    }
+
+    runnerTimerRef.current = window.setTimeout(() => {
+      setRunner(null);
+    }, 920);
+  };
+
+  const handleSectionClick = (
+    event: MouseEvent<HTMLAnchorElement>,
+    selector: string
+  ) => {
+    event.preventDefault();
+
+    const target = document.querySelector(selector);
+    if (!target) return;
+
+    target.scrollIntoView({
+      behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+      block: 'start',
+    });
+  };
+
+  const handleRouteClick = (
+    event: MouseEvent<HTMLAnchorElement>,
+    href: string,
+    direction: 'forward' | 'back' = 'forward'
+  ) => {
+    event.preventDefault();
+
+    if (prefersReducedMotion()) {
+      window.location.href = href;
+      return;
+    }
+
+    showRunner(event.currentTarget, direction);
+
+    if (navTimerRef.current) {
+      window.clearTimeout(navTimerRef.current);
+    }
+
+    navTimerRef.current = window.setTimeout(() => {
+      window.location.href = href;
+    }, 720);
+  };
+
+  const handleExternalClick = (event: MouseEvent<HTMLAnchorElement>) => {
+    showRunner(event.currentTarget, 'forward');
+  };
 
   return (
     <main className="dash">
+      {runner ? (
+        <div
+          key={runner.key}
+          className="chef-runner"
+          data-direction={runner.direction}
+          style={{
+            left: `${runner.x}px`,
+            top: `${runner.y}px`,
+          }}
+          aria-hidden="true"
+        >
+          <div className="runner-person">
+            <span className="runner-hat runner-hat--one" />
+            <span className="runner-hat runner-hat--two" />
+            <span className="runner-head" />
+            <span className="runner-body" />
+            <span className="runner-arm runner-arm--front" />
+            <span className="runner-arm runner-arm--back" />
+            <span className="runner-leg runner-leg--front" />
+            <span className="runner-leg runner-leg--back" />
+            <span className="runner-trail" />
+          </div>
+        </div>
+      ) : null}
+
       <section className="dash-shell">
         <div className="dash-grid">
           <div className="dash-main">
@@ -72,14 +189,29 @@ export default function Page() {
                   </p>
 
                   <div className="panel-actions">
-                    <a className="btn btn--primary" href="#about">
+                    <a
+                      className="btn btn--primary"
+                      href="#about"
+                      onClick={(event) => handleSectionClick(event, '#about')}
+                    >
                       About
                     </a>
-                    <a className="btn btn--ghost" href="#gallery">
+                    <a
+                      className="btn btn--ghost"
+                      href="#gallery"
+                      onClick={(event) => handleSectionClick(event, '#gallery')}
+                    >
                       Gallery
                     </a>
-                    <a className="btn btn--ghost" href="/blog">
-                      Culinary Journal →
+                    <a
+                      className="btn btn--ghost"
+                      href="/blog"
+                      onClick={(event) => handleRouteClick(event, '/blog')}
+                    >
+                      <span className="btn-label">Culinary Journal</span>
+                      <span className="btn-arrow" aria-hidden="true">
+                        →
+                      </span>
                     </a>
                   </div>
                 </div>
@@ -451,19 +583,39 @@ export default function Page() {
 
               <div className="panel-body">
                 <div className="rail-ctas">
-                  <a className="btn btn--primary" href="/blog">
-                    Culinary Journal →
+                  <a
+                    className="btn btn--primary"
+                    href="/blog"
+                    onClick={(event) => handleRouteClick(event, '/blog')}
+                  >
+                    <span className="btn-label">Culinary Journal</span>
+                    <span className="btn-arrow" aria-hidden="true">
+                      →
+                    </span>
                   </a>
-                  <a className="btn btn--ghost" href="https://www.theglobeasia.com" target="_blank" rel="noreferrer">
-                    The Globe Asia →
+                  <a
+                    className="btn btn--ghost"
+                    href="https://www.theglobeasia.com"
+                    target="_blank"
+                    rel="noreferrer"
+                    onClick={handleExternalClick}
+                  >
+                    <span className="btn-label">The Globe Asia</span>
+                    <span className="btn-arrow" aria-hidden="true">
+                      →
+                    </span>
                   </a>
                   <a
                     className="btn btn--ghost"
                     href="https://www.gastronomistinternational.com"
                     target="_blank"
                     rel="noreferrer"
+                    onClick={handleExternalClick}
                   >
-                    Gastronomist International →
+                    <span className="btn-label">Gastronomist International</span>
+                    <span className="btn-arrow" aria-hidden="true">
+                      →
+                    </span>
                   </a>
                 </div>
               </div>
@@ -473,6 +625,314 @@ export default function Page() {
       </section>
 
       <style jsx>{`
+        .btn {
+          position: relative;
+          overflow: hidden;
+          isolation: isolate;
+          transform: translate3d(0, 0, 0);
+          transition:
+            transform 180ms ease,
+            box-shadow 180ms ease,
+            filter 180ms ease;
+          -webkit-tap-highlight-color: transparent;
+        }
+
+        .btn::before {
+          content: '';
+          position: absolute;
+          top: -40%;
+          bottom: -40%;
+          left: -70%;
+          width: 54%;
+          z-index: 0;
+          background: linear-gradient(
+            115deg,
+            transparent,
+            rgba(255, 255, 255, 0.48),
+            transparent
+          );
+          transform: translateX(-120%) rotate(10deg);
+          opacity: 0;
+          pointer-events: none;
+        }
+
+        .btn:hover {
+          transform: translate3d(0, -2px, 0);
+          filter: saturate(1.08);
+        }
+
+        .btn:hover::before {
+          opacity: 1;
+          animation: buttonSweep 760ms ease forwards;
+        }
+
+        .btn:active {
+          transform: translate3d(0, 0, 0) scale(0.965);
+        }
+
+        .btn:focus-visible {
+          outline: 3px solid rgba(214, 161, 58, 0.38);
+          outline-offset: 4px;
+        }
+
+        .btn-label,
+        .btn-arrow {
+          position: relative;
+          z-index: 1;
+        }
+
+        .btn-arrow {
+          display: inline-block;
+          margin-left: 6px;
+          transition: transform 180ms ease;
+        }
+
+        .btn:hover .btn-arrow {
+          transform: translateX(5px);
+        }
+
+        .btn--primary:hover {
+          box-shadow:
+            0 14px 34px rgba(214, 161, 58, 0.28),
+            0 4px 14px rgba(11, 15, 16, 0.12);
+        }
+
+        .btn--ghost:hover {
+          box-shadow:
+            0 12px 30px rgba(11, 15, 16, 0.1),
+            inset 0 0 0 1px rgba(214, 161, 58, 0.18);
+        }
+
+        .chef-runner {
+          position: fixed;
+          width: 62px;
+          height: 46px;
+          z-index: 2147483647;
+          pointer-events: none;
+          transform: translate(-50%, -50%);
+          animation: runnerMoveForward 900ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        .chef-runner[data-direction='back'] {
+          animation-name: runnerMoveBack;
+        }
+
+        .runner-person {
+          position: relative;
+          width: 62px;
+          height: 46px;
+          transform-origin: center;
+          animation: runnerBounce 280ms ease-in-out infinite;
+          filter: drop-shadow(0 10px 14px rgba(11, 15, 16, 0.22));
+        }
+
+        .runner-hat--one {
+          position: absolute;
+          left: 21px;
+          top: 0;
+          width: 17px;
+          height: 12px;
+          border-radius: 999px 999px 6px 6px;
+          background: #ffffff;
+          box-shadow:
+            -7px 4px 0 #ffffff,
+            7px 4px 0 #ffffff;
+          z-index: 3;
+        }
+
+        .runner-hat--two {
+          position: absolute;
+          left: 18px;
+          top: 10px;
+          width: 25px;
+          height: 6px;
+          border-radius: 999px;
+          background: #ffffff;
+          z-index: 4;
+        }
+
+        .runner-head {
+          position: absolute;
+          left: 22px;
+          top: 13px;
+          width: 16px;
+          height: 16px;
+          border-radius: 999px;
+          background: #d8a169;
+          box-shadow: inset -3px -2px 0 rgba(83, 48, 22, 0.12);
+          z-index: 2;
+        }
+
+        .runner-body {
+          position: absolute;
+          left: 24px;
+          top: 27px;
+          width: 16px;
+          height: 16px;
+          border-radius: 8px 8px 6px 6px;
+          background: linear-gradient(145deg, #111827, #2a2f33);
+          z-index: 2;
+        }
+
+        .runner-arm,
+        .runner-leg {
+          position: absolute;
+          width: 18px;
+          height: 4px;
+          border-radius: 999px;
+          background: #111827;
+          transform-origin: 2px 2px;
+          z-index: 1;
+        }
+
+        .runner-arm--front {
+          left: 34px;
+          top: 30px;
+          animation: runnerArmFront 280ms ease-in-out infinite;
+        }
+
+        .runner-arm--back {
+          left: 16px;
+          top: 30px;
+          animation: runnerArmBack 280ms ease-in-out infinite;
+        }
+
+        .runner-leg--front {
+          left: 34px;
+          top: 42px;
+          background: #20272b;
+          animation: runnerLegFront 280ms ease-in-out infinite;
+        }
+
+        .runner-leg--back {
+          left: 17px;
+          top: 42px;
+          background: #20272b;
+          animation: runnerLegBack 280ms ease-in-out infinite;
+        }
+
+        .runner-trail {
+          position: absolute;
+          left: -4px;
+          top: 31px;
+          width: 18px;
+          height: 4px;
+          border-radius: 999px;
+          background: linear-gradient(90deg, transparent, rgba(214, 161, 58, 0.55));
+          animation: runnerTrail 280ms ease-in-out infinite;
+        }
+
+        .chef-runner[data-direction='back'] .runner-person {
+          transform: scaleX(-1);
+        }
+
+        @keyframes buttonSweep {
+          from {
+            transform: translateX(-120%) rotate(10deg);
+          }
+          to {
+            transform: translateX(430%) rotate(10deg);
+          }
+        }
+
+        @keyframes runnerMoveForward {
+          0% {
+            opacity: 0;
+            transform: translate(-50%, -50%) translateX(-10px) scale(0.84);
+          }
+          16% {
+            opacity: 1;
+          }
+          78% {
+            opacity: 1;
+            transform: translate(-50%, -50%) translateX(92px) scale(1);
+          }
+          100% {
+            opacity: 0;
+            transform: translate(-50%, -50%) translateX(132px) scale(0.9);
+          }
+        }
+
+        @keyframes runnerMoveBack {
+          0% {
+            opacity: 0;
+            transform: translate(-50%, -50%) translateX(10px) scale(0.84);
+          }
+          16% {
+            opacity: 1;
+          }
+          78% {
+            opacity: 1;
+            transform: translate(-50%, -50%) translateX(-92px) scale(1);
+          }
+          100% {
+            opacity: 0;
+            transform: translate(-50%, -50%) translateX(-132px) scale(0.9);
+          }
+        }
+
+        @keyframes runnerBounce {
+          0%,
+          100% {
+            translate: 0 0;
+          }
+          50% {
+            translate: 0 -3px;
+          }
+        }
+
+        @keyframes runnerArmFront {
+          0%,
+          100% {
+            transform: rotate(34deg);
+          }
+          50% {
+            transform: rotate(-38deg);
+          }
+        }
+
+        @keyframes runnerArmBack {
+          0%,
+          100% {
+            transform: rotate(-42deg);
+          }
+          50% {
+            transform: rotate(34deg);
+          }
+        }
+
+        @keyframes runnerLegFront {
+          0%,
+          100% {
+            transform: rotate(-35deg);
+          }
+          50% {
+            transform: rotate(42deg);
+          }
+        }
+
+        @keyframes runnerLegBack {
+          0%,
+          100% {
+            transform: rotate(38deg);
+          }
+          50% {
+            transform: rotate(-35deg);
+          }
+        }
+
+        @keyframes runnerTrail {
+          0%,
+          100% {
+            opacity: 0.35;
+            transform: scaleX(0.7);
+          }
+          50% {
+            opacity: 0.9;
+            transform: scaleX(1.18);
+          }
+        }
+
         .journey-panel {
           overflow: hidden;
           position: relative;
@@ -787,6 +1247,20 @@ export default function Page() {
           }
         }
 
+        @media (prefers-reduced-motion: reduce) {
+          .btn,
+          .btn::before,
+          .btn-arrow,
+          .chef-runner,
+          .runner-person,
+          .runner-arm,
+          .runner-leg,
+          .runner-trail {
+            animation: none !important;
+            transition: none !important;
+          }
+        }
+
         @media (max-width: 980px) {
           .journey-shell {
             grid-template-columns: 1fr;
@@ -810,6 +1284,11 @@ export default function Page() {
 
           :global(.journey-marker-label) {
             font-size: 10px;
+          }
+
+          .chef-runner {
+            width: 52px;
+            height: 40px;
           }
         }
       `}</style>
