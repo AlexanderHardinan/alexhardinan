@@ -241,18 +241,16 @@ export default function MyRecipeBook() {
   }
 
   function lockDashboard() {
-    sessionStorage.removeItem(ACCESS_SESSION_KEY);
+    sessionStorage.removeItem('myrecipebook:access-granted:v1');
+    sessionStorage.removeItem('myrecipebook:access');
+    sessionStorage.removeItem('recipebook-unlocked');
+    sessionStorage.removeItem('myrecipebook:unlocked-categories:v1');
+
     setAccessGranted(false);
     setPassword('');
     setActiveCategoryId(null);
-    setUnlockCategoryId(null);
-    setUnlockPassword('');
-    setShowUnlockPassword(false);
-    setPasswordCategoryId(null);
-    setOldCategoryPassword('');
-    setNewCategoryPassword('');
-    setShowOldCategoryPassword(false);
-    setShowNewCategoryPassword(false);
+    setUnlockedCategoryIds([]);
+    window.location.href = '/myrecipebook';
   }
 
   function openCategory(category: Category) {
