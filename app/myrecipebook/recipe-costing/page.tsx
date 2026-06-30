@@ -298,8 +298,9 @@ export default function RecipeCostingPage() {
     const record = getCostingRecord(recipe.id);
     const totalCost = recipeTotalCost(recipe, rawMaterials);
     const portionCost = recipeCostPerPortion(recipe, rawMaterials);
+    const targetCostPercent = record.markupPercent > 0 ? record.markupPercent : 30;
     const suggestedSellingPrice =
-      portionCost + portionCost * (record.markupPercent / 100);
+      targetCostPercent > 0 ? portionCost / (targetCostPercent / 100) : 0;
     const sellingPrice =
       record.manualSellingPrice > 0
         ? record.manualSellingPrice
@@ -393,7 +394,7 @@ export default function RecipeCostingPage() {
           <div class="summary">
             <div class="box">Total Recipe Cost<strong>${money(totalCost)}</strong></div>
             <div class="box">Cost Per Portion<strong>${money(portionCost)}</strong></div>
-            <div class="box">Markup %<strong>${percent(record.markupPercent)}</strong></div>
+            <div class="box">Target Cost %<strong>${percent(record.markupPercent)}</strong></div>
             <div class="box">Suggested Selling Price<strong>${money(suggestedSellingPrice)}</strong></div>
             <div class="box">Manual Selling Price<strong>${money(record.manualSellingPrice)}</strong></div>
             <div class="box">Food / Beverage Cost %<strong>${percent(costPercent)}</strong></div>
@@ -500,7 +501,7 @@ export default function RecipeCostingPage() {
                 <th>Status</th>
                 <th>Recipe Cost</th>
                 <th>Cost / Portion</th>
-                <th>Markup %</th>
+                <th>Target Cost %</th>
                 <th>Suggested Price</th>
                 <th>Manual Price</th>
                 <th>Cost %</th>
@@ -515,8 +516,9 @@ export default function RecipeCostingPage() {
                 const record = getCostingRecord(recipe.id);
                 const totalCost = recipeTotalCost(recipe, rawMaterials);
                 const portionCost = recipeCostPerPortion(recipe, rawMaterials);
+                const targetCostPercent = record.markupPercent > 0 ? record.markupPercent : 30;
                 const suggestedSellingPrice =
-                  portionCost + portionCost * (record.markupPercent / 100);
+                  targetCostPercent > 0 ? portionCost / (targetCostPercent / 100) : 0;
                 const sellingPrice =
                   record.manualSellingPrice > 0
                     ? record.manualSellingPrice
