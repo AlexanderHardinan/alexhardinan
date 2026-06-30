@@ -190,11 +190,6 @@ export default function MyRecipeBook() {
     [categories, passwordCategoryId],
   );
 
-  const totalGroups = useMemo(
-    () => categories.reduce((total, category) => total + category.groups.length, 0),
-    [categories],
-  );
-
   const visibleCategories = useMemo(
     () => categories.filter((category) => category.id !== RECIPE_SYSTEM_CATEGORY.id),
     [categories],
@@ -217,6 +212,8 @@ export default function MyRecipeBook() {
       label: 'Raw Materials',
       desc: 'Masterlist for products, supplier details, UOM, and unit pricing.',
       meta: 'Masterlist',
+      motion: 'gear',
+      icon: '⚙️',
     },
     {
       id: 'recipe-cards',
@@ -224,6 +221,8 @@ export default function MyRecipeBook() {
       label: 'Recipe Cards',
       desc: 'Recipe documentation, ingredients, image, waste %, and methods.',
       meta: 'Recipe Only',
+      motion: 'chef',
+      icon: '👨‍🍳',
     },
     {
       id: 'recipe-costing',
@@ -231,6 +230,8 @@ export default function MyRecipeBook() {
       label: 'Recipe Costing',
       desc: 'Cost calculation, target cost %, selling price, margin, and PDF export.',
       meta: 'Costing',
+      motion: 'money',
+      icon: '₱',
     },
   ];
 
@@ -570,14 +571,16 @@ export default function MyRecipeBook() {
           <button
             type="button"
             onClick={handleAccess}
-            className="btn myrecipebook-auth__btn"
+            className="btn myrecipebook-auth__btn recipe-animated-control recipe-animated-control--unlock"
             disabled={gateStatus === 'unlocking'}
           >
+            <span className="recipe-live-badge recipe-live-badge--unlock" aria-hidden="true">🔓</span>
             <span>{gateStatus === 'unlocking' ? 'Unlocking...' : 'Unlock My Recipe Book'}</span>
+            <span className="recipe-live-arrow" aria-hidden="true">→</span>
           </button>
         </div>
 
-        <style jsx>{`
+        <style jsx global>{`
           .myrecipebook-auth {
             min-height: 100vh;
             display: grid;
@@ -798,16 +801,16 @@ export default function MyRecipeBook() {
             z-index: 1;
             margin-top: 16px;
             overflow: hidden;
-            min-height: 48px;
-            min-width: 210px;
+            min-height: 54px;
+            min-width: 250px;
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            gap: 8px;
+            gap: 10px;
             transition:
-              transform 180ms ease,
-              box-shadow 180ms ease,
-              filter 180ms ease;
+              transform 160ms ease,
+              box-shadow 160ms ease,
+              filter 160ms ease;
           }
 
           .myrecipebook-auth__btn::before {
@@ -818,32 +821,64 @@ export default function MyRecipeBook() {
             background: linear-gradient(
               115deg,
               transparent,
-              rgba(255, 255, 255, 0.5),
+              rgba(255, 255, 255, 0.58),
               transparent
             );
             transform: rotate(12deg);
             opacity: 0;
             pointer-events: none;
+            animation: vaultButtonSweepLoop 1.2s ease-in-out infinite;
           }
 
           .myrecipebook-auth__btn:hover:not(:disabled) {
-            transform: translateY(-2px);
-            filter: saturate(1.08);
-            box-shadow: 0 16px 34px rgba(214, 161, 58, 0.28);
-          }
-
-          .myrecipebook-auth__btn:hover:not(:disabled)::before {
-            opacity: 1;
-            animation: vaultButtonSweep 760ms ease forwards;
+            transform: translateY(-5px) scale(1.04);
+            filter: saturate(1.14);
+            box-shadow: 0 18px 42px rgba(214, 161, 58, 0.34);
           }
 
           .myrecipebook-auth__btn:active:not(:disabled) {
-            transform: scale(0.965);
+            transform: scale(0.94);
           }
 
           .myrecipebook-auth__btn:disabled {
             cursor: wait;
             opacity: 0.88;
+          }
+
+          .recipe-animated-control {
+            animation: recipeButtonBounce 0.55s ease-in-out infinite;
+          }
+
+          .recipe-live-badge {
+            position: relative;
+            z-index: 2;
+            width: 40px;
+            height: 40px;
+            display: grid;
+            place-items: center;
+            flex: 0 0 40px;
+            border-radius: 999px;
+            background:
+              radial-gradient(circle at 30% 20%, rgba(255, 255, 255, 0.92), transparent 44%),
+              linear-gradient(135deg, rgba(240, 185, 74, 0.96), rgba(214, 161, 58, 0.88));
+            border: 1px solid rgba(155, 106, 32, 0.24);
+            box-shadow:
+              0 12px 26px rgba(155, 106, 32, 0.26),
+              inset 0 1px 0 rgba(255, 255, 255, 0.8);
+            font-size: 22px;
+            animation: recipeUnlockIconMove 0.28s ease-in-out infinite;
+          }
+
+          .recipe-live-arrow {
+            position: relative;
+            z-index: 2;
+            display: inline-grid;
+            place-items: center;
+            width: 28px;
+            height: 28px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.7);
+            animation: recipeArrowMove 0.32s ease-in-out infinite;
           }
 
           .myrecipebook-auth--error .recipe-vault-card {
@@ -899,12 +934,17 @@ export default function MyRecipeBook() {
             }
           }
 
-          @keyframes vaultButtonSweep {
-            from {
+          @keyframes vaultButtonSweepLoop {
+            0% {
               transform: translateX(0) rotate(12deg);
+              opacity: 0;
             }
-            to {
+            18% {
+              opacity: 0.72;
+            }
+            100% {
               transform: translateX(430%) rotate(12deg);
+              opacity: 0;
             }
           }
 
@@ -991,19 +1031,33 @@ export default function MyRecipeBook() {
             }
           }
 
-          @media (prefers-reduced-motion: reduce) {
-            .myrecipebook-auth,
-            .myrecipebook-auth::before,
-            .recipe-vault-card,
-            .recipe-vault-glow,
-            .recipe-vault-lock,
-            .recipe-vault-lock__shackle,
-            .recipe-vault-lock__body,
-            .myrecipebook-auth__input,
-            .myrecipebook-auth__btn,
-            .myrecipebook-auth__btn::before {
-              animation: none !important;
-              transition: none !important;
+          @keyframes recipeButtonBounce {
+            0%,
+            100% {
+              transform: translateY(0) scale(1);
+            }
+            50% {
+              transform: translateY(-5px) scale(1.04);
+            }
+          }
+
+          @keyframes recipeUnlockIconMove {
+            0%,
+            100% {
+              transform: rotate(0deg) scale(1);
+            }
+            50% {
+              transform: rotate(-10deg) scale(1.16);
+            }
+          }
+
+          @keyframes recipeArrowMove {
+            0%,
+            100% {
+              transform: translateX(0) scale(1);
+            }
+            50% {
+              transform: translateX(7px) scale(1.14);
             }
           }
 
@@ -1048,17 +1102,35 @@ export default function MyRecipeBook() {
           <div className="recipe-hero-actions">
             {activeCategory ? (
               <>
-                <button type="button" className="btn" onClick={() => setActiveCategoryId(null)}>
-                  Dashboard
+                <button
+                  type="button"
+                  className="btn recipe-page-button recipe-page-button--dashboard"
+                  onClick={() => setActiveCategoryId(null)}
+                >
+                  <span className="recipe-page-button__icon" aria-hidden="true">🏃</span>
+                  <span>Dashboard</span>
+                  <span className="recipe-page-button__arrow" aria-hidden="true">←</span>
                 </button>
-                <button type="button" className="btn" onClick={() => addGroup(activeCategory.id)}>
-                  Add Group
+                <button
+                  type="button"
+                  className="btn recipe-page-button recipe-page-button--add"
+                  onClick={() => addGroup(activeCategory.id)}
+                >
+                  <span className="recipe-page-button__icon" aria-hidden="true">👨‍🍳</span>
+                  <span>Add Group</span>
+                  <span className="recipe-page-button__arrow" aria-hidden="true">+</span>
                 </button>
               </>
             ) : (
               <>
-                <button type="button" className="btn" onClick={addCategory}>
-                  Add Category
+                <button
+                  type="button"
+                  className="btn recipe-page-button recipe-page-button--add"
+                  onClick={addCategory}
+                >
+                  <span className="recipe-page-button__icon" aria-hidden="true">👨‍🍳</span>
+                  <span>Add Category</span>
+                  <span className="recipe-page-button__arrow" aria-hidden="true">+</span>
                 </button>
               </>
             )}
@@ -1102,15 +1174,19 @@ export default function MyRecipeBook() {
 
             <div className="recipe-module-grid">
               {recipeSystemModules.map((module) => (
-                <Link key={module.id} href={module.href} className={`recipe-module-card recipe-module-card--${module.id}`}>
-                  <div className="recipe-module-icon" aria-hidden="true">
-                    {module.id === 'raw-materials' && '□'}
-                    {module.id === 'recipe-cards' && '▤'}
-                    {module.id === 'recipe-costing' && '₱'}
+                <Link
+                  key={module.id}
+                  href={module.href}
+                  className={`recipe-module-card recipe-module-card--${module.id} recipe-module-card--motion-${module.motion}`}
+                >
+                  <div className={`recipe-module-live-icon recipe-module-live-icon--${module.motion}`} aria-hidden="true">
+                    {module.icon}
                   </div>
+
                   <span>{module.meta}</span>
                   <h3>{module.label}</h3>
                   <p>{module.desc}</p>
+
                   <div className="recipe-module-action">
                     <strong>Open Module</strong>
                     <b>→</b>
@@ -1133,63 +1209,78 @@ export default function MyRecipeBook() {
           </div>
 
           <div className="myrecipebook-grid">
-          {visibleCategories.map((category) => (
-            <div key={category.id} className="myrecipebook-card">
-              <button
-                type="button"
-                onClick={() => openCategory(category)}
-                aria-label={`Open ${category.title}`}
-                style={{
-                  border: 0,
-                  background: 'transparent',
-                  padding: 0,
-                  width: '100%',
-                  cursor: 'pointer',
-                  textAlign: 'inherit',
-                }}
-              >
-                <Image
-                  src={category.image}
-                  alt={category.title}
-                  width={600}
-                  height={400}
-                  className="myrecipebook-card__image"
-                />
-                <div className="myrecipebook-card__body">
-                  <h3 className="myrecipebook-card__title">
-                    {cleanPassword(category.password) ? '🔒 ' : ''}
-                    {category.title}
-                  </h3>
-                  <p className="myrecipebook-card__desc">{category.desc}</p>
-                </div>
-              </button>
+            {visibleCategories.map((category) => (
+              <div key={category.id} className="myrecipebook-card recipe-animated-card">
+                <button
+                  type="button"
+                  onClick={() => openCategory(category)}
+                  aria-label={`Open ${category.title}`}
+                  className="recipe-card-open-button"
+                  style={{
+                    border: 0,
+                    background: 'transparent',
+                    padding: 0,
+                    width: '100%',
+                    cursor: 'pointer',
+                    textAlign: 'inherit',
+                  }}
+                >
+                  <span className="recipe-card-open-badge" aria-hidden="true">
+                    {cleanPassword(category.password) ? '🔒' : '🏃'}
+                  </span>
 
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', padding: '0 16px 16px' }}>
-                <button type="button" className="btn-ghost" onClick={() => editCategoryIcon(category.id)}>
-                  PNG Icon
+                  <Image
+                    src={category.image}
+                    alt={category.title}
+                    width={600}
+                    height={400}
+                    className="myrecipebook-card__image"
+                  />
+                  <div className="myrecipebook-card__body">
+                    <h3 className="myrecipebook-card__title">
+                      {cleanPassword(category.password) ? '🔒 ' : ''}
+                      {category.title}
+                    </h3>
+                    <p className="myrecipebook-card__desc">{category.desc}</p>
+                  </div>
+
+                  <span className="recipe-card-open-strip" aria-hidden="true">
+                    <strong>Open Collection</strong>
+                    <b>→</b>
+                  </span>
                 </button>
-                <button type="button" className="btn-ghost" onClick={() => renameCategory(category.id)}>
-                  Rename
-                </button>
-                <button type="button" className="btn-ghost" onClick={() => openPasswordModal(category.id)}>
-                  {cleanPassword(category.password) ? 'Change Password' : 'Set Password'}
-                </button>
-                <button type="button" className="btn-ghost" onClick={() => deleteCategory(category.id)}>
-                  Delete
-                </button>
+
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', padding: '0 16px 16px' }}>
+                  <button type="button" className="btn-ghost recipe-mini-button" onClick={() => editCategoryIcon(category.id)}>
+                    <span>⚙️</span>
+                    PNG Icon
+                  </button>
+                  <button type="button" className="btn-ghost recipe-mini-button" onClick={() => renameCategory(category.id)}>
+                    <span>✎</span>
+                    Rename
+                  </button>
+                  <button type="button" className="btn-ghost recipe-mini-button" onClick={() => openPasswordModal(category.id)}>
+                    <span>{cleanPassword(category.password) ? '🔐' : '🔑'}</span>
+                    {cleanPassword(category.password) ? 'Change Password' : 'Set Password'}
+                  </button>
+                  <button type="button" className="btn-ghost recipe-mini-button recipe-mini-button--danger" onClick={() => deleteCategory(category.id)}>
+                    <span>×</span>
+                    Delete
+                  </button>
+                </div>
               </div>
-            </div>
-          ))}
+            ))}
           </div>
         </section>
       ) : (
         <div className="myrecipebook-grid">
           {activeCategory.groups.map((group) => (
-            <div key={group.id} className="myrecipebook-card">
+            <div key={group.id} className="myrecipebook-card recipe-animated-card">
               <button
                 type="button"
                 onClick={() => router.push(group.link)}
                 aria-label={`Open ${group.title}`}
+                className="recipe-card-open-button"
                 style={{
                   border: 0,
                   background: 'transparent',
@@ -1199,6 +1290,8 @@ export default function MyRecipeBook() {
                   textAlign: 'inherit',
                 }}
               >
+                <span className="recipe-card-open-badge" aria-hidden="true">🏃</span>
+
                 <Image
                   src={group.image}
                   alt={group.title}
@@ -1210,16 +1303,24 @@ export default function MyRecipeBook() {
                   <h3 className="myrecipebook-card__title">{group.title}</h3>
                   <p className="myrecipebook-card__desc">{group.desc}</p>
                 </div>
+
+                <span className="recipe-card-open-strip" aria-hidden="true">
+                  <strong>Open Group</strong>
+                  <b>→</b>
+                </span>
               </button>
 
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', padding: '0 16px 16px' }}>
-                <button type="button" className="btn-ghost" onClick={() => editGroupIcon(activeCategory.id, group.id)}>
+                <button type="button" className="btn-ghost recipe-mini-button" onClick={() => editGroupIcon(activeCategory.id, group.id)}>
+                  <span>⚙️</span>
                   PNG Icon
                 </button>
-                <button type="button" className="btn-ghost" onClick={() => renameGroup(activeCategory.id, group.id)}>
+                <button type="button" className="btn-ghost recipe-mini-button" onClick={() => renameGroup(activeCategory.id, group.id)}>
+                  <span>✎</span>
                   Rename
                 </button>
-                <button type="button" className="btn-ghost" onClick={() => deleteGroup(activeCategory.id, group.id)}>
+                <button type="button" className="btn-ghost recipe-mini-button recipe-mini-button--danger" onClick={() => deleteGroup(activeCategory.id, group.id)}>
+                  <span>×</span>
                   Delete
                 </button>
               </div>
@@ -1253,7 +1354,7 @@ export default function MyRecipeBook() {
               />
               <button
                 type="button"
-                className="myrecipebook-password-field__toggle"
+                className="myrecipebook-password-field__toggle recipe-toggle-button"
                 onClick={() => setShowUnlockPassword((prev) => !prev)}
                 aria-label={showUnlockPassword ? 'Hide password' : 'Show password'}
               >
@@ -1262,10 +1363,13 @@ export default function MyRecipeBook() {
             </div>
 
             <div className="myrecipebook-modal__actions">
-              <button type="button" className="btn" onClick={submitUnlockCategory}>
-                Unlock
+              <button type="button" className="btn recipe-page-button recipe-page-button--unlock" onClick={submitUnlockCategory}>
+                <span className="recipe-page-button__icon" aria-hidden="true">🔓</span>
+                <span>Unlock</span>
+                <span className="recipe-page-button__arrow" aria-hidden="true">→</span>
               </button>
-              <button type="button" className="btn-ghost" onClick={closeUnlockModal}>
+              <button type="button" className="btn-ghost recipe-mini-button" onClick={closeUnlockModal}>
+                <span>×</span>
                 Cancel
               </button>
             </div>
@@ -1296,7 +1400,7 @@ export default function MyRecipeBook() {
                 />
                 <button
                   type="button"
-                  className="myrecipebook-password-field__toggle"
+                  className="myrecipebook-password-field__toggle recipe-toggle-button"
                   onClick={() => setShowOldCategoryPassword((prev) => !prev)}
                   aria-label={showOldCategoryPassword ? 'Hide old password' : 'Show old password'}
                 >
@@ -1315,7 +1419,7 @@ export default function MyRecipeBook() {
               />
               <button
                 type="button"
-                className="myrecipebook-password-field__toggle"
+                className="myrecipebook-password-field__toggle recipe-toggle-button"
                 onClick={() => setShowNewCategoryPassword((prev) => !prev)}
                 aria-label={showNewCategoryPassword ? 'Hide new password' : 'Show new password'}
               >
@@ -1324,15 +1428,19 @@ export default function MyRecipeBook() {
             </div>
 
             <div className="myrecipebook-modal__actions">
-              <button type="button" className="btn" onClick={saveCategoryPassword}>
-                Save Password
+              <button type="button" className="btn recipe-page-button recipe-page-button--save" onClick={saveCategoryPassword}>
+                <span className="recipe-page-button__icon" aria-hidden="true">💾</span>
+                <span>Save Password</span>
+                <span className="recipe-page-button__arrow" aria-hidden="true">→</span>
               </button>
               {cleanPassword(passwordCategory.password) && (
-                <button type="button" className="btn-ghost" onClick={removeCategoryPassword}>
+                <button type="button" className="btn-ghost recipe-mini-button recipe-mini-button--danger" onClick={removeCategoryPassword}>
+                  <span>×</span>
                   Remove Password
                 </button>
               )}
-              <button type="button" className="btn-ghost" onClick={closePasswordModal}>
+              <button type="button" className="btn-ghost recipe-mini-button" onClick={closePasswordModal}>
+                <span>×</span>
                 Cancel
               </button>
             </div>
@@ -1340,7 +1448,7 @@ export default function MyRecipeBook() {
         </div>
       )}
 
-      <style jsx>{`
+      <style jsx global>{`
         .myrecipebook-page--revealed {
           animation: recipeDashboardReveal 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
         }
@@ -1380,208 +1488,140 @@ export default function MyRecipeBook() {
           margin-top: 18px;
         }
 
-        .recipe-command-center {
-          margin: 0 auto 28px;
-          padding: clamp(18px, 3vw, 32px);
-          border-radius: 34px;
-          border: 1px solid rgba(214, 161, 58, 0.2);
-          background:
-            radial-gradient(circle at 12% 0%, rgba(240, 185, 74, 0.16), transparent 34%),
-            radial-gradient(circle at 88% 14%, rgba(255, 200, 90, 0.12), transparent 30%),
-            rgba(255, 255, 255, 0.8);
-          box-shadow: 0 24px 74px rgba(11, 15, 16, 0.1);
-          backdrop-filter: blur(16px);
+        .recipe-page-button,
+        .recipe-mini-button,
+        .recipe-toggle-button,
+        .recipe-card-open-button,
+        .recipe-module-card {
+          position: relative !important;
+          isolation: isolate !important;
+          overflow: hidden !important;
+          transform-origin: center !important;
         }
 
-        .recipe-command-head {
-          display: flex;
-          justify-content: space-between;
-          align-items: flex-end;
-          gap: 18px;
-          margin-bottom: 20px;
-        }
-
-        .recipe-command-head h2 {
-          margin: 0;
-          color: #171d1f;
-          font-size: clamp(32px, 4vw, 62px);
-          line-height: 0.94;
-          letter-spacing: -0.075em;
-        }
-
-        .recipe-command-head p:not(.recipe-eyebrow) {
-          max-width: 720px;
-          margin: 12px 0 0;
-          color: rgba(23, 29, 31, 0.68);
-          font-size: 14px;
-          line-height: 1.65;
-          font-weight: 650;
-        }
-
-        .recipe-command-grid {
-          display: grid;
-          grid-template-columns: repeat(4, minmax(0, 1fr));
-          gap: 14px;
-        }
-
-        .recipe-command-card {
-          min-height: 190px;
-          display: flex;
-          flex-direction: column;
-          justify-content: space-between;
-          gap: 20px;
-          padding: 20px;
-          border-radius: 26px;
-          border: 1px solid rgba(214, 161, 58, 0.16);
-          background:
-            radial-gradient(circle at top right, rgba(240, 185, 74, 0.13), transparent 34%),
-            rgba(255, 255, 255, 0.82);
-          box-shadow: 0 18px 54px rgba(11, 15, 16, 0.08);
-          color: inherit;
-          text-decoration: none;
-          transition:
-            transform 220ms ease,
-            box-shadow 220ms ease,
-            border-color 220ms ease;
-        }
-
-        .recipe-command-card:hover {
-          transform: translateY(-5px);
-          border-color: rgba(214, 161, 58, 0.36);
-          box-shadow: 0 34px 90px rgba(11, 15, 16, 0.15);
-        }
-
-        .recipe-command-card span {
+        .recipe-page-button {
+          min-height: 54px;
           display: inline-flex;
           align-items: center;
           justify-content: center;
-          width: fit-content;
-          min-height: 28px;
-          padding: 0 12px;
-          border-radius: 999px;
-          color: #171d1f;
-          background: linear-gradient(135deg, #f0b94a, #d6a13a);
-          box-shadow: 0 10px 24px rgba(214, 161, 58, 0.24);
-          font-size: 11px;
-          font-weight: 950;
-          letter-spacing: 0.08em;
-          text-transform: uppercase;
+          gap: 10px;
+          animation: recipeButtonPulse 0.55s ease-in-out infinite;
+          transition:
+            transform 120ms ease,
+            box-shadow 120ms ease,
+            border-color 120ms ease,
+            filter 120ms ease;
         }
 
-        .recipe-command-card h3 {
-          margin: auto 0 10px;
-          color: #171d1f;
-          font-size: clamp(23px, 2.5vw, 34px);
-          line-height: 0.98;
-          letter-spacing: -0.06em;
+        .recipe-page-button::before,
+        .recipe-mini-button::before,
+        .recipe-card-open-button::before,
+        .recipe-module-card::before {
+          content: '';
+          position: absolute;
+          inset: -80% auto -80% -90%;
+          z-index: 1;
+          width: 72%;
+          background: linear-gradient(
+            115deg,
+            transparent,
+            rgba(255, 255, 255, 0.68),
+            transparent
+          );
+          transform: rotate(12deg);
+          animation: recipeControlSweep 1s ease-in-out infinite;
+          pointer-events: none;
         }
 
-        .recipe-command-card p {
-          margin: 0;
-          color: rgba(23, 29, 31, 0.68);
-          font-size: 13.5px;
-          line-height: 1.6;
-          font-weight: 650;
+        .recipe-page-button:hover,
+        .recipe-mini-button:hover,
+        .recipe-toggle-button:hover,
+        .recipe-card-open-button:hover,
+        .recipe-module-card:hover {
+          transform: translateY(-8px) scale(1.045);
+          filter: saturate(1.18);
         }
 
-        .recipe-command-stats {
+        .recipe-page-button:active,
+        .recipe-mini-button:active,
+        .recipe-toggle-button:active,
+        .recipe-card-open-button:active,
+        .recipe-module-card:active {
+          transform: scale(0.92);
+        }
+
+        .recipe-page-button__icon {
+          position: relative;
+          z-index: 2;
+          width: 40px;
+          height: 40px;
           display: grid;
-          grid-template-columns: repeat(4, minmax(0, 1fr));
-          gap: 14px;
-          margin-top: 14px;
-        }
-
-        .recipe-command-stats article {
-          padding: 16px;
-          border-radius: 20px;
-          border: 1px solid rgba(214, 161, 58, 0.14);
-          background: rgba(255, 255, 255, 0.72);
-        }
-
-        .recipe-command-stats span {
-          display: block;
-          margin-bottom: 8px;
-          color: rgba(23, 29, 31, 0.58);
-          font-size: 11px;
-          font-weight: 900;
-          letter-spacing: 0.08em;
-          text-transform: uppercase;
-        }
-
-        .recipe-command-stats strong {
-          display: block;
-          color: #171d1f;
-          font-size: clamp(22px, 2.5vw, 34px);
+          place-items: center;
+          flex: 0 0 40px;
+          border-radius: 999px;
+          background:
+            radial-gradient(circle at 30% 20%, rgba(255, 255, 255, 0.92), transparent 44%),
+            linear-gradient(135deg, rgba(240, 185, 74, 0.96), rgba(214, 161, 58, 0.88));
+          border: 1px solid rgba(155, 106, 32, 0.24);
+          box-shadow:
+            0 12px 26px rgba(155, 106, 32, 0.26),
+            inset 0 1px 0 rgba(255, 255, 255, 0.8);
+          font-size: 22px;
           line-height: 1;
-          font-weight: 950;
-          letter-spacing: -0.05em;
+          animation: recipeIconBounce 0.28s ease-in-out infinite;
         }
 
-        .myrecipebook-modal {
-          position: fixed;
-          inset: 0;
-          z-index: 999999;
-          display: flex;
+        .recipe-page-button--dashboard .recipe-page-button__icon {
+          animation: recipeRunnerMove 0.22s ease-in-out infinite;
+        }
+
+        .recipe-page-button__arrow {
+          position: relative;
+          z-index: 2;
+          display: inline-grid;
+          place-items: center;
+          width: 28px;
+          height: 28px;
+          border-radius: 999px;
+          background: rgba(255, 255, 255, 0.72);
+          animation: recipeArrowMove 0.32s ease-in-out infinite;
+        }
+
+        .recipe-page-button span,
+        .recipe-mini-button span {
+          position: relative;
+          z-index: 2;
+        }
+
+        .recipe-mini-button {
+          display: inline-flex;
           align-items: center;
           justify-content: center;
-          padding: 18px;
-          background: rgba(0, 0, 0, 0.58);
-          backdrop-filter: blur(10px);
+          gap: 7px;
+          animation: recipeMiniButtonPulse 0.7s ease-in-out infinite;
+          transition:
+            transform 120ms ease,
+            filter 120ms ease,
+            box-shadow 120ms ease;
         }
 
-        .myrecipebook-modal__card {
-          width: min(440px, 100%);
-          border-radius: 22px;
-          padding: 22px;
-          background: rgba(255, 255, 255, 0.96);
-          border: 1px solid rgba(0, 0, 0, 0.08);
-          box-shadow: 0 30px 80px rgba(0, 0, 0, 0.28);
+        .recipe-mini-button span {
+          width: 22px;
+          height: 22px;
+          display: grid;
+          place-items: center;
+          flex: 0 0 22px;
+          border-radius: 999px;
+          background: rgba(214, 161, 58, 0.18);
+          animation: recipeSmallIconMove 0.34s ease-in-out infinite;
         }
 
-        .myrecipebook-modal__title {
-          margin: 0;
-          font-size: 22px;
-          font-weight: 900;
+        .recipe-mini-button--danger span {
+          background: rgba(180, 35, 24, 0.12);
         }
 
-        .myrecipebook-modal__desc {
-          margin: 8px 0 16px;
-          font-size: 14px;
-          line-height: 1.5;
-          opacity: 0.72;
-        }
-
-        .myrecipebook-password-field {
-          position: relative;
-          margin-top: 10px;
-        }
-
-        .myrecipebook-password-field__input {
-          width: 100%;
-          padding: 12px 48px 12px 12px;
-          border-radius: 12px;
-          border: 1px solid rgba(0, 0, 0, 0.15);
-          font-size: 14px;
-        }
-
-        .myrecipebook-password-field__toggle {
-          position: absolute;
-          top: 50%;
-          right: 8px;
-          transform: translateY(-50%);
-          height: 34px;
-          width: 34px;
-          border-radius: 10px;
-          border: 1px solid rgba(0, 0, 0, 0.12);
-          background: rgba(255, 255, 255, 0.9);
-          cursor: pointer;
-        }
-
-        .myrecipebook-modal__actions {
-          display: flex;
-          flex-wrap: wrap;
-          gap: 10px;
-          margin-top: 16px;
+        .recipe-toggle-button {
+          animation: recipeTogglePulse 0.65s ease-in-out infinite;
         }
 
         .recipe-dashboard-shell {
@@ -1684,13 +1724,13 @@ export default function MyRecipeBook() {
         }
 
         .recipe-module-card {
-          position: relative;
-          min-height: 250px;
+          min-height: 270px;
           display: flex;
           flex-direction: column;
           justify-content: space-between;
           gap: 14px;
           padding: 22px;
+          padding-right: 120px;
           border-radius: 28px;
           border: 1px solid rgba(214, 161, 58, 0.18);
           background:
@@ -1699,11 +1739,12 @@ export default function MyRecipeBook() {
           box-shadow: 0 18px 54px rgba(11, 15, 16, 0.08);
           color: inherit;
           text-decoration: none;
-          overflow: hidden;
+          animation: recipeModuleCardMove 0.7s ease-in-out infinite;
           transition:
-            transform 220ms ease,
-            box-shadow 220ms ease,
-            border-color 220ms ease;
+            transform 120ms ease,
+            box-shadow 120ms ease,
+            border-color 120ms ease,
+            filter 120ms ease;
         }
 
         .recipe-module-card::after {
@@ -1716,28 +1757,49 @@ export default function MyRecipeBook() {
         }
 
         .recipe-module-card:hover {
-          transform: translateY(-6px);
           border-color: rgba(214, 161, 58, 0.38);
-          box-shadow: 0 34px 90px rgba(11, 15, 16, 0.15);
+          box-shadow:
+            0 34px 90px rgba(11, 15, 16, 0.15),
+            0 12px 34px rgba(214, 161, 58, 0.24);
+          animation-duration: 0.28s;
         }
 
-        .recipe-module-icon {
-          width: 58px;
-          height: 58px;
+        .recipe-module-live-icon {
+          position: absolute;
+          right: 18px;
+          top: 18px;
+          z-index: 4;
+          width: 82px;
+          height: 82px;
           display: grid;
           place-items: center;
-          border-radius: 20px;
-          border: 1px solid rgba(214, 161, 58, 0.28);
+          border-radius: 26px;
           background:
-            radial-gradient(circle at 30% 20%, rgba(255, 255, 255, 0.72), transparent 42%),
-            linear-gradient(135deg, rgba(240, 185, 74, 0.28), rgba(214, 161, 58, 0.12));
-          color: #9b6a20;
-          font-size: 30px;
-          font-weight: 950;
-          box-shadow: 0 16px 34px rgba(214, 161, 58, 0.16);
+            radial-gradient(circle at 30% 20%, rgba(255, 255, 255, 0.92), transparent 45%),
+            linear-gradient(135deg, rgba(240, 185, 74, 0.96), rgba(214, 161, 58, 0.88));
+          border: 1px solid rgba(155, 106, 32, 0.26);
+          box-shadow:
+            0 18px 38px rgba(155, 106, 32, 0.25),
+            inset 0 1px 0 rgba(255, 255, 255, 0.8);
+          font-size: 42px;
+          line-height: 1;
+        }
+
+        .recipe-module-live-icon--gear {
+          animation: recipeGearSpin 0.42s linear infinite;
+        }
+
+        .recipe-module-live-icon--chef {
+          animation: recipeChefBounce 0.3s ease-in-out infinite;
+        }
+
+        .recipe-module-live-icon--money {
+          animation: recipeMoneyTap 0.3s ease-in-out infinite;
         }
 
         .recipe-module-card span {
+          position: relative;
+          z-index: 3;
           color: #9b6a20;
           font-size: 11px;
           font-weight: 950;
@@ -1746,6 +1808,8 @@ export default function MyRecipeBook() {
         }
 
         .recipe-module-card h3 {
+          position: relative;
+          z-index: 3;
           margin: 0;
           color: #171d1f;
           font-size: clamp(24px, 2.5vw, 36px);
@@ -1754,6 +1818,8 @@ export default function MyRecipeBook() {
         }
 
         .recipe-module-card p {
+          position: relative;
+          z-index: 3;
           margin: 0;
           color: rgba(23, 29, 31, 0.68);
           font-size: 13.5px;
@@ -1762,6 +1828,8 @@ export default function MyRecipeBook() {
         }
 
         .recipe-module-action {
+          position: relative;
+          z-index: 3;
           min-height: 46px;
           display: flex;
           align-items: center;
@@ -1771,6 +1839,7 @@ export default function MyRecipeBook() {
           border-radius: 16px;
           border: 1px solid rgba(214, 161, 58, 0.24);
           background: rgba(255, 255, 255, 0.76);
+          animation: recipeActionStripMove 0.36s ease-in-out infinite;
         }
 
         .recipe-module-action strong,
@@ -1780,8 +1849,161 @@ export default function MyRecipeBook() {
           font-weight: 950;
         }
 
+        .recipe-module-action b {
+          font-size: 22px;
+          animation: recipeArrowMove 0.3s ease-in-out infinite;
+        }
+
         .recipe-categories-panel .myrecipebook-grid {
           margin-top: 0;
+        }
+
+        .recipe-animated-card {
+          position: relative;
+          overflow: hidden;
+          isolation: isolate;
+          animation: recipeCollectionCardMove 0.82s ease-in-out infinite;
+        }
+
+        .recipe-card-open-button {
+          display: block;
+          min-height: 100%;
+          border-radius: inherit;
+          animation: recipeOpenButtonPulse 0.7s ease-in-out infinite;
+          transition:
+            transform 120ms ease,
+            filter 120ms ease;
+        }
+
+        .recipe-card-open-badge {
+          position: absolute;
+          top: 16px;
+          right: 16px;
+          z-index: 5;
+          width: 72px;
+          height: 72px;
+          display: grid;
+          place-items: center;
+          border-radius: 24px;
+          background:
+            radial-gradient(circle at 30% 20%, rgba(255, 255, 255, 0.92), transparent 45%),
+            linear-gradient(135deg, rgba(240, 185, 74, 0.96), rgba(214, 161, 58, 0.88));
+          border: 1px solid rgba(155, 106, 32, 0.26);
+          box-shadow:
+            0 18px 38px rgba(155, 106, 32, 0.25),
+            inset 0 1px 0 rgba(255, 255, 255, 0.8);
+          font-size: 36px;
+          line-height: 1;
+          animation: recipeRunnerMove 0.22s ease-in-out infinite;
+        }
+
+        .recipe-card-open-strip {
+          position: absolute;
+          left: 16px;
+          right: 16px;
+          bottom: 16px;
+          z-index: 5;
+          min-height: 42px;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 12px;
+          padding: 0 14px;
+          border-radius: 999px;
+          color: #171d1f;
+          background: rgba(255, 255, 255, 0.82);
+          border: 1px solid rgba(214, 161, 58, 0.22);
+          box-shadow: 0 12px 28px rgba(214, 161, 58, 0.18);
+          animation: recipeActionStripMove 0.36s ease-in-out infinite;
+        }
+
+        .recipe-card-open-strip strong {
+          font-size: 12px;
+          font-weight: 950;
+        }
+
+        .recipe-card-open-strip b {
+          color: #9b6a20;
+          font-size: 22px;
+          line-height: 1;
+          animation: recipeArrowMove 0.3s ease-in-out infinite;
+        }
+
+        .myrecipebook-card__body {
+          padding-bottom: 64px;
+        }
+
+        .myrecipebook-modal {
+          position: fixed;
+          inset: 0;
+          z-index: 999999;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          padding: 18px;
+          background: rgba(0, 0, 0, 0.58);
+          backdrop-filter: blur(10px);
+        }
+
+        .myrecipebook-modal__card {
+          width: min(440px, 100%);
+          border-radius: 22px;
+          padding: 22px;
+          background: rgba(255, 255, 255, 0.96);
+          border: 1px solid rgba(0, 0, 0, 0.08);
+          box-shadow: 0 30px 80px rgba(0, 0, 0, 0.28);
+        }
+
+        .myrecipebook-modal__title {
+          margin: 0;
+          font-size: 22px;
+          font-weight: 900;
+        }
+
+        .myrecipebook-modal__desc {
+          margin: 8px 0 16px;
+          font-size: 14px;
+          line-height: 1.5;
+          opacity: 0.72;
+        }
+
+        .myrecipebook-password-field {
+          position: relative;
+          margin-top: 10px;
+        }
+
+        .myrecipebook-password-field__input {
+          width: 100%;
+          padding: 12px 48px 12px 12px;
+          border-radius: 12px;
+          border: 1px solid rgba(0, 0, 0, 0.15);
+          font-size: 14px;
+        }
+
+        .myrecipebook-password-field__toggle {
+          position: absolute;
+          top: 50%;
+          right: 8px;
+          transform: translateY(-50%);
+          height: 34px;
+          width: 34px;
+          border-radius: 10px;
+          border: 1px solid rgba(0, 0, 0, 0.12);
+          background: rgba(255, 255, 255, 0.9);
+          cursor: pointer;
+        }
+
+        .myrecipebook-modal__actions {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 10px;
+          margin-top: 16px;
+        }
+
+        .dash-board-grid {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 18px;
         }
 
         @keyframes recipeDashboardReveal {
@@ -1795,9 +2017,153 @@ export default function MyRecipeBook() {
           }
         }
 
-        @media (prefers-reduced-motion: reduce) {
-          .myrecipebook-page--revealed {
-            animation: none !important;
+        @keyframes recipeButtonPulse {
+          0%,
+          100% {
+            transform: translateY(0) scale(1);
+          }
+          50% {
+            transform: translateY(-6px) scale(1.045);
+          }
+        }
+
+        @keyframes recipeMiniButtonPulse {
+          0%,
+          100% {
+            transform: translateY(0) scale(1);
+          }
+          50% {
+            transform: translateY(-4px) scale(1.035);
+          }
+        }
+
+        @keyframes recipeTogglePulse {
+          0%,
+          100% {
+            transform: translateY(-50%) scale(1);
+          }
+          50% {
+            transform: translateY(-50%) scale(1.13);
+          }
+        }
+
+        @keyframes recipeControlSweep {
+          0% {
+            transform: translateX(0) rotate(12deg);
+            opacity: 0;
+          }
+          18% {
+            opacity: 0.72;
+          }
+          100% {
+            transform: translateX(470%) rotate(12deg);
+            opacity: 0;
+          }
+        }
+
+        @keyframes recipeIconBounce {
+          0%,
+          100% {
+            transform: translateY(0) rotate(0deg) scale(1);
+          }
+          50% {
+            transform: translateY(-9px) rotate(-8deg) scale(1.18);
+          }
+        }
+
+        @keyframes recipeSmallIconMove {
+          0%,
+          100% {
+            transform: translateY(0) rotate(0deg) scale(1);
+          }
+          50% {
+            transform: translateY(-4px) rotate(-8deg) scale(1.16);
+          }
+        }
+
+        @keyframes recipeRunnerMove {
+          0%,
+          100% {
+            transform: translateX(0) translateY(0) scale(1);
+          }
+          50% {
+            transform: translateX(14px) translateY(-7px) scale(1.2);
+          }
+        }
+
+        @keyframes recipeArrowMove {
+          0%,
+          100% {
+            transform: translateX(0) scale(1);
+          }
+          50% {
+            transform: translateX(8px) scale(1.16);
+          }
+        }
+
+        @keyframes recipeModuleCardMove {
+          0%,
+          100% {
+            transform: translateY(0) scale(1);
+          }
+          50% {
+            transform: translateY(-8px) scale(1.018);
+          }
+        }
+
+        @keyframes recipeCollectionCardMove {
+          0%,
+          100% {
+            transform: translateY(0) scale(1);
+          }
+          50% {
+            transform: translateY(-6px) scale(1.012);
+          }
+        }
+
+        @keyframes recipeOpenButtonPulse {
+          0%,
+          100% {
+            filter: saturate(1);
+          }
+          50% {
+            filter: saturate(1.12);
+          }
+        }
+
+        @keyframes recipeGearSpin {
+          to {
+            transform: rotate(360deg) scale(1.08);
+          }
+        }
+
+        @keyframes recipeChefBounce {
+          0%,
+          100% {
+            transform: translateY(0) rotate(0deg) scale(1);
+          }
+          50% {
+            transform: translateY(-10px) rotate(-8deg) scale(1.18);
+          }
+        }
+
+        @keyframes recipeMoneyTap {
+          0%,
+          100% {
+            transform: translateY(0) rotate(0deg) scale(1);
+          }
+          50% {
+            transform: translateY(-9px) rotate(-7deg) scale(1.18);
+          }
+        }
+
+        @keyframes recipeActionStripMove {
+          0%,
+          100% {
+            transform: translateX(0);
+          }
+          50% {
+            transform: translateX(8px);
           }
         }
 
@@ -1827,6 +2193,17 @@ export default function MyRecipeBook() {
 
           .recipe-command-card {
             min-height: auto;
+          }
+
+          .recipe-module-card {
+            padding-right: 100px;
+          }
+
+          .recipe-module-live-icon,
+          .recipe-card-open-badge {
+            width: 66px;
+            height: 66px;
+            font-size: 34px;
           }
         }
       `}</style>
