@@ -558,8 +558,8 @@ export default function RecipeDashboardPage() {
           display: inline-flex;
           align-items: center;
           justify-content: center;
-          min-height: 42px;
-          padding: 0 16px;
+          min-height: 46px;
+          padding: 0 18px;
           border-radius: 999px;
           border: 1px solid rgba(214, 161, 58, 0.22);
           cursor: pointer;
@@ -579,46 +579,48 @@ export default function RecipeDashboardPage() {
           position: relative;
           overflow: hidden;
           isolation: isolate;
-          gap: 8px;
+          gap: 10px;
           transform: translate3d(0, 0, 0);
+          animation: buttonPulse 1.2s ease-in-out infinite;
           transition:
-            transform 180ms ease,
-            box-shadow 180ms ease,
-            border-color 180ms ease,
-            filter 180ms ease;
+            transform 140ms ease,
+            box-shadow 140ms ease,
+            border-color 140ms ease,
+            filter 140ms ease;
         }
 
         .action-button::before {
           content: '';
           position: absolute;
-          inset: -70% auto -70% -76%;
+          inset: -70% auto -70% -80%;
           z-index: 1;
-          width: 56%;
+          width: 58%;
           background: linear-gradient(
             115deg,
             transparent,
-            rgba(255, 255, 255, 0.54),
+            rgba(255, 255, 255, 0.72),
             transparent
           );
           transform: rotate(12deg);
-          opacity: 0.45;
+          opacity: 0;
           pointer-events: none;
-          animation: actionSweepIdle 4.2s ease-in-out infinite;
+          animation: actionSweepIdle 1.6s ease-in-out infinite;
         }
 
         .action-button:hover {
-          transform: translateY(-3px);
-          border-color: rgba(214, 161, 58, 0.45);
-          filter: saturate(1.08);
+          transform: translateY(-4px) scale(1.04);
+          border-color: rgba(214, 161, 58, 0.55);
+          filter: saturate(1.16);
+          animation-duration: 0.55s;
         }
 
         .action-button:hover::before {
           opacity: 1;
-          animation: actionSweep 760ms ease forwards;
+          animation: actionSweep 420ms ease forwards;
         }
 
         .action-button:active {
-          transform: scale(0.955);
+          transform: scale(0.92);
         }
 
         .action-button__label {
@@ -629,70 +631,58 @@ export default function RecipeDashboardPage() {
 
         .action-button--back {
           box-shadow:
-            0 10px 24px rgba(11, 15, 16, 0.08),
-            inset 0 0 0 1px rgba(214, 161, 58, 0.1);
-        }
-
-        .action-button--back:hover {
-          box-shadow:
-            0 16px 36px rgba(11, 15, 16, 0.12),
-            inset 0 0 0 1px rgba(214, 161, 58, 0.18);
+            0 14px 32px rgba(11, 15, 16, 0.12),
+            inset 0 0 0 1px rgba(214, 161, 58, 0.16);
         }
 
         .action-button--gear,
         .action-button--chef {
           box-shadow:
-            0 14px 34px rgba(214, 161, 58, 0.22),
-            0 4px 14px rgba(11, 15, 16, 0.08);
-        }
-
-        .action-button--gear:hover,
-        .action-button--chef:hover {
-          box-shadow:
-            0 18px 42px rgba(214, 161, 58, 0.34),
-            0 6px 18px rgba(11, 15, 16, 0.12);
+            0 16px 40px rgba(214, 161, 58, 0.3),
+            0 5px 16px rgba(11, 15, 16, 0.1);
         }
 
         .chef-runner-mini {
           position: relative;
           z-index: 2;
-          width: 28px;
-          height: 25px;
-          flex: 0 0 28px;
+          width: 34px;
+          height: 30px;
+          flex: 0 0 34px;
           transform: scaleX(-1);
-          animation: chefRunBack 820ms ease-in-out infinite;
+          animation: chefRunBack 0.38s ease-in-out infinite;
+          filter: drop-shadow(0 6px 6px rgba(0, 0, 0, 0.16));
         }
 
         .chef-runner-mini__hat {
           position: absolute;
-          left: 8px;
+          left: 10px;
           top: 0;
-          width: 11px;
-          height: 7px;
+          width: 13px;
+          height: 8px;
           border-radius: 999px 999px 4px 4px;
           background: #ffffff;
           box-shadow:
-            -4px 3px 0 #ffffff,
-            4px 3px 0 #ffffff;
+            -5px 4px 0 #ffffff,
+            5px 4px 0 #ffffff;
         }
 
         .chef-runner-mini__head {
           position: absolute;
-          left: 9px;
-          top: 8px;
-          width: 9px;
-          height: 9px;
+          left: 11px;
+          top: 9px;
+          width: 10px;
+          height: 10px;
           border-radius: 999px;
           background: #d8a169;
         }
 
         .chef-runner-mini__body {
           position: absolute;
-          left: 10px;
-          top: 16px;
-          width: 10px;
-          height: 8px;
-          border-radius: 5px;
+          left: 11px;
+          top: 18px;
+          width: 12px;
+          height: 10px;
+          border-radius: 6px;
           background: #171d1f;
         }
 
@@ -700,45 +690,34 @@ export default function RecipeDashboardPage() {
         .chef-runner-mini__leg {
           position: absolute;
           height: 3px;
-          width: 11px;
+          width: 14px;
           border-radius: 999px;
           background: #171d1f;
           transform-origin: 2px 1px;
         }
 
         .chef-runner-mini__arm--one {
-          left: 18px;
-          top: 17px;
-          animation: chefLimbOne 360ms ease-in-out infinite;
+          left: 21px;
+          top: 19px;
+          animation: chefLimbOne 0.2s ease-in-out infinite;
         }
 
         .chef-runner-mini__arm--two {
           left: 3px;
-          top: 17px;
-          animation: chefLimbTwo 360ms ease-in-out infinite;
+          top: 19px;
+          animation: chefLimbTwo 0.2s ease-in-out infinite;
         }
 
         .chef-runner-mini__leg--one {
-          left: 18px;
-          top: 23px;
-          animation: chefLimbTwo 360ms ease-in-out infinite;
+          left: 21px;
+          top: 28px;
+          animation: chefLimbTwo 0.2s ease-in-out infinite;
         }
 
         .chef-runner-mini__leg--two {
           left: 4px;
-          top: 23px;
-          animation: chefLimbOne 360ms ease-in-out infinite;
-        }
-
-        .action-button--back:hover .chef-runner-mini {
-          animation-duration: 520ms;
-        }
-
-        .action-button--back:hover .chef-runner-mini__arm--one,
-        .action-button--back:hover .chef-runner-mini__leg--two,
-        .action-button--back:hover .chef-runner-mini__arm--two,
-        .action-button--back:hover .chef-runner-mini__leg--one {
-          animation-duration: 260ms;
+          top: 28px;
+          animation: chefLimbOne 0.2s ease-in-out infinite;
         }
 
         .action-gear {
@@ -746,49 +725,51 @@ export default function RecipeDashboardPage() {
           z-index: 2;
           display: inline-grid;
           place-items: center;
-          width: 20px;
-          height: 20px;
-          font-size: 16px;
+          width: 28px;
+          height: 28px;
+          font-size: 24px;
           line-height: 1;
           transform-origin: center;
-          animation: gearRotate 3s linear infinite;
+          animation: gearRotate 0.8s linear infinite;
+          filter: drop-shadow(0 5px 8px rgba(155, 106, 32, 0.3));
         }
 
         .action-button--gear:hover .action-gear {
-          animation-duration: 900ms;
+          animation-duration: 0.35s;
         }
 
         .action-chef-book {
           position: relative;
           z-index: 2;
-          width: 24px;
-          height: 22px;
-          flex: 0 0 24px;
-          animation: chefBookBounce 1.7s ease-in-out infinite;
+          width: 32px;
+          height: 28px;
+          flex: 0 0 32px;
+          animation: chefBookBounce 0.55s ease-in-out infinite;
+          filter: drop-shadow(0 5px 8px rgba(155, 106, 32, 0.24));
         }
 
         .action-chef-book__hat {
           position: absolute;
-          left: 4px;
+          left: 6px;
           top: 0;
-          width: 15px;
-          height: 10px;
+          width: 18px;
+          height: 11px;
           border-radius: 999px 999px 4px 4px;
           background: #ffffff;
           box-shadow:
-            -4px 4px 0 #ffffff,
-            5px 4px 0 #ffffff;
+            -5px 4px 0 #ffffff,
+            6px 4px 0 #ffffff;
         }
 
         .action-chef-book__page {
           position: absolute;
-          left: 3px;
+          left: 4px;
           bottom: 0;
-          width: 19px;
-          height: 12px;
-          border-radius: 4px;
-          background: rgba(255, 255, 255, 0.9);
-          border: 1px solid rgba(155, 106, 32, 0.26);
+          width: 24px;
+          height: 15px;
+          border-radius: 5px;
+          background: rgba(255, 255, 255, 0.92);
+          border: 1px solid rgba(155, 106, 32, 0.3);
         }
 
         .action-chef-book__page::after {
@@ -798,11 +779,7 @@ export default function RecipeDashboardPage() {
           top: 2px;
           bottom: 2px;
           width: 1px;
-          background: rgba(155, 106, 32, 0.24);
-        }
-
-        .action-button--chef:hover .action-chef-book {
-          animation-duration: 680ms;
+          background: rgba(155, 106, 32, 0.28);
         }
 
         .dash-search-panel {
@@ -822,9 +799,9 @@ export default function RecipeDashboardPage() {
           font-size: 15px;
           outline: none;
           transition:
-            border-color 180ms ease,
-            box-shadow 180ms ease,
-            transform 180ms ease;
+            border-color 160ms ease,
+            box-shadow 160ms ease,
+            transform 160ms ease;
         }
 
         .dash-search-panel input:focus {
@@ -881,25 +858,25 @@ export default function RecipeDashboardPage() {
         .dash-kpis article {
           padding: 18px;
           border-radius: 22px;
+          animation: kpiFloat 2.4s ease-in-out infinite;
           transition:
-            transform 220ms ease,
-            box-shadow 220ms ease,
-            border-color 220ms ease;
-          animation: kpiFloat 5.8s ease-in-out infinite;
+            transform 160ms ease,
+            box-shadow 160ms ease,
+            border-color 160ms ease;
         }
 
         .dash-kpis article:nth-child(2n) {
-          animation-delay: -1.2s;
+          animation-delay: -0.6s;
         }
 
         .dash-kpis article:nth-child(3n) {
-          animation-delay: -2.4s;
+          animation-delay: -1.2s;
         }
 
         .dash-kpis article:hover {
-          transform: translateY(-4px);
-          border-color: rgba(214, 161, 58, 0.3);
-          box-shadow: 0 30px 78px rgba(11, 15, 16, 0.13);
+          transform: translateY(-6px) scale(1.02);
+          border-color: rgba(214, 161, 58, 0.34);
+          box-shadow: 0 30px 78px rgba(11, 15, 16, 0.15);
         }
 
         .dash-kpis strong {
@@ -933,11 +910,12 @@ export default function RecipeDashboardPage() {
           border-radius: 26px;
           text-decoration: none;
           overflow: hidden;
+          animation: moduleCardPulse 1.8s ease-in-out infinite;
           transition:
-            transform 220ms ease,
-            box-shadow 220ms ease,
-            border-color 220ms ease,
-            filter 220ms ease;
+            transform 160ms ease,
+            box-shadow 160ms ease,
+            border-color 160ms ease,
+            filter 160ms ease;
         }
 
         .module-card::before {
@@ -945,19 +923,18 @@ export default function RecipeDashboardPage() {
           position: absolute;
           inset: -40%;
           background:
-            radial-gradient(circle at 18% 12%, rgba(240, 185, 74, 0.16), transparent 28%),
+            radial-gradient(circle at 18% 12%, rgba(240, 185, 74, 0.2), transparent 28%),
             conic-gradient(
               from 180deg,
               transparent,
-              rgba(214, 161, 58, 0.08),
-              rgba(255, 200, 90, 0.14),
+              rgba(214, 161, 58, 0.14),
+              rgba(255, 200, 90, 0.24),
               transparent
             );
-          opacity: 0.38;
+          opacity: 0.58;
           transform: rotate(0deg) scale(0.92);
-          transition: opacity 220ms ease;
           pointer-events: none;
-          animation: moduleGlowSpin 14s linear infinite;
+          animation: moduleGlowSpin 2.2s linear infinite;
         }
 
         .module-card::after {
@@ -970,30 +947,31 @@ export default function RecipeDashboardPage() {
           background: linear-gradient(
             115deg,
             transparent,
-            rgba(255, 255, 255, 0.44),
+            rgba(255, 255, 255, 0.58),
             transparent
           );
           transform: rotate(12deg);
-          opacity: 0.42;
+          opacity: 0.72;
           pointer-events: none;
-          animation: moduleSweepIdle 5.4s ease-in-out infinite;
+          animation: moduleSweepIdle 1.9s ease-in-out infinite;
         }
 
         .module-card:hover {
-          transform: translateY(-7px) scale(1.012);
-          border-color: rgba(214, 161, 58, 0.38);
-          box-shadow: 0 36px 92px rgba(11, 15, 16, 0.16);
-          filter: saturate(1.04);
+          transform: translateY(-9px) scale(1.03);
+          border-color: rgba(214, 161, 58, 0.48);
+          box-shadow: 0 38px 96px rgba(11, 15, 16, 0.18);
+          filter: saturate(1.12);
+          animation-duration: 0.75s;
         }
 
         .module-card:hover::before {
           opacity: 1;
-          animation-duration: 4.8s;
+          animation-duration: 0.95s;
         }
 
         .module-card:hover::after {
           opacity: 1;
-          animation: moduleSweep 900ms ease forwards;
+          animation-duration: 0.8s;
         }
 
         .module-card__index {
@@ -1036,202 +1014,199 @@ export default function RecipeDashboardPage() {
 
         .module-motion {
           position: absolute;
-          right: 18px;
-          top: 18px;
-          z-index: 1;
-          width: 72px;
-          height: 72px;
+          right: 16px;
+          top: 14px;
+          z-index: 3;
+          width: 92px;
+          height: 92px;
           display: grid;
           place-items: center;
-          opacity: 0.82;
+          opacity: 1;
           transform: translate3d(0, 0, 0);
           pointer-events: none;
           transition:
-            opacity 220ms ease,
-            transform 220ms ease;
+            opacity 160ms ease,
+            transform 160ms ease;
         }
 
         .module-card:hover .module-motion {
-          opacity: 1;
-          transform: translateY(-3px) scale(1.04);
+          transform: translateY(-5px) scale(1.12);
         }
 
         .module-gear {
           position: absolute;
           color: #9b6a20;
           line-height: 1;
-          filter: drop-shadow(0 10px 18px rgba(214, 161, 58, 0.2));
+          filter: drop-shadow(0 12px 18px rgba(214, 161, 58, 0.34));
         }
 
         .module-gear--large {
-          font-size: 50px;
-          animation: gearRotate 4.4s linear infinite;
+          font-size: 68px;
+          animation: gearRotate 0.95s linear infinite;
         }
 
         .module-gear--small {
-          right: 4px;
+          right: 3px;
           bottom: 8px;
-          font-size: 27px;
-          animation: gearRotateReverse 3s linear infinite;
+          font-size: 36px;
+          animation: gearRotateReverse 0.65s linear infinite;
         }
 
         .module-card:hover .module-gear--large {
-          animation-duration: 1.8s;
+          animation-duration: 0.42s;
         }
 
         .module-card:hover .module-gear--small {
-          animation-duration: 1.25s;
+          animation-duration: 0.32s;
         }
 
         .module-book {
           position: relative;
-          width: 58px;
-          height: 48px;
-          perspective: 140px;
+          width: 76px;
+          height: 62px;
+          perspective: 160px;
         }
 
         .module-book__cover,
         .module-book__page {
           position: absolute;
           inset: 0;
-          border-radius: 8px 14px 14px 8px;
-          border: 1px solid rgba(155, 106, 32, 0.3);
+          border-radius: 9px 16px 16px 9px;
+          border: 1px solid rgba(155, 106, 32, 0.34);
           background: linear-gradient(135deg, #f0b94a, #d6a13a);
           transform-origin: left center;
-          box-shadow: 0 16px 30px rgba(155, 106, 32, 0.18);
+          box-shadow: 0 18px 32px rgba(155, 106, 32, 0.22);
         }
 
         .module-book__cover {
-          animation: bookCoverFlip 3.8s ease-in-out infinite;
+          animation: bookCoverFlip 1.2s ease-in-out infinite;
         }
 
         .module-book__page {
-          inset: 5px 4px 5px 8px;
-          background: rgba(255, 255, 255, 0.88);
+          inset: 6px 5px 6px 10px;
+          background: rgba(255, 255, 255, 0.9);
         }
 
         .module-book__page--one {
-          animation: bookPageFlip 3.8s ease-in-out infinite;
+          animation: bookPageFlip 1.2s ease-in-out infinite;
         }
 
         .module-book__page--two {
-          inset: 9px 7px 8px 12px;
-          background: rgba(255, 255, 255, 0.7);
+          inset: 11px 9px 9px 15px;
+          background: rgba(255, 255, 255, 0.72);
         }
 
-        .module-card:hover .module-book__cover {
-          animation-duration: 1.4s;
-        }
-
+        .module-card:hover .module-book__cover,
         .module-card:hover .module-book__page--one {
-          animation-duration: 1.4s;
+          animation-duration: 0.55s;
         }
 
         .module-calculator {
           position: relative;
-          width: 54px;
-          height: 62px;
-          border-radius: 14px;
-          border: 1px solid rgba(155, 106, 32, 0.28);
-          background: linear-gradient(145deg, rgba(255, 255, 255, 0.88), rgba(240, 185, 74, 0.38));
-          box-shadow: 0 16px 30px rgba(155, 106, 32, 0.16);
-          animation: calculatorTap 2.6s ease-in-out infinite;
+          width: 70px;
+          height: 82px;
+          border-radius: 16px;
+          border: 1px solid rgba(155, 106, 32, 0.32);
+          background: linear-gradient(145deg, rgba(255, 255, 255, 0.92), rgba(240, 185, 74, 0.5));
+          box-shadow: 0 18px 34px rgba(155, 106, 32, 0.2);
+          animation: calculatorTap 0.9s ease-in-out infinite;
         }
 
         .module-calculator__screen {
           position: absolute;
-          left: 9px;
-          right: 9px;
-          top: 9px;
-          height: 13px;
-          border-radius: 5px;
-          background: rgba(23, 29, 31, 0.72);
-          animation: calculatorScreen 2.6s ease-in-out infinite;
+          left: 11px;
+          right: 11px;
+          top: 11px;
+          height: 18px;
+          border-radius: 6px;
+          background: rgba(23, 29, 31, 0.76);
+          animation: calculatorScreen 0.9s ease-in-out infinite;
         }
 
         .module-calculator__keys {
           position: absolute;
-          left: 10px;
-          right: 10px;
-          top: 31px;
-          height: 22px;
+          left: 13px;
+          right: 13px;
+          top: 40px;
+          height: 30px;
           background:
-            radial-gradient(circle, #9b6a20 0 2px, transparent 2.5px) 0 0 / 12px 11px;
+            radial-gradient(circle, #9b6a20 0 3px, transparent 3.5px) 0 0 / 15px 14px;
         }
 
         .module-card:hover .module-calculator,
         .module-card:hover .module-calculator__screen {
-          animation-duration: 1.1s;
+          animation-duration: 0.42s;
         }
 
         .module-chef {
           position: relative;
-          width: 58px;
-          height: 58px;
+          width: 74px;
+          height: 72px;
           transform-origin: center;
-          animation: moduleChefRun 760ms ease-in-out infinite;
+          animation: moduleChefRun 0.42s ease-in-out infinite;
+          filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.14));
         }
 
         .module-chef__hat {
           position: absolute;
-          left: 17px;
+          left: 22px;
           top: 0;
-          width: 24px;
-          height: 16px;
-          border-radius: 999px 999px 7px 7px;
+          width: 30px;
+          height: 20px;
+          border-radius: 999px 999px 8px 8px;
           background: #fff;
           box-shadow:
-            -9px 6px 0 #fff,
-            9px 6px 0 #fff;
+            -12px 7px 0 #fff,
+            12px 7px 0 #fff;
         }
 
         .module-chef__head {
           position: absolute;
-          left: 18px;
-          top: 18px;
-          width: 22px;
-          height: 22px;
+          left: 23px;
+          top: 23px;
+          width: 26px;
+          height: 26px;
           border-radius: 999px;
           background: #d8a169;
         }
 
         .module-chef__body {
           position: absolute;
-          left: 15px;
-          top: 38px;
-          width: 28px;
-          height: 18px;
-          border-radius: 12px 12px 8px 8px;
+          left: 19px;
+          top: 48px;
+          width: 34px;
+          height: 22px;
+          border-radius: 13px 13px 9px 9px;
           background: #171d1f;
         }
 
         .module-chef__leg {
           position: absolute;
-          top: 54px;
-          width: 20px;
-          height: 4px;
+          top: 68px;
+          width: 25px;
+          height: 5px;
           border-radius: 999px;
           background: #171d1f;
           transform-origin: 2px 2px;
         }
 
         .module-chef__leg--one {
-          left: 31px;
-          animation: chefLimbOne 360ms ease-in-out infinite;
+          left: 39px;
+          animation: chefLimbOne 0.22s ease-in-out infinite;
         }
 
         .module-chef__leg--two {
-          left: 9px;
-          animation: chefLimbTwo 360ms ease-in-out infinite;
+          left: 10px;
+          animation: chefLimbTwo 0.22s ease-in-out infinite;
         }
 
         .module-card:hover .module-chef {
-          animation-duration: 420ms;
+          animation-duration: 0.24s;
         }
 
         .module-card:hover .module-chef__leg--one,
         .module-card:hover .module-chef__leg--two {
-          animation-duration: 260ms;
+          animation-duration: 0.14s;
         }
 
         .dash-board-grid {
@@ -1348,17 +1323,26 @@ export default function RecipeDashboardPage() {
           font-size: 12px;
         }
 
-        @keyframes actionSweepIdle {
+        @keyframes buttonPulse {
           0%,
-          62% {
+          100% {
+            transform: translateY(0) scale(1);
+          }
+          50% {
+            transform: translateY(-2px) scale(1.018);
+          }
+        }
+
+        @keyframes actionSweepIdle {
+          0% {
             transform: translateX(0) rotate(12deg);
             opacity: 0;
           }
-          74% {
-            opacity: 0.42;
+          24% {
+            opacity: 0.6;
           }
           100% {
-            transform: translateX(440%) rotate(12deg);
+            transform: translateX(450%) rotate(12deg);
             opacity: 0;
           }
         }
@@ -1368,7 +1352,7 @@ export default function RecipeDashboardPage() {
             transform: translateX(0) rotate(12deg);
           }
           to {
-            transform: translateX(440%) rotate(12deg);
+            transform: translateX(450%) rotate(12deg);
           }
         }
 
@@ -1378,27 +1362,27 @@ export default function RecipeDashboardPage() {
             transform: scaleX(-1) translateX(0) translateY(0);
           }
           50% {
-            transform: scaleX(-1) translateX(-5px) translateY(-2px);
+            transform: scaleX(-1) translateX(-8px) translateY(-3px);
           }
         }
 
         @keyframes chefLimbOne {
           0%,
           100% {
-            transform: rotate(36deg);
+            transform: rotate(46deg);
           }
           50% {
-            transform: rotate(-38deg);
+            transform: rotate(-48deg);
           }
         }
 
         @keyframes chefLimbTwo {
           0%,
           100% {
-            transform: rotate(-38deg);
+            transform: rotate(-48deg);
           }
           50% {
-            transform: rotate(36deg);
+            transform: rotate(46deg);
           }
         }
 
@@ -1417,10 +1401,10 @@ export default function RecipeDashboardPage() {
         @keyframes chefBookBounce {
           0%,
           100% {
-            transform: translateY(0) rotate(0deg);
+            transform: translateY(0) rotate(0deg) scale(1);
           }
           50% {
-            transform: translateY(-3px) rotate(-2deg);
+            transform: translateY(-5px) rotate(-4deg) scale(1.08);
           }
         }
 
@@ -1430,37 +1414,37 @@ export default function RecipeDashboardPage() {
             transform: translateY(0);
           }
           50% {
-            transform: translateY(-3px);
+            transform: translateY(-5px);
+          }
+        }
+
+        @keyframes moduleCardPulse {
+          0%,
+          100% {
+            transform: translateY(0) scale(1);
+          }
+          50% {
+            transform: translateY(-4px) scale(1.01);
           }
         }
 
         @keyframes moduleGlowSpin {
           to {
-            transform: rotate(360deg) scale(1.02);
+            transform: rotate(360deg) scale(1.08);
           }
         }
 
         @keyframes moduleSweepIdle {
-          0%,
-          68% {
+          0% {
             transform: translateX(0) rotate(12deg);
             opacity: 0;
           }
-          80% {
-            opacity: 0.36;
+          20% {
+            opacity: 0.6;
           }
           100% {
-            transform: translateX(420%) rotate(12deg);
+            transform: translateX(430%) rotate(12deg);
             opacity: 0;
-          }
-        }
-
-        @keyframes moduleSweep {
-          from {
-            transform: translateX(0) rotate(12deg);
-          }
-          to {
-            transform: translateX(420%) rotate(12deg);
           }
         }
 
@@ -1470,7 +1454,7 @@ export default function RecipeDashboardPage() {
             transform: rotateY(0deg);
           }
           50% {
-            transform: rotateY(-42deg);
+            transform: rotateY(-62deg);
           }
         }
 
@@ -1480,20 +1464,20 @@ export default function RecipeDashboardPage() {
             transform: rotateY(0deg);
           }
           50% {
-            transform: rotateY(-24deg);
+            transform: rotateY(-42deg);
           }
         }
 
         @keyframes calculatorTap {
           0%,
           100% {
-            transform: translateY(0) rotate(0deg);
+            transform: translateY(0) rotate(0deg) scale(1);
           }
           35% {
-            transform: translateY(-3px) rotate(-2deg);
+            transform: translateY(-6px) rotate(-4deg) scale(1.05);
           }
           70% {
-            transform: translateY(1px) rotate(1deg);
+            transform: translateY(2px) rotate(3deg) scale(0.98);
           }
         }
 
@@ -1504,7 +1488,7 @@ export default function RecipeDashboardPage() {
           }
           50% {
             opacity: 1;
-            box-shadow: 0 0 16px rgba(255, 200, 90, 0.72);
+            box-shadow: 0 0 24px rgba(255, 200, 90, 0.92);
           }
         }
 
@@ -1514,7 +1498,7 @@ export default function RecipeDashboardPage() {
             transform: translateX(0) translateY(0);
           }
           50% {
-            transform: translateX(4px) translateY(-3px);
+            transform: translateX(10px) translateY(-5px);
           }
         }
 
