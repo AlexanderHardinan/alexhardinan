@@ -24,7 +24,6 @@ type Category = {
 };
 
 const STORAGE_KEY = 'myrecipebook:categories:v1';
-const ACCESS_SESSION_KEY = 'myrecipebook:access-granted:v1';
 
 function uid() {
   return Math.random().toString(36).slice(2, 10);
@@ -149,12 +148,6 @@ export default function MyRecipeBook() {
   const correctPassword = 'TH9999';
 
   useEffect(() => {
-    if (sessionStorage.getItem(ACCESS_SESSION_KEY) === 'true') {
-      setAccessGranted(true);
-    }
-  }, []);
-
-  useEffect(() => {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return;
 
@@ -233,25 +226,13 @@ export default function MyRecipeBook() {
 
   function handleAccess() {
     if (password.trim() === correctPassword) {
-      sessionStorage.setItem(ACCESS_SESSION_KEY, 'true');
       setAccessGranted(true);
     } else {
       alert('Incorrect password. Please try again.');
     }
   }
 
-  function lockDashboard() {
-    sessionStorage.removeItem('myrecipebook:access-granted:v1');
-    sessionStorage.removeItem('myrecipebook:access');
-    sessionStorage.removeItem('recipebook-unlocked');
-    sessionStorage.removeItem('myrecipebook:unlocked-categories:v1');
 
-    setAccessGranted(false);
-    setPassword('');
-    setActiveCategoryId(null);
-    setUnlockedCategoryIds([]);
-    window.location.href = '/myrecipebook';
-  }
 
   function openCategory(category: Category) {
     if (!cleanPassword(category.password) || unlockedCategoryIds.includes(category.id)) {
@@ -562,9 +543,6 @@ export default function MyRecipeBook() {
               <>
                 <button type="button" className="btn" onClick={addCategory}>
                   Add Category
-                </button>
-                <button type="button" className="btn btn-ghost" onClick={lockDashboard}>
-                  Lock Dashboard
                 </button>
               </>
             )}
