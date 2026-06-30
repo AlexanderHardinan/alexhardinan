@@ -1107,10 +1107,6 @@ export default function RecipesPage() {
             </tbody>
           </table>
         </div>
-
-        <div className="recipe-note-panel">
-          <strong>Costing rule:</strong> Recipe Card stays cost-free. Recipe Costing uses linked raw material unit costs and computes quantity with waste allowance.
-        </div>
       </section>
 
       <section className="recipes-form-card">
@@ -1519,21 +1515,6 @@ export default function RecipesPage() {
           color: rgba(23, 29, 31, 0.58);
           font-size: 12px;
           line-height: 1.4;
-        }
-
-        .recipe-note-panel {
-          margin-top: 14px;
-          padding: 14px 16px;
-          border-radius: 18px;
-          border: 1px solid rgba(214, 161, 58, 0.16);
-          background: rgba(255, 255, 255, 0.72);
-          color: rgba(23, 29, 31, 0.68);
-          font-size: 13.5px;
-          line-height: 1.55;
-        }
-
-        .recipe-note-panel strong {
-          color: #171d1f;
         }
 
         .recipes-table-wrap {
