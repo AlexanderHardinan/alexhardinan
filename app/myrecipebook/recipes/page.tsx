@@ -1,7 +1,6 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { ChangeEvent, useEffect, useMemo, useState } from 'react';
 
 type BaseUom = 'gm' | 'ml' | 'pc';
@@ -243,7 +242,6 @@ async function compressImage(file: File): Promise<string> {
 }
 
 export default function RecipesPage() {
-  const router = useRouter();
   const [rawMaterials, setRawMaterials] = useState<RawMaterial[]>([]);
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [draft, setDraft] = useState<Recipe>(emptyRecipe());
@@ -848,9 +846,9 @@ export default function RecipesPage() {
         </div>
 
         <div className="recipes-hero-actions">
-          <button type="button" className="recipes-link" onClick={() => router.back()}>
-            Back
-          </button>
+          <Link href="/myrecipebook" className="recipes-link">
+            Dashboard
+          </Link>
           <Link href="/myrecipebook/raw-materials" className="recipes-link">
             Raw Materials
           </Link>
