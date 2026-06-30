@@ -198,21 +198,48 @@ async function compressImage(file: File): Promise<string> {
     img.src = dataUrl;
   });
 
-  const maxWidth = 1400;
-  const maxHeight = 1000;
-  const ratio = Math.min(maxWidth / image.width, maxHeight / image.height, 1);
-  const width = Math.max(1, Math.round(image.width * ratio));
-  const height = Math.max(1, Math.round(image.height * ratio));
+  const targetWidth = 1200;
+  const targetHeight = 630;
+  const targetRatio = targetWidth / targetHeight;
+  const sourceRatio = image.width / image.height;
+
+  let sourceWidth = image.width;
+  let sourceHeight = image.height;
+  let sourceX = 0;
+  let sourceY = 0;
+
+  if (sourceRatio > targetRatio) {
+    sourceWidth = image.height * targetRatio;
+    sourceX = (image.width - sourceWidth) / 2;
+  } else if (sourceRatio < targetRatio) {
+    sourceHeight = image.width / targetRatio;
+    sourceY = (image.height - sourceHeight) / 2;
+  }
 
   const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
+  canvas.width = targetWidth;
+  canvas.height = targetHeight;
 
   const context = canvas.getContext('2d');
   if (!context) return dataUrl;
 
-  context.drawImage(image, 0, 0, width, height);
-  return canvas.toDataURL('image/jpeg', 0.76);
+  context.fillStyle = '#ffffff';
+  context.fillRect(0, 0, targetWidth, targetHeight);
+  context.imageSmoothingEnabled = true;
+  context.imageSmoothingQuality = 'high';
+  context.drawImage(
+    image,
+    sourceX,
+    sourceY,
+    sourceWidth,
+    sourceHeight,
+    0,
+    0,
+    targetWidth,
+    targetHeight,
+  );
+
+  return canvas.toDataURL('image/jpeg', 0.82);
 }
 
 export default function RecipesPage() {
@@ -337,7 +364,7 @@ export default function RecipesPage() {
         updatedAt: Date.now(),
       }));
 
-      setImageStatus('Image uploaded and compressed.');
+      setImageStatus('Image uploaded, compressed, and resized to 1200 × 630 px.');
     } catch {
       alert('Image upload failed. Please try another image.');
       setImageStatus('');
@@ -627,7 +654,8 @@ export default function RecipesPage() {
 
             .recipe-image {
               width: 100%;
-              max-height: 260px;
+              aspect-ratio: 1200 / 630;
+              height: auto;
               object-fit: cover;
               border-radius: 14px;
               border: 1px solid #ddd;
@@ -1405,7 +1433,8 @@ export default function RecipesPage() {
         }
 
         .recipe-image-preview {
-          min-height: 220px;
+          width: 100%;
+          aspect-ratio: 1200 / 630;
           display: grid;
           place-items: center;
           overflow: hidden;
@@ -1417,7 +1446,6 @@ export default function RecipesPage() {
         .recipe-image-preview img {
           width: 100%;
           height: 100%;
-          max-height: 320px;
           object-fit: cover;
           display: block;
         }
