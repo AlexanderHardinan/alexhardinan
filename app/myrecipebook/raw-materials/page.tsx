@@ -1,7 +1,7 @@
 'use client';
 
-import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
 
 type BaseUom = 'gm' | 'ml' | 'pc';
 type PurchaseUom = 'kg' | 'gm' | 'l' | 'ml' | 'bottle' | 'case' | 'box' | 'pack' | 'pc';
@@ -48,6 +48,15 @@ function calculateUnitCost(purchasePrice: number, conversionQty: number) {
   return purchasePrice / conversionQty;
 }
 
+function escapeHtml(input: string) {
+  return input
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#039;');
+}
+
 function emptyMaterial(): RawMaterial {
   return {
     id: uid(),
@@ -59,9 +68,9 @@ function emptyMaterial(): RawMaterial {
     supplierContact: '',
     sku: '',
     purchaseUom: 'kg',
-    purchaseQty: 1,
+    purchaseQty: 0,
     purchasePrice: 0,
-    conversionQty: 1000,
+    conversionQty: 0,
     baseUom: 'gm',
     unitCost: 0,
     status: 'Active',
@@ -71,6 +80,7 @@ function emptyMaterial(): RawMaterial {
 }
 
 export default function RawMaterialsPage() {
+  const router = useRouter();
   const [materials, setMaterials] = useState<RawMaterial[]>([]);
   const [draft, setDraft] = useState<RawMaterial>(emptyMaterial());
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -181,7 +191,7 @@ export default function RawMaterialsPage() {
       supplierContact: draft.supplierContact.trim(),
       sku: draft.sku.trim(),
       notes: draft.notes.trim(),
-      purchaseQty: Number(draft.purchaseQty) || 1,
+      purchaseQty: Number(draft.purchaseQty) || 0,
       purchasePrice: Number(draft.purchasePrice) || 0,
       conversionQty: Number(draft.conversionQty) || 0,
       unitCost: calculateUnitCost(Number(draft.purchasePrice) || 0, Number(draft.conversionQty) || 0),
@@ -228,6 +238,172 @@ export default function RawMaterialsPage() {
     if (editingId === id) resetForm();
   }
 
+  function exportPdf() {
+    const rows = filteredMaterials
+      .map(
+        (item) => `
+          <tr>
+            <td>
+              <strong>${escapeHtml(item.name)}</strong><br />
+              <small>${escapeHtml(item.code)}</small>
+            </td>
+            <td>${escapeHtml(item.category || '—')}</td>
+            <td>
+              ${escapeHtml(item.supplier || '—')}<br />
+              <small>${escapeHtml(item.brand || item.sku || '—')}</small>
+            </td>
+            <td>${item.purchaseQty} ${item.purchaseUom}</td>
+            <td>${money(item.purchasePrice)}</td>
+            <td>${item.conversionQty} ${item.baseUom}</td>
+            <td>${money(item.unitCost)} / ${item.baseUom}</td>
+            <td>${item.status}</td>
+          </tr>
+        `,
+      )
+      .join('');
+
+    const html = `
+      <!doctype html>
+      <html>
+        <head>
+          <title>Raw Materials Masterlist</title>
+          <style>
+            @page {
+              size: A4 landscape;
+              margin: 16mm;
+            }
+
+            body {
+              font-family: Arial, Helvetica, sans-serif;
+              color: #171d1f;
+              margin: 0;
+              padding: 0;
+            }
+
+            header {
+              border-bottom: 3px solid #d6a13a;
+              padding-bottom: 14px;
+              margin-bottom: 18px;
+            }
+
+            .eyebrow {
+              color: #9b6a20;
+              font-size: 11px;
+              font-weight: 800;
+              letter-spacing: 0.16em;
+              text-transform: uppercase;
+              margin: 0 0 6px;
+            }
+
+            h1 {
+              margin: 0;
+              font-size: 30px;
+              letter-spacing: -0.04em;
+            }
+
+            .meta {
+              margin-top: 8px;
+              color: #555;
+              font-size: 12px;
+            }
+
+            table {
+              width: 100%;
+              border-collapse: collapse;
+              margin-top: 12px;
+            }
+
+            th {
+              background: #f7efe1;
+              color: #171d1f;
+              font-size: 10px;
+              text-transform: uppercase;
+              letter-spacing: 0.08em;
+            }
+
+            th,
+            td {
+              border: 1px solid #ddd;
+              padding: 9px;
+              text-align: left;
+              vertical-align: top;
+              font-size: 11px;
+            }
+
+            td strong {
+              font-size: 12px;
+            }
+
+            small {
+              color: #666;
+              font-size: 10px;
+            }
+
+            footer {
+              position: fixed;
+              left: 0;
+              right: 0;
+              bottom: 0;
+              border-top: 1px solid #ddd;
+              padding-top: 8px;
+              color: #555;
+              font-size: 10px;
+              display: flex;
+              justify-content: space-between;
+              gap: 12px;
+            }
+          </style>
+        </head>
+        <body>
+          <header>
+            <p class="eyebrow">Recipe System</p>
+            <h1>Raw Materials Masterlist</h1>
+            <div class="meta">
+              Generated by Chef Alex · ${new Date().toLocaleDateString('en-PH')} · ${filteredMaterials.length} item(s)
+            </div>
+          </header>
+
+          <table>
+            <thead>
+              <tr>
+                <th>Product</th>
+                <th>Category</th>
+                <th>Supplier</th>
+                <th>Purchase Qty</th>
+                <th>Purchase Price</th>
+                <th>Conversion</th>
+                <th>Unit Cost</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${
+                rows ||
+                `<tr><td colspan="8" style="text-align:center;">No raw materials available.</td></tr>`
+              }
+            </tbody>
+          </table>
+
+          <footer>
+            <span>Copyright © Chef Alex. Unauthorized duplication or distribution is prohibited.</span>
+            <span>Raw Materials Masterlist</span>
+          </footer>
+
+          <script>
+            window.print();
+          </script>
+        </body>
+      </html>
+    `;
+
+    const printWindow = window.open('', '_blank', 'width=1200,height=900');
+    if (!printWindow) return;
+
+    printWindow.document.open();
+    printWindow.document.write(html);
+    printWindow.document.close();
+  }
+
   return (
     <main className="raw-page">
       <section className="raw-hero">
@@ -238,9 +414,12 @@ export default function RawMaterialsPage() {
         </div>
 
         <div className="raw-hero-actions">
-          <Link href="/myrecipebook" className="raw-link">
+          <button type="button" className="raw-link" onClick={() => router.back()}>
             Back
-          </Link>
+          </button>
+          <button type="button" className="raw-link" onClick={exportPdf}>
+            Export PDF
+          </button>
           <button type="button" className="raw-primary" onClick={resetForm}>
             New Product
           </button>
