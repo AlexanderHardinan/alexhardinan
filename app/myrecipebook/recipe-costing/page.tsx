@@ -1,9 +1,29 @@
-'use client';
+"use client";
 
-import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
+import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
 
-type BaseUom = 'gm' | 'ml' | 'pc';
+type BaseUom = "gm" | "ml" | "pc";
+
+type RawMaterial = {
+  id: string;
+  code: string;
+  name: string;
+  category: string;
+  brand: string;
+  supplier: string;
+  supplierContact: string;
+  sku: string;
+  purchaseUom: string;
+  purchaseQty: number;
+  purchasePrice: number;
+  conversionQty: number;
+  baseUom: BaseUom;
+  unitCost: number;
+  status: "Active" | "Inactive";
+  notes: string;
+  updatedAt: number;
+};
 
 type RecipeIngredient = {
   id: string;
@@ -13,9 +33,10 @@ type RecipeIngredient = {
   category: string;
   supplier: string;
   baseUom: BaseUom;
-  unitCost: number;
+  unitCost?: number;
   qtyUsed: number;
-  lineCost: number;
+  wastePercent?: number;
+  lineCost?: number;
 };
 
 type Recipe = {
@@ -38,7 +59,7 @@ type Recipe = {
   createdBy: string;
   level: string;
   equipmentNeeded: string;
-  status: 'Draft' | 'Active' | 'Archived';
+  status: "Draft" | "Active" | "Archived";
   ingredients: RecipeIngredient[];
   preparation: string;
   cookingProcedure: string;
@@ -54,44 +75,107 @@ type CostingRecord = {
   updatedAt: number;
 };
 
-const RECIPE_STORAGE_KEY = 'myrecipebook:recipes:v1';
-const COSTING_STORAGE_KEY = 'myrecipebook:costing:v1';
+const RAW_STORAGE_KEY = "myrecipebook:raw-materials:v1";
+const RECIPE_STORAGE_KEY = "myrecipebook:recipes:v1";
+const COSTING_STORAGE_KEY = "myrecipebook:costing:v1";
 
 function money(value: number) {
-  return `₱${value.toLocaleString('en-PH', {
+  return `₱${value.toLocaleString("en-PH", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })}`;
 }
 
 function percent(value: number) {
-  return `${value.toLocaleString('en-PH', {
+  return `${value.toLocaleString("en-PH", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })}%`;
 }
 
-function safeNumber(value: number) {
-  if (!Number.isFinite(value)) return 0;
-  return value;
+function safeNumber(value: unknown) {
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) return 0;
+  return parsed;
 }
 
-function recipeTotalCost(recipe: Recipe) {
-  return recipe.ingredients.reduce((sum, item) => sum + safeNumber(item.lineCost), 0);
+function escapeHtml(input: string) {
+  return input
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#039;");
 }
 
-function recipeCostPerPortion(recipe: Recipe) {
+function getMaterial(ingredient: RecipeIngredient, materials: RawMaterial[]) {
+  return (
+    materials.find((material) => material.id === ingredient.rawMaterialId) ||
+    null
+  );
+}
+
+function getLiveUnitCost(
+  ingredient: RecipeIngredient,
+  materials: RawMaterial[],
+) {
+  const material = getMaterial(ingredient, materials);
+  return safeNumber(material?.unitCost ?? ingredient.unitCost ?? 0);
+}
+
+function getLiveBaseUom(
+  ingredient: RecipeIngredient,
+  materials: RawMaterial[],
+) {
+  const material = getMaterial(ingredient, materials);
+  return material?.baseUom ?? ingredient.baseUom;
+}
+
+function getEffectiveQty(ingredient: RecipeIngredient) {
+  const qtyUsed = safeNumber(ingredient.qtyUsed);
+  const wastePercent = safeNumber(ingredient.wastePercent ?? 0);
+  return qtyUsed + qtyUsed * (wastePercent / 100);
+}
+
+function getIngredientLineCost(
+  ingredient: RecipeIngredient,
+  materials: RawMaterial[],
+) {
+  return getEffectiveQty(ingredient) * getLiveUnitCost(ingredient, materials);
+}
+
+function recipeTotalCost(recipe: Recipe, materials: RawMaterial[]) {
+  return recipe.ingredients.reduce(
+    (sum, item) => sum + getIngredientLineCost(item, materials),
+    0,
+  );
+}
+
+function recipeCostPerPortion(recipe: Recipe, materials: RawMaterial[]) {
   const portions = Number(recipe.portionYield) || 1;
-  return recipeTotalCost(recipe) / portions;
+  return recipeTotalCost(recipe, materials) / portions;
 }
 
 export default function RecipeCostingPage() {
+  const [rawMaterials, setRawMaterials] = useState<RawMaterial[]>([]);
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [costingRecords, setCostingRecords] = useState<CostingRecord[]>([]);
-  const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'All' | Recipe['status']>('All');
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"All" | Recipe["status"]>(
+    "All",
+  );
 
   useEffect(() => {
+    const rawMaterialsData = localStorage.getItem(RAW_STORAGE_KEY);
+    if (rawMaterialsData) {
+      try {
+        const parsed: RawMaterial[] = JSON.parse(rawMaterialsData);
+        if (Array.isArray(parsed)) setRawMaterials(parsed);
+      } catch {
+        setRawMaterials([]);
+      }
+    }
+
     const rawRecipes = localStorage.getItem(RECIPE_STORAGE_KEY);
     if (rawRecipes) {
       try {
@@ -121,7 +205,8 @@ export default function RecipeCostingPage() {
     const q = search.trim().toLowerCase();
 
     return recipes.filter((recipe) => {
-      const statusMatch = statusFilter === 'All' || recipe.status === statusFilter;
+      const statusMatch =
+        statusFilter === "All" || recipe.status === statusFilter;
       const searchMatch =
         !q ||
         [
@@ -131,9 +216,9 @@ export default function RecipeCostingPage() {
           recipe.cuisine,
           recipe.status,
           recipe.createdBy,
-          recipe.ingredients.map((item) => item.name).join(' '),
+          recipe.ingredients.map((item) => item.name).join(" "),
         ]
-          .join(' ')
+          .join(" ")
           .toLowerCase()
           .includes(q);
 
@@ -142,17 +227,26 @@ export default function RecipeCostingPage() {
   }, [recipes, search, statusFilter]);
 
   const totalRecipeValue = useMemo(
-    () => recipes.reduce((sum, recipe) => sum + recipeTotalCost(recipe), 0),
-    [recipes],
+    () =>
+      recipes.reduce(
+        (sum, recipe) => sum + recipeTotalCost(recipe, rawMaterials),
+        0,
+      ),
+    [recipes, rawMaterials],
   );
 
   const averageCostPerPortion = useMemo(() => {
     if (!recipes.length) return 0;
-    return recipes.reduce((sum, recipe) => sum + recipeCostPerPortion(recipe), 0) / recipes.length;
-  }, [recipes]);
+    return (
+      recipes.reduce(
+        (sum, recipe) => sum + recipeCostPerPortion(recipe, rawMaterials),
+        0,
+      ) / recipes.length
+    );
+  }, [recipes, rawMaterials]);
 
   const activeRecipes = useMemo(
-    () => recipes.filter((recipe) => recipe.status === 'Active').length,
+    () => recipes.filter((recipe) => recipe.status === "Active").length,
     [recipes],
   );
 
@@ -167,7 +261,11 @@ export default function RecipeCostingPage() {
     );
   }
 
-  function updateCosting(recipeId: string, key: 'markupPercent' | 'manualSellingPrice', value: number) {
+  function updateCosting(
+    recipeId: string,
+    key: "markupPercent" | "manualSellingPrice",
+    value: number,
+  ) {
     setCostingRecords((prev) => {
       const existing = prev.find((record) => record.recipeId === recipeId);
       const nextValue = Number(value) || 0;
@@ -188,8 +286,8 @@ export default function RecipeCostingPage() {
         ...prev,
         {
           recipeId,
-          markupPercent: key === 'markupPercent' ? nextValue : 30,
-          manualSellingPrice: key === 'manualSellingPrice' ? nextValue : 0,
+          markupPercent: key === "markupPercent" ? nextValue : 30,
+          manualSellingPrice: key === "manualSellingPrice" ? nextValue : 0,
           updatedAt: Date.now(),
         },
       ];
@@ -198,96 +296,81 @@ export default function RecipeCostingPage() {
 
   function printCosting(recipe: Recipe) {
     const record = getCostingRecord(recipe.id);
-    const totalCost = recipeTotalCost(recipe);
-    const portionCost = recipeCostPerPortion(recipe);
-    const suggestedSellingPrice = portionCost + portionCost * (record.markupPercent / 100);
-    const sellingPrice = record.manualSellingPrice > 0 ? record.manualSellingPrice : suggestedSellingPrice;
-    const costPercent = sellingPrice > 0 ? (portionCost / sellingPrice) * 100 : 0;
+    const totalCost = recipeTotalCost(recipe, rawMaterials);
+    const portionCost = recipeCostPerPortion(recipe, rawMaterials);
+    const suggestedSellingPrice =
+      portionCost + portionCost * (record.markupPercent / 100);
+    const sellingPrice =
+      record.manualSellingPrice > 0
+        ? record.manualSellingPrice
+        : suggestedSellingPrice;
+    const costPercent =
+      sellingPrice > 0 ? (portionCost / sellingPrice) * 100 : 0;
     const grossProfit = sellingPrice - portionCost;
-    const grossMargin = sellingPrice > 0 ? (grossProfit / sellingPrice) * 100 : 0;
+    const grossMargin =
+      sellingPrice > 0 ? (grossProfit / sellingPrice) * 100 : 0;
 
     const rows = recipe.ingredients
-      .map(
-        (item) => `
+      .map((item) => {
+        const material = getMaterial(item, rawMaterials);
+        const baseUom = getLiveBaseUom(item, rawMaterials);
+        const unitCost = getLiveUnitCost(item, rawMaterials);
+        const qtyUsed = safeNumber(item.qtyUsed);
+        const wastePercent = safeNumber(item.wastePercent ?? 0);
+        const effectiveQty = getEffectiveQty(item);
+        const lineCost = getIngredientLineCost(item, rawMaterials);
+
+        return `
           <tr>
-            <td>${item.name}</td>
-            <td>${item.qtyUsed} ${item.baseUom}</td>
-            <td>${money(item.unitCost)}</td>
-            <td>${money(item.lineCost)}</td>
+            <td>
+              ${escapeHtml(material?.name ?? item.name)}<br />
+              <small>${escapeHtml(material?.code ?? item.code)}</small>
+            </td>
+            <td>${qtyUsed.toLocaleString("en-PH")} ${baseUom}</td>
+            <td>${percent(wastePercent)}</td>
+            <td>${effectiveQty.toLocaleString("en-PH")} ${baseUom}</td>
+            <td>${money(unitCost)}</td>
+            <td>${money(lineCost)}</td>
           </tr>
-        `,
-      )
-      .join('');
+        `;
+      })
+      .join("");
 
     const html = `
       <!doctype html>
       <html>
         <head>
-          <title>${recipe.name} Costing</title>
+          <title>${escapeHtml(recipe.name)} Costing</title>
           <style>
+            @page { size: A4 landscape; margin: 16mm; }
             body {
               font-family: Arial, sans-serif;
               color: #111;
-              padding: 32px;
+              padding: 0;
+              margin: 0;
             }
             header {
               border-bottom: 2px solid #d6a13a;
               padding-bottom: 16px;
               margin-bottom: 24px;
             }
-            h1 {
-              margin: 0;
-              font-size: 30px;
-            }
-            .meta {
-              margin-top: 8px;
-              color: #555;
-              font-size: 13px;
-            }
-            table {
-              width: 100%;
-              border-collapse: collapse;
-              margin-top: 18px;
-            }
-            th, td {
-              border: 1px solid #ddd;
-              padding: 10px;
-              text-align: left;
-              font-size: 13px;
-            }
-            th {
-              background: #f7efe1;
-            }
-            .summary {
-              display: grid;
-              grid-template-columns: repeat(2, 1fr);
-              gap: 10px;
-              margin-top: 20px;
-            }
-            .box {
-              border: 1px solid #ddd;
-              padding: 12px;
-              background: #fafafa;
-            }
-            .box strong {
-              display: block;
-              margin-top: 5px;
-              font-size: 18px;
-            }
-            footer {
-              margin-top: 36px;
-              padding-top: 14px;
-              border-top: 1px solid #ddd;
-              font-size: 11px;
-              color: #555;
-            }
+            h1 { margin: 0; font-size: 30px; }
+            .meta { margin-top: 8px; color: #555; font-size: 13px; }
+            table { width: 100%; border-collapse: collapse; margin-top: 18px; }
+            th, td { border: 1px solid #ddd; padding: 10px; text-align: left; font-size: 12px; vertical-align: top; }
+            th { background: #f7efe1; }
+            small { color: #666; font-size: 10px; }
+            .summary { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 20px; }
+            .box { border: 1px solid #ddd; padding: 12px; background: #fafafa; }
+            .box strong { display: block; margin-top: 5px; font-size: 18px; }
+            footer { margin-top: 36px; padding-top: 14px; border-top: 1px solid #ddd; font-size: 11px; color: #555; }
           </style>
         </head>
         <body>
           <header>
-            <h1>${recipe.name}</h1>
+            <h1>${escapeHtml(recipe.name)}</h1>
             <div class="meta">
-              Recipe Code: ${recipe.code} | Course: ${recipe.courseCategory} | Created By: ${recipe.createdBy}
+              Recipe Code: ${escapeHtml(recipe.code)} | Course: ${escapeHtml(recipe.courseCategory)} | Created By: ${escapeHtml(recipe.createdBy)}
             </div>
           </header>
 
@@ -297,7 +380,9 @@ export default function RecipeCostingPage() {
             <thead>
               <tr>
                 <th>Ingredient</th>
-                <th>Quantity</th>
+                <th>Recipe Qty</th>
+                <th>Waste %</th>
+                <th>Costing Qty</th>
                 <th>Unit Cost</th>
                 <th>Line Cost</th>
               </tr>
@@ -320,14 +405,12 @@ export default function RecipeCostingPage() {
             Copyright © Chef Alex. Unauthorized duplication, reproduction, or distribution of this recipe and costing document is strictly prohibited.
           </footer>
 
-          <script>
-            window.print();
-          </script>
+          <script>window.print();</script>
         </body>
       </html>
     `;
 
-    const printWindow = window.open('', '_blank', 'width=1100,height=900');
+    const printWindow = window.open("", "_blank", "width=1200,height=900");
     if (!printWindow) return;
 
     printWindow.document.open();
@@ -341,7 +424,10 @@ export default function RecipeCostingPage() {
         <div>
           <p className="costing-eyebrow">Recipe System</p>
           <h1>Recipe Costing</h1>
-          <p>Recipe cost, portion cost, markup, selling price, food cost percentage, and profit analysis.</p>
+          <p>
+            Recipe cost, portion cost, markup, selling price, food cost
+            percentage, and profit analysis.
+          </p>
         </div>
 
         <div className="costing-hero-actions">
@@ -393,7 +479,9 @@ export default function RecipeCostingPage() {
 
             <select
               value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value as typeof statusFilter)}
+              onChange={(e) =>
+                setStatusFilter(e.target.value as typeof statusFilter)
+              }
             >
               <option value="All">All Status</option>
               <option value="Draft">Draft</option>
@@ -425,14 +513,19 @@ export default function RecipeCostingPage() {
             <tbody>
               {filteredRecipes.map((recipe) => {
                 const record = getCostingRecord(recipe.id);
-                const totalCost = recipeTotalCost(recipe);
-                const portionCost = recipeCostPerPortion(recipe);
-                const suggestedSellingPrice = portionCost + portionCost * (record.markupPercent / 100);
+                const totalCost = recipeTotalCost(recipe, rawMaterials);
+                const portionCost = recipeCostPerPortion(recipe, rawMaterials);
+                const suggestedSellingPrice =
+                  portionCost + portionCost * (record.markupPercent / 100);
                 const sellingPrice =
-                  record.manualSellingPrice > 0 ? record.manualSellingPrice : suggestedSellingPrice;
-                const costPercent = sellingPrice > 0 ? (portionCost / sellingPrice) * 100 : 0;
+                  record.manualSellingPrice > 0
+                    ? record.manualSellingPrice
+                    : suggestedSellingPrice;
+                const costPercent =
+                  sellingPrice > 0 ? (portionCost / sellingPrice) * 100 : 0;
                 const grossProfit = sellingPrice - portionCost;
-                const grossMargin = sellingPrice > 0 ? (grossProfit / sellingPrice) * 100 : 0;
+                const grossMargin =
+                  sellingPrice > 0 ? (grossProfit / sellingPrice) * 100 : 0;
 
                 return (
                   <tr key={recipe.id}>
@@ -442,7 +535,9 @@ export default function RecipeCostingPage() {
                     </td>
                     <td>{recipe.courseCategory}</td>
                     <td>
-                      <em className={`status-${recipe.status.toLowerCase()}`}>{recipe.status}</em>
+                      <em className={`status-${recipe.status.toLowerCase()}`}>
+                        {recipe.status}
+                      </em>
                     </td>
                     <td>{money(totalCost)}</td>
                     <td>{money(portionCost)}</td>
@@ -453,7 +548,11 @@ export default function RecipeCostingPage() {
                         step="any"
                         value={record.markupPercent}
                         onChange={(e) =>
-                          updateCosting(recipe.id, 'markupPercent', Number(e.target.value))
+                          updateCosting(
+                            recipe.id,
+                            "markupPercent",
+                            Number(e.target.value),
+                          )
                         }
                       />
                     </td>
@@ -465,7 +564,11 @@ export default function RecipeCostingPage() {
                         step="any"
                         value={record.manualSellingPrice}
                         onChange={(e) =>
-                          updateCosting(recipe.id, 'manualSellingPrice', Number(e.target.value))
+                          updateCosting(
+                            recipe.id,
+                            "manualSellingPrice",
+                            Number(e.target.value),
+                          )
                         }
                       />
                     </td>
@@ -473,7 +576,11 @@ export default function RecipeCostingPage() {
                     <td>{money(grossProfit)}</td>
                     <td>{percent(grossMargin)}</td>
                     <td>
-                      <button type="button" className="costing-small-btn" onClick={() => printCosting(recipe)}>
+                      <button
+                        type="button"
+                        className="costing-small-btn"
+                        onClick={() => printCosting(recipe)}
+                      >
                         PDF
                       </button>
                     </td>
@@ -519,8 +626,16 @@ export default function RecipeCostingPage() {
           padding: clamp(28px, 5vw, 56px);
           border-radius: 34px;
           background:
-            radial-gradient(circle at 14% 12%, rgba(240, 185, 74, 0.18), transparent 34%),
-            radial-gradient(circle at 84% 24%, rgba(255, 200, 90, 0.14), transparent 30%),
+            radial-gradient(
+              circle at 14% 12%,
+              rgba(240, 185, 74, 0.18),
+              transparent 34%
+            ),
+            radial-gradient(
+              circle at 84% 24%,
+              rgba(255, 200, 90, 0.14),
+              transparent 30%
+            ),
             rgba(255, 255, 255, 0.78);
         }
 
