@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import type { CSSProperties, MouseEvent } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 
 type BaseUom = "gm" | "ml" | "pc";
 
@@ -73,6 +75,21 @@ type CostingRecord = {
   markupPercent: number;
   manualSellingPrice: number;
   updatedAt: number;
+};
+
+type ActionToastVariant = "navigation" | "export" | "action";
+
+type ActionToast = {
+  id: number;
+  label: string;
+  message: string;
+  variant: ActionToastVariant;
+};
+
+type ClickBurst = {
+  id: number;
+  x: number;
+  y: number;
 };
 
 const RAW_STORAGE_KEY = "myrecipebook:raw-materials:v1";
@@ -164,6 +181,13 @@ export default function RecipeCostingPage() {
   const [statusFilter, setStatusFilter] = useState<"All" | Recipe["status"]>(
     "All",
   );
+  const [actionToast, setActionToast] = useState<ActionToast | null>(null);
+  const [clickBurst, setClickBurst] = useState<ClickBurst | null>(null);
+
+  const toastTimerRef = useRef<number | null>(null);
+  const burstTimerRef = useRef<number | null>(null);
+  const actionTimerRef = useRef<number | null>(null);
+  const router = useRouter();
 
   useEffect(() => {
     const rawMaterialsData = localStorage.getItem(RAW_STORAGE_KEY);
@@ -200,6 +224,14 @@ export default function RecipeCostingPage() {
   useEffect(() => {
     localStorage.setItem(COSTING_STORAGE_KEY, JSON.stringify(costingRecords));
   }, [costingRecords]);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+      if (burstTimerRef.current) window.clearTimeout(burstTimerRef.current);
+      if (actionTimerRef.current) window.clearTimeout(actionTimerRef.current);
+    };
+  }, []);
 
   const filteredRecipes = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -249,6 +281,64 @@ export default function RecipeCostingPage() {
     () => recipes.filter((recipe) => recipe.status === "Active").length,
     [recipes],
   );
+
+  function getPointerPosition(event: MouseEvent<HTMLElement>) {
+    const rect = event.currentTarget.getBoundingClientRect();
+
+    return {
+      x: event.clientX || rect.left + rect.width / 2,
+      y: event.clientY || rect.top + rect.height / 2,
+    };
+  }
+
+  function getToastMessage(variant: ActionToastVariant) {
+    if (variant === "navigation") return "Opening linked recipe module...";
+    if (variant === "export") return "Preparing costing PDF...";
+    return "Action confirmed.";
+  }
+
+  function triggerClickFeedback(
+    event: MouseEvent<HTMLElement>,
+    label: string,
+    variant: ActionToastVariant = "action",
+  ) {
+    const { x, y } = getPointerPosition(event);
+    const id = Date.now();
+
+    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    if (burstTimerRef.current) window.clearTimeout(burstTimerRef.current);
+
+    setClickBurst({ id, x, y });
+    setActionToast({
+      id,
+      label,
+      variant,
+      message: getToastMessage(variant),
+    });
+
+    burstTimerRef.current = window.setTimeout(() => {
+      setClickBurst((current) => (current?.id === id ? null : current));
+    }, 980);
+
+    toastTimerRef.current = window.setTimeout(() => {
+      setActionToast((current) => (current?.id === id ? null : current));
+    }, 1550);
+  }
+
+  function openAnimatedLink(
+    event: MouseEvent<HTMLAnchorElement>,
+    href: string,
+    label: string,
+  ) {
+    event.preventDefault();
+    triggerClickFeedback(event, label, "navigation");
+
+    if (actionTimerRef.current) window.clearTimeout(actionTimerRef.current);
+
+    actionTimerRef.current = window.setTimeout(() => {
+      router.push(href);
+    }, 520);
+  }
 
   function getCostingRecord(recipeId: string) {
     return (
@@ -419,6 +509,63 @@ export default function RecipeCostingPage() {
     printWindow.document.close();
   }
 
+  function renderActionFeedback() {
+    return (
+      <>
+        {clickBurst && (
+          <div
+            key={`burst-${clickBurst.id}`}
+            className="costing-click-fireworks"
+            style={
+              {
+                "--burst-x": `${clickBurst.x}px`,
+                "--burst-y": `${clickBurst.y}px`,
+              } as CSSProperties
+            }
+            aria-hidden="true"
+          >
+            {Array.from({ length: 18 }).map((_, index) => (
+              <span
+                key={`${clickBurst.id}-${index}`}
+                style={{ "--i": index } as CSSProperties}
+              />
+            ))}
+          </div>
+        )}
+
+        {actionToast && (
+          <div
+            key={`toast-${actionToast.id}`}
+            className={`costing-action-toast costing-action-toast--${actionToast.variant}`}
+            role="status"
+          >
+            <div className="costing-action-toast__fireworks" aria-hidden="true">
+              {Array.from({ length: 18 }).map((_, index) => (
+                <span
+                  key={`${actionToast.id}-toast-${index}`}
+                  style={{ "--i": index } as CSSProperties}
+                />
+              ))}
+            </div>
+
+            <div className="costing-action-toast__icon" aria-hidden="true">
+              {actionToast.variant === "navigation"
+                ? "→"
+                : actionToast.variant === "export"
+                  ? "PDF"
+                  : "✦"}
+            </div>
+
+            <div className="costing-action-toast__copy">
+              <strong>{actionToast.label}</strong>
+              <p>{actionToast.message}</p>
+            </div>
+          </div>
+        )}
+      </>
+    );
+  }
+
   return (
     <main className="costing-page">
       <section className="costing-hero">
@@ -432,13 +579,25 @@ export default function RecipeCostingPage() {
         </div>
 
         <div className="costing-hero-actions">
-          <Link href="/myrecipebook" className="costing-link">
-            Back
+          <Link
+            href="/myrecipebook/dashboard"
+            className="costing-link costing-ui-control costing-ui-control--dashboard"
+            onClick={(event) => openAnimatedLink(event, "/myrecipebook/dashboard", "Dashboard")}
+          >
+            Dashboard
           </Link>
-          <Link href="/myrecipebook/recipes" className="costing-link">
+          <Link
+            href="/myrecipebook/recipes"
+            className="costing-link costing-ui-control"
+            onClick={(event) => openAnimatedLink(event, "/myrecipebook/recipes", "Recipe Cards")}
+          >
             Recipe Cards
           </Link>
-          <Link href="/myrecipebook/raw-materials" className="costing-link">
+          <Link
+            href="/myrecipebook/raw-materials"
+            className="costing-link costing-ui-control"
+            onClick={(event) => openAnimatedLink(event, "/myrecipebook/raw-materials", "Raw Materials")}
+          >
             Raw Materials
           </Link>
         </div>
@@ -580,8 +739,11 @@ export default function RecipeCostingPage() {
                     <td>
                       <button
                         type="button"
-                        className="costing-small-btn"
-                        onClick={() => printCosting(recipe)}
+                        className="costing-small-btn costing-ui-control costing-ui-control--export"
+                        onClick={(event) => {
+                          triggerClickFeedback(event, `PDF ${recipe.name}`, "export");
+                          printCosting(recipe);
+                        }}
                       >
                         PDF
                       </button>
@@ -602,7 +764,9 @@ export default function RecipeCostingPage() {
         </div>
       </section>
 
-      <style jsx>{`
+      {renderActionFeedback()}
+
+      <style jsx global>{`
         .costing-page {
           width: min(1440px, calc(100% - 32px));
           margin: 0 auto;
@@ -701,6 +865,78 @@ export default function RecipeCostingPage() {
           background: linear-gradient(135deg, #f0b94a, #d6a13a);
         }
 
+        .costing-ui-control {
+          position: relative;
+          isolation: isolate;
+          overflow: hidden;
+          transform: translate3d(0, 0, 0);
+          transform-origin: center;
+          transition:
+            transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+            box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
+            border-color 220ms ease,
+            filter 220ms ease,
+            background 220ms ease;
+        }
+
+        .costing-ui-control::before {
+          content: "";
+          position: absolute;
+          inset: -70% auto -70% -85%;
+          z-index: 1;
+          width: 65%;
+          background: linear-gradient(
+            115deg,
+            transparent,
+            rgba(255, 255, 255, 0.62),
+            transparent
+          );
+          transform: translateX(0) rotate(12deg);
+          opacity: 0;
+          pointer-events: none;
+        }
+
+        .costing-ui-control::after {
+          content: "";
+          position: absolute;
+          inset: 0;
+          z-index: 0;
+          opacity: 0;
+          background:
+            radial-gradient(circle at 20% 0%, rgba(240, 185, 74, 0.22), transparent 42%),
+            radial-gradient(circle at 90% 15%, rgba(255, 255, 255, 0.42), transparent 34%);
+          transition: opacity 220ms ease;
+          pointer-events: none;
+        }
+
+        .costing-ui-control:hover {
+          transform: translateY(-7px) scale(1.03);
+          border-color: rgba(214, 161, 58, 0.48);
+          filter: saturate(1.12);
+          box-shadow:
+            0 26px 70px rgba(11, 15, 16, 0.15),
+            0 12px 34px rgba(214, 161, 58, 0.24);
+        }
+
+        .costing-ui-control:hover::before {
+          opacity: 1;
+          animation: costingPremiumSweep 760ms ease forwards;
+        }
+
+        .costing-ui-control:hover::after {
+          opacity: 1;
+        }
+
+        .costing-ui-control:active {
+          transform: scale(0.95);
+        }
+
+        .costing-ui-control--export:hover {
+          box-shadow:
+            0 28px 76px rgba(11, 15, 16, 0.16),
+            0 14px 40px rgba(214, 161, 58, 0.36);
+        }
+
         .costing-stats {
           display: grid;
           grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -711,6 +947,18 @@ export default function RecipeCostingPage() {
         .costing-stats article {
           padding: 18px;
           border-radius: 22px;
+          transition:
+            transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+            box-shadow 220ms ease,
+            border-color 220ms ease;
+        }
+
+        .costing-stats article:hover {
+          transform: translateY(-5px);
+          border-color: rgba(214, 161, 58, 0.34);
+          box-shadow:
+            0 26px 76px rgba(11, 15, 16, 0.13),
+            0 10px 26px rgba(214, 161, 58, 0.15);
         }
 
         .costing-stats span {
@@ -767,6 +1015,11 @@ export default function RecipeCostingPage() {
           background: rgba(255, 255, 255, 0.86);
           font-size: 14px;
           outline: none;
+          transition:
+            border-color 180ms ease,
+            box-shadow 180ms ease,
+            transform 180ms ease,
+            background 180ms ease;
         }
 
         .costing-search {
@@ -781,6 +1034,8 @@ export default function RecipeCostingPage() {
         select:focus {
           border-color: rgba(214, 161, 58, 0.55);
           box-shadow: 0 0 0 4px rgba(214, 161, 58, 0.12);
+          background: rgba(255, 255, 255, 0.96);
+          transform: translateY(-1px);
         }
 
         .costing-table-wrap {
@@ -813,6 +1068,14 @@ export default function RecipeCostingPage() {
           font-size: 13.5px;
           font-weight: 650;
           vertical-align: top;
+          transition:
+            background 180ms ease,
+            border-color 180ms ease;
+        }
+
+        tr:hover td {
+          background: rgba(255, 255, 255, 0.9);
+          border-color: rgba(214, 161, 58, 0.22);
         }
 
         td:first-child {
@@ -879,6 +1142,163 @@ export default function RecipeCostingPage() {
           font-weight: 700;
         }
 
+        .costing-action-toast {
+          position: fixed;
+          right: 24px;
+          bottom: 24px;
+          z-index: 2147483647;
+          min-width: min(360px, calc(100vw - 48px));
+          display: flex;
+          align-items: center;
+          gap: 14px;
+          padding: 16px 18px;
+          border-radius: 22px;
+          border: 1px solid rgba(214, 161, 58, 0.32);
+          color: #171d1f;
+          background:
+            radial-gradient(circle at 16% 0%, rgba(240, 185, 74, 0.26), transparent 42%),
+            rgba(255, 255, 255, 0.94);
+          box-shadow:
+            0 28px 90px rgba(11, 15, 16, 0.22),
+            0 0 0 8px rgba(214, 161, 58, 0.08);
+          backdrop-filter: blur(18px);
+          animation: costingToastGrandEntrance 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+
+        .costing-action-toast__icon {
+          width: 48px;
+          height: 48px;
+          display: grid;
+          place-items: center;
+          flex: 0 0 48px;
+          border-radius: 18px;
+          color: #171d1f;
+          background: linear-gradient(135deg, #f0b94a, #d6a13a);
+          box-shadow:
+            0 14px 30px rgba(214, 161, 58, 0.34),
+            inset 0 1px 0 rgba(255, 255, 255, 0.62);
+          font-size: 15px;
+          font-weight: 950;
+          animation: costingToastIconPop 780ms ease both;
+        }
+
+        .costing-action-toast__copy strong {
+          display: block;
+          color: #171d1f;
+          font-size: 14px;
+          font-weight: 950;
+        }
+
+        .costing-action-toast__copy p {
+          margin: 4px 0 0;
+          color: rgba(23, 29, 31, 0.62);
+          font-size: 12px;
+          font-weight: 750;
+        }
+
+        .costing-action-toast__fireworks {
+          position: absolute;
+          inset: 50% auto auto 50%;
+          pointer-events: none;
+        }
+
+        .costing-action-toast__fireworks span {
+          --angle: calc(var(--i) * 20deg);
+          position: absolute;
+          left: 0;
+          top: 0;
+          width: 7px;
+          height: 7px;
+          border-radius: 999px;
+          background: linear-gradient(135deg, #f0b94a, #fff4c2);
+          box-shadow: 0 0 18px rgba(255, 200, 90, 0.9);
+          transform: rotate(var(--angle)) translateX(0);
+          animation: costingToastFirework 900ms ease-out both;
+        }
+
+        .costing-click-fireworks {
+          position: fixed;
+          left: var(--burst-x);
+          top: var(--burst-y);
+          z-index: 2147483646;
+          width: 1px;
+          height: 1px;
+          pointer-events: none;
+        }
+
+        .costing-click-fireworks span {
+          --angle: calc(var(--i) * 20deg);
+          position: absolute;
+          left: 0;
+          top: 0;
+          width: 8px;
+          height: 8px;
+          border-radius: 999px;
+          background: linear-gradient(135deg, #f0b94a, #fff4c2);
+          box-shadow:
+            0 0 18px rgba(255, 200, 90, 0.95),
+            0 0 34px rgba(214, 161, 58, 0.5);
+          transform: rotate(var(--angle)) translateX(0);
+          animation: costingClickFirework 880ms ease-out both;
+        }
+
+        @keyframes costingPremiumSweep {
+          from {
+            transform: translateX(0) rotate(12deg);
+          }
+          to {
+            transform: translateX(440%) rotate(12deg);
+          }
+        }
+
+        @keyframes costingToastGrandEntrance {
+          from {
+            opacity: 0;
+            transform: translateY(24px) scale(0.92);
+          }
+          to {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+          }
+        }
+
+        @keyframes costingToastIconPop {
+          0% {
+            transform: scale(0.72) rotate(-12deg);
+          }
+          55% {
+            transform: scale(1.18) rotate(8deg);
+          }
+          100% {
+            transform: scale(1) rotate(0deg);
+          }
+        }
+
+        @keyframes costingToastFirework {
+          0% {
+            opacity: 1;
+            transform: rotate(var(--angle)) translateX(0) scale(1);
+          }
+          100% {
+            opacity: 0;
+            transform: rotate(var(--angle)) translateX(118px) scale(0.15);
+          }
+        }
+
+        @keyframes costingClickFirework {
+          0% {
+            opacity: 1;
+            transform: rotate(var(--angle)) translateX(0) scale(1);
+          }
+          62% {
+            opacity: 1;
+          }
+          100% {
+            opacity: 0;
+            transform: rotate(var(--angle)) translateX(96px) scale(0.12);
+          }
+        }
+
         @media (max-width: 1040px) {
           .costing-stats {
             grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -907,6 +1327,12 @@ export default function RecipeCostingPage() {
           .costing-search,
           .costing-filters select {
             width: 100%;
+          }
+
+          .costing-action-toast {
+            right: 14px;
+            bottom: 14px;
+            min-width: calc(100vw - 28px);
           }
         }
       `}</style>
