@@ -72,16 +72,6 @@ export default function Header() {
 
   const isMyRecipeBook = pathname === '/myrecipebook' || pathname.startsWith('/myrecipebook/');
 
-  const isCraftActive =
-    isActive(pathname, '/stories-on-a-plate') ||
-    isActive(pathname, '/in-the-glass');
-
-  const isLearnActive =
-    isActive(pathname, '/press-release') ||
-    isActive(pathname, '/food-ethos') ||
-    isActive(pathname, '/off-duty') ||
-    isActive(pathname, '/myrecipebook');
-
   return (
     <>
       <header className={`site-header ${isMyRecipeBook ? 'site-header--myrecipebook' : ''}`}>
@@ -94,80 +84,68 @@ export default function Header() {
             </span>
           </Link>
 
-          <nav className="nav-desktop nav-upgrade nav-3d-carousel" aria-label="Primary">
-            <div className="nav-3d-stage">
-              <Link
-                href="/"
-                className={`nav-item nav-link-upgrade nav-3d-card nav-3d-card--home ${
-                  isActive(pathname, '/') ? 'is-active' : ''
-                }`}
-              >
+          <nav className="nav-desktop nav-upgrade" aria-label="Primary">
+            <Link href="/" className={`nav-item nav-link-upgrade ${isActive(pathname, '/') ? 'is-active' : ''}`}>
+              <span className="nav-icon">
+                <IconHome />
+              </span>
+              <span>Home</span>
+            </Link>
+
+            <details className="nav-group">
+              <summary className="nav-item nav-link-upgrade" aria-label="My Craft">
                 <span className="nav-icon">
-                  <IconHome />
+                  <IconCraft />
                 </span>
-                <span>Home</span>
-              </Link>
+                <span>My Craft</span>
+                <span className="nav-arrow">▾</span>
+              </summary>
+              <div className="nav-submenu" role="menu" aria-label="My Craft submenu">
+                <Link href="/stories-on-a-plate" role="menuitem" className={isActive(pathname, '/stories-on-a-plate') ? 'is-active' : ''}>
+                  <IconDot />
+                  Stories on a Plate
+                </Link>
+                <Link href="/in-the-glass" role="menuitem" className={isActive(pathname, '/in-the-glass') ? 'is-active' : ''}>
+                  <IconDot />
+                  In the Glass
+                </Link>
+              </div>
+            </details>
 
-              <details className={`nav-group nav-3d-card nav-3d-card--craft ${isCraftActive ? 'is-active' : ''}`}>
-                <summary className={`nav-item nav-link-upgrade ${isCraftActive ? 'is-active' : ''}`} aria-label="My Craft">
-                  <span className="nav-icon">
-                    <IconCraft />
-                  </span>
-                  <span>My Craft</span>
-                  <span className="nav-arrow">▾</span>
-                </summary>
-                <div className="nav-submenu" role="menu" aria-label="My Craft submenu">
-                  <Link href="/stories-on-a-plate" role="menuitem" className={isActive(pathname, '/stories-on-a-plate') ? 'is-active' : ''}>
-                    <IconDot />
-                    Stories on a Plate
-                  </Link>
-                  <Link href="/in-the-glass" role="menuitem" className={isActive(pathname, '/in-the-glass') ? 'is-active' : ''}>
-                    <IconDot />
-                    In the Glass
-                  </Link>
-                </div>
-              </details>
-
-              <details className={`nav-group nav-3d-card nav-3d-card--learn ${isLearnActive ? 'is-active' : ''}`}>
-                <summary className={`nav-item nav-link-upgrade ${isLearnActive ? 'is-active' : ''}`} aria-label="Learn More">
-                  <span className="nav-icon">
-                    <IconLearn />
-                  </span>
-                  <span>Learn More</span>
-                  <span className="nav-arrow">▾</span>
-                </summary>
-                <div className="nav-submenu" role="menu" aria-label="Learn More submenu">
-                  <Link href="/press-release" role="menuitem" className={isActive(pathname, '/press-release') ? 'is-active' : ''}>
-                    <IconDot />
-                    Press Release
-                  </Link>
-                  <Link href="/food-ethos" role="menuitem" className={isActive(pathname, '/food-ethos') ? 'is-active' : ''}>
-                    <IconDot />
-                    Food Ethos
-                  </Link>
-                  <Link href="/off-duty" role="menuitem" className={isActive(pathname, '/off-duty') ? 'is-active' : ''}>
-                    <IconDot />
-                    Off Duty
-                  </Link>
-                  <Link href="/myrecipebook" role="menuitem" className={isActive(pathname, '/myrecipebook') ? 'is-active' : ''}>
-                    <IconDot />
-                    My Recipe Book
-                  </Link>
-                </div>
-              </details>
-
-              <Link
-                href="/shop"
-                className={`nav-item nav-link-upgrade nav-3d-card nav-3d-card--shop ${
-                  isActive(pathname, '/shop') ? 'is-active' : ''
-                }`}
-              >
+            <details className="nav-group">
+              <summary className="nav-item nav-link-upgrade" aria-label="Learn More">
                 <span className="nav-icon">
-                  <IconShop />
+                  <IconLearn />
                 </span>
-                <span>Shop</span>
-              </Link>
-            </div>
+                <span>Learn More</span>
+                <span className="nav-arrow">▾</span>
+              </summary>
+              <div className="nav-submenu" role="menu" aria-label="Learn More submenu">
+                <Link href="/press-release" role="menuitem" className={isActive(pathname, '/press-release') ? 'is-active' : ''}>
+                  <IconDot />
+                  Press Release
+                </Link>
+                <Link href="/food-ethos" role="menuitem" className={isActive(pathname, '/food-ethos') ? 'is-active' : ''}>
+                  <IconDot />
+                  Food Ethos
+                </Link>
+                <Link href="/off-duty" role="menuitem" className={isActive(pathname, '/off-duty') ? 'is-active' : ''}>
+                  <IconDot />
+                  Off Duty
+                </Link>
+                <Link href="/myrecipebook" role="menuitem" className={isActive(pathname, '/myrecipebook') ? 'is-active' : ''}>
+                  <IconDot />
+                  My Recipe Book
+                </Link>
+              </div>
+            </details>
+
+            <Link href="/shop" className={`nav-item nav-link-upgrade ${isActive(pathname, '/shop') ? 'is-active' : ''}`}>
+              <span className="nav-icon">
+                <IconShop />
+              </span>
+              <span>Shop</span>
+            </Link>
           </nav>
 
           <div className="header-actions header-actions-upgrade">
@@ -277,7 +255,6 @@ export default function Header() {
 
       <style jsx>{`
         .header-upgrade {
-          position: relative;
           isolation: isolate;
         }
 
@@ -329,97 +306,33 @@ export default function Header() {
           gap: 8px;
         }
 
-        .nav-3d-carousel {
-          position: relative;
-          width: clamp(310px, 42vw, 520px);
-          height: 52px;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          perspective: 900px;
-          transform-style: preserve-3d;
-        }
-
-        .nav-3d-stage {
-          position: relative;
-          width: 100%;
-          height: 52px;
-          transform-style: preserve-3d;
-        }
-
-        .nav-3d-card {
-          position: absolute;
-          top: 7px;
-          left: 50%;
-          width: clamp(134px, 15vw, 178px);
-          min-height: 38px;
-          transform-style: preserve-3d;
-          animation: navPage3dSlide 16s ease-in-out infinite;
-          will-change: transform, opacity;
-        }
-
-        .nav-3d-card--home {
-          animation-delay: 0s;
-        }
-
-        .nav-3d-card--craft {
-          animation-delay: -4s;
-        }
-
-        .nav-3d-card--learn {
-          animation-delay: -8s;
-        }
-
-        .nav-3d-card--shop {
-          animation-delay: -12s;
-        }
-
-        .nav-3d-carousel:hover .nav-3d-card,
-        .nav-3d-carousel:focus-within .nav-3d-card {
-          animation-play-state: paused;
-        }
-
         .nav-link-upgrade {
           position: relative;
           display: inline-flex;
           align-items: center;
-          justify-content: center;
           gap: 8px;
           min-height: 38px;
-          padding: 0 13px;
+          padding: 0 11px;
           border-radius: 999px;
           text-decoration: none;
           color: rgba(23, 29, 31, 0.78);
-          background:
-            linear-gradient(145deg, rgba(255, 255, 255, 0.82), rgba(255, 248, 232, 0.52)),
-            radial-gradient(circle at top left, rgba(240, 185, 74, 0.18), transparent 38%);
-          border: 1px solid rgba(214, 161, 58, 0.18);
-          box-shadow:
-            0 14px 34px rgba(11, 15, 16, 0.12),
-            inset 0 1px 0 rgba(255, 255, 255, 0.64);
           transition: transform 160ms ease, background 160ms ease, color 160ms ease, box-shadow 160ms ease;
-          white-space: nowrap;
         }
 
         .nav-link-upgrade:hover,
         .nav-link-upgrade.is-active,
-        .nav-group[open] > .nav-link-upgrade,
-        .nav-group.is-active > .nav-link-upgrade {
+        .nav-group[open] > .nav-link-upgrade {
           color: #171d1f;
-          background:
-            linear-gradient(145deg, rgba(255, 255, 255, 0.94), rgba(255, 243, 214, 0.72)),
-            radial-gradient(circle at top left, rgba(240, 185, 74, 0.28), transparent 40%);
-          box-shadow:
-            0 18px 44px rgba(11, 15, 16, 0.14),
-            inset 0 0 0 1px rgba(214, 161, 58, 0.22);
+          background: rgba(214, 161, 58, 0.12);
+          box-shadow: inset 0 0 0 1px rgba(214, 161, 58, 0.18);
           transform: translateY(-1px);
         }
 
         .nav-link-upgrade.is-active::after {
           content: '';
           position: absolute;
-          left: 20px;
-          right: 20px;
+          left: 18px;
+          right: 18px;
           bottom: -7px;
           height: 2px;
           border-radius: 999px;
@@ -443,6 +356,7 @@ export default function Header() {
         }
 
         .nav-group {
+          position: relative;
           display: inline-block;
         }
 
@@ -458,8 +372,7 @@ export default function Header() {
         .nav-submenu {
           position: absolute;
           top: calc(100% + 12px);
-          left: 50%;
-          transform: translateX(-50%);
+          left: 0;
           min-width: 238px;
           display: flex;
           flex-direction: column;
@@ -686,66 +599,14 @@ export default function Header() {
           border-radius: 999px;
         }
 
-        @keyframes navPage3dSlide {
-          0% {
-            opacity: 1;
-            z-index: 4;
-            filter: blur(0);
-            transform: translate3d(-50%, 0, 70px) rotateX(0deg) rotateY(0deg) scale(1);
-          }
-
-          18% {
-            opacity: 1;
-            z-index: 4;
-            filter: blur(0);
-            transform: translate3d(-50%, 0, 70px) rotateX(0deg) rotateY(0deg) scale(1);
-          }
-
-          28% {
-            opacity: 0.56;
-            z-index: 3;
-            filter: blur(0);
-            transform: translate3d(28%, 0, -60px) rotateX(0deg) rotateY(-34deg) scale(0.86);
-          }
-
-          48% {
-            opacity: 0.24;
-            z-index: 1;
-            filter: blur(0.4px);
-            transform: translate3d(-50%, 0, -130px) rotateX(0deg) rotateY(0deg) scale(0.72);
-          }
-
-          68% {
-            opacity: 0.56;
-            z-index: 2;
-            filter: blur(0);
-            transform: translate3d(-128%, 0, -60px) rotateX(0deg) rotateY(34deg) scale(0.86);
-          }
-
-          82% {
-            opacity: 1;
-            z-index: 4;
-            filter: blur(0);
-            transform: translate3d(-50%, 0, 70px) rotateX(0deg) rotateY(0deg) scale(1);
-          }
-
-          100% {
-            opacity: 1;
-            z-index: 4;
-            filter: blur(0);
-            transform: translate3d(-50%, 0, 70px) rotateX(0deg) rotateY(0deg) scale(1);
-          }
-        }
-
         @keyframes menuDrop {
           from {
             opacity: 0;
-            transform: translateX(-50%) translateY(-6px) scale(0.98);
+            transform: translateY(-6px) scale(0.98);
           }
-
           to {
             opacity: 1;
-            transform: translateX(-50%) translateY(0) scale(1);
+            transform: translateY(0) scale(1);
           }
         }
 
@@ -754,26 +615,9 @@ export default function Header() {
             opacity: 0;
             transform: translateX(34px);
           }
-
           to {
             opacity: 1;
             transform: translateX(0);
-          }
-        }
-
-        @media (min-width: 901px) {
-          .nav-toggle-upgrade {
-            display: none;
-          }
-        }
-
-        @media (max-width: 900px) {
-          .nav-3d-carousel {
-            display: none !important;
-          }
-
-          .nav-toggle-upgrade {
-            display: inline-flex;
           }
         }
 
@@ -785,20 +629,6 @@ export default function Header() {
           .brand-mark {
             width: 32px;
             height: 32px;
-          }
-        }
-
-        @media (prefers-reduced-motion: reduce) {
-          .nav-3d-card {
-            animation: none;
-            opacity: 1;
-            transform: translate3d(-50%, 0, 0) scale(1);
-          }
-
-          .nav-3d-card--craft,
-          .nav-3d-card--learn,
-          .nav-3d-card--shop {
-            display: none;
           }
         }
       `}</style>
