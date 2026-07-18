@@ -118,7 +118,7 @@ export default function ShopPage() {
     window.dispatchEvent(new CustomEvent('open-contact-widget', { detail: { service } }));
   }
 
-  const youtubeEmbedSrc = 'https://youtu.be/jfeTXzZmIRU';
+  const youtubeEmbedSrc = 'https://www.youtube.com/embed/jfeTXzZmIRU';
 
   return (
     <main className="shop">
