@@ -118,7 +118,7 @@ export default function ShopPage() {
     window.dispatchEvent(new CustomEvent('open-contact-widget', { detail: { service } }));
   }
 
-  const youtubeEmbedSrc = 'https://www.youtube.com/embed/f6BOYilUJaY';
+  const youtubeEmbedSrc = 'https://youtu.be/jfeTXzZmIRU';
 
   return (
     <main className="shop">
@@ -473,7 +473,7 @@ export default function ShopPage() {
 
               <a
                 className="shop__outlineBtn shop__outlineBtn--full"
-                href="https://youtu.be/f6BOYilUJaY?si=fyCJl7ObZx4Qf1Ga"
+                href="https://youtu.be/jfeTXzZmIRU"
                 target="_blank"
                 rel="noreferrer"
                 aria-label="Open YouTube video"
