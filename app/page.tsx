@@ -219,7 +219,7 @@ export default function Page() {
                 <div className="panel-hero__portrait">
                   <div className="portrait-frame">
                     <Image
-                      src="/about-chef-v2.png"
+                      src="/alex_new.png"
                       alt="Chef Alex Portrait"
                       width={520}
                       height={520}
