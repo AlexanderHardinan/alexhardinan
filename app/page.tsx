@@ -184,8 +184,8 @@ export default function Page() {
                   <p className="panel-kicker">Executive Chef • Operations Leader • Full-Stack Developer</p>
                   <h1 className="panel-title">Alexander Hardinan</h1>
                   <p className="panel-subtitle">
-                    Fine Dining & Luxury Hospitality • Founder of Gastronomist International •
-                    Independent Full-Stack Developer
+                    • Founder of Gastronomist International • Founder of GSupport
+                    • Founder of Track Me Solutions • Business Operator
                   </p>
 
                   <div className="panel-actions">
