@@ -1296,7 +1296,7 @@ export default function RecipesPage() {
                       type="number"
                       min={0}
                       step="any"
-                      value={item.qtyUsed}
+                      value={item.qtyUsed === 0 ? '' : item.qtyUsed}
                       onChange={(e) => updateIngredientQty(item.id, Number(e.target.value))}
                     />
                   </td>
@@ -1306,7 +1306,7 @@ export default function RecipesPage() {
                       type="number"
                       min={0}
                       step="any"
-                      value={item.wastePercent}
+                      value={item.wastePercent === 0 ? '' : item.wastePercent}
                       onChange={(e) => updateIngredientWaste(item.id, Number(e.target.value))}
                     />
                   </td>
