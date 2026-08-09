@@ -44,6 +44,7 @@ type ClickBurst = {
 };
 
 const STORAGE_KEY = 'myrecipebook:raw-materials:v1';
+const PAGE_SIZE = 10;
 
 function uid() {
   return Math.random().toString(36).slice(2, 10);
@@ -101,6 +102,8 @@ export default function RawMaterialsPage() {
   const [draft, setDraft] = useState<RawMaterial>(emptyMaterial());
   const [editingId, setEditingId] = useState<string | null>(null);
   const [search, setSearch] = useState('');
+  const [isDatabaseOpen, setIsDatabaseOpen] = useState(true);
+  const [currentPage, setCurrentPage] = useState(1);
   const [actionToast, setActionToast] = useState<ActionToast | null>(null);
   const [clickBurst, setClickBurst] = useState<ClickBurst | null>(null);
 
@@ -156,6 +159,21 @@ export default function RawMaterialsPage() {
         .includes(q),
     );
   }, [materials, search]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredMaterials.length / PAGE_SIZE));
+
+  const paginatedMaterials = useMemo(() => {
+    const start = (currentPage - 1) * PAGE_SIZE;
+    return filteredMaterials.slice(start, start + PAGE_SIZE);
+  }, [filteredMaterials, currentPage]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search]);
+
+  useEffect(() => {
+    if (currentPage > totalPages) setCurrentPage(totalPages);
+  }, [currentPage, totalPages]);
 
   const activeCount = useMemo(
     () => materials.filter((item) => item.status === 'Active').length,
@@ -295,16 +313,24 @@ export default function RawMaterialsPage() {
       purchaseQty: Number(draft.purchaseQty) || 0,
       purchasePrice: Number(draft.purchasePrice) || 0,
       conversionQty: Number(draft.conversionQty) || 0,
-      unitCost: calculateUnitCost(Number(draft.purchasePrice) || 0, Number(draft.conversionQty) || 0),
+      unitCost: calculateUnitCost(
+        Number(draft.purchasePrice) || 0,
+        Number(draft.conversionQty) || 0,
+      ),
       updatedAt: Date.now(),
     };
 
     if (editingId) {
       setMaterials((prev) =>
-        prev.map((item) => (item.id === editingId ? { ...cleaned, id: editingId } : item)),
+        prev.map((item) =>
+          item.id === editingId ? { ...cleaned, id: editingId } : item,
+        ),
       );
     } else {
-      setMaterials((prev) => [{ ...cleaned, id: uid(), code: cleaned.code || createCode() }, ...prev]);
+      setMaterials((prev) => [
+        { ...cleaned, id: uid(), code: cleaned.code || createCode() },
+        ...prev,
+      ]);
     }
 
     resetForm();
@@ -579,10 +605,13 @@ export default function RawMaterialsPage() {
           <Link
             href="/myrecipebook/dashboard"
             className="raw-link raw-interactive-control raw-interactive-control--dashboard"
-            onClick={(event) => openAnimatedLink(event, '/myrecipebook/dashboard', 'Dashboard')}
+            onClick={(event) =>
+              openAnimatedLink(event, '/myrecipebook/dashboard', 'Dashboard')
+            }
           >
             Dashboard
           </Link>
+
           <button
             type="button"
             className="raw-link raw-interactive-control raw-interactive-control--export"
@@ -592,6 +621,7 @@ export default function RawMaterialsPage() {
           >
             Export PDF
           </button>
+
           <button
             type="button"
             className="raw-primary raw-interactive-control raw-interactive-control--primary"
@@ -609,14 +639,17 @@ export default function RawMaterialsPage() {
           <span>Total Products</span>
           <strong>{materials.length}</strong>
         </article>
+
         <article>
           <span>Active</span>
           <strong>{activeCount}</strong>
         </article>
+
         <article>
           <span>Inactive</span>
           <strong>{inactiveCount}</strong>
         </article>
+
         <article>
           <span>Average Unit Cost</span>
           <strong>{money(averageUnitCost)}</strong>
@@ -626,7 +659,9 @@ export default function RawMaterialsPage() {
       <section className="raw-form-card">
         <div className="raw-section-head">
           <div>
-            <p className="raw-eyebrow">{editingId ? 'Edit Product' : 'Add Product'}</p>
+            <p className="raw-eyebrow">
+              {editingId ? 'Edit Product' : 'Add Product'}
+            </p>
             <h2>{editingId ? 'Update Raw Material' : 'New Raw Material'}</h2>
           </div>
         </div>
@@ -634,27 +669,42 @@ export default function RawMaterialsPage() {
         <div className="raw-form-grid">
           <label>
             Product Code
-            <input value={draft.code} onChange={(e) => updateDraft('code', e.target.value)} />
+            <input
+              value={draft.code}
+              onChange={(e) => updateDraft('code', e.target.value)}
+            />
           </label>
 
           <label>
             Product Name
-            <input value={draft.name} onChange={(e) => updateDraft('name', e.target.value)} />
+            <input
+              value={draft.name}
+              onChange={(e) => updateDraft('name', e.target.value)}
+            />
           </label>
 
           <label>
             Product Category
-            <input value={draft.category} onChange={(e) => updateDraft('category', e.target.value)} />
+            <input
+              value={draft.category}
+              onChange={(e) => updateDraft('category', e.target.value)}
+            />
           </label>
 
           <label>
             Brand
-            <input value={draft.brand} onChange={(e) => updateDraft('brand', e.target.value)} />
+            <input
+              value={draft.brand}
+              onChange={(e) => updateDraft('brand', e.target.value)}
+            />
           </label>
 
           <label>
             Supplier
-            <input value={draft.supplier} onChange={(e) => updateDraft('supplier', e.target.value)} />
+            <input
+              value={draft.supplier}
+              onChange={(e) => updateDraft('supplier', e.target.value)}
+            />
           </label>
 
           <label>
@@ -667,14 +717,19 @@ export default function RawMaterialsPage() {
 
           <label>
             Barcode / SKU
-            <input value={draft.sku} onChange={(e) => updateDraft('sku', e.target.value)} />
+            <input
+              value={draft.sku}
+              onChange={(e) => updateDraft('sku', e.target.value)}
+            />
           </label>
 
           <label>
             Purchase UOM
             <select
               value={draft.purchaseUom}
-              onChange={(e) => updateDraft('purchaseUom', e.target.value as PurchaseUom)}
+              onChange={(e) =>
+                updateDraft('purchaseUom', e.target.value as PurchaseUom)
+              }
             >
               <option value="kg">kg</option>
               <option value="gm">gm</option>
@@ -695,7 +750,9 @@ export default function RawMaterialsPage() {
               min={0}
               step="any"
               value={draft.purchaseQty === 0 ? '' : draft.purchaseQty}
-              onChange={(e) => updateDraft('purchaseQty', Number(e.target.value))}
+              onChange={(e) =>
+                updateDraft('purchaseQty', Number(e.target.value))
+              }
             />
           </label>
 
@@ -706,7 +763,9 @@ export default function RawMaterialsPage() {
               min={0}
               step="any"
               value={draft.purchasePrice === 0 ? '' : draft.purchasePrice}
-              onChange={(e) => updateDraft('purchasePrice', Number(e.target.value))}
+              onChange={(e) =>
+                updateDraft('purchasePrice', Number(e.target.value))
+              }
             />
           </label>
 
@@ -717,13 +776,20 @@ export default function RawMaterialsPage() {
               min={0}
               step="any"
               value={draft.conversionQty === 0 ? '' : draft.conversionQty}
-              onChange={(e) => updateDraft('conversionQty', Number(e.target.value))}
+              onChange={(e) =>
+                updateDraft('conversionQty', Number(e.target.value))
+              }
             />
           </label>
 
           <label>
             Base UOM
-            <select value={draft.baseUom} onChange={(e) => updateDraft('baseUom', e.target.value as BaseUom)}>
+            <select
+              value={draft.baseUom}
+              onChange={(e) =>
+                updateDraft('baseUom', e.target.value as BaseUom)
+              }
+            >
               <option value="gm">gm</option>
               <option value="ml">ml</option>
               <option value="pc">pc</option>
@@ -732,14 +798,22 @@ export default function RawMaterialsPage() {
 
           <label>
             Unit Cost
-            <input value={`${money(draft.unitCost)} / ${draft.baseUom}`} readOnly />
+            <input
+              value={`${money(draft.unitCost)} / ${draft.baseUom}`}
+              readOnly
+            />
           </label>
 
           <label>
             Status
             <select
               value={draft.status}
-              onChange={(e) => updateDraft('status', e.target.value as RawMaterial['status'])}
+              onChange={(e) =>
+                updateDraft(
+                  'status',
+                  e.target.value as RawMaterial['status'],
+                )
+              }
             >
               <option value="Active">Active</option>
               <option value="Inactive">Inactive</option>
@@ -748,7 +822,11 @@ export default function RawMaterialsPage() {
 
           <label className="raw-span-2">
             Notes
-            <textarea value={draft.notes} onChange={(e) => updateDraft('notes', e.target.value)} rows={4} />
+            <textarea
+              value={draft.notes}
+              onChange={(e) => updateDraft('notes', e.target.value)}
+              rows={4}
+            />
           </label>
         </div>
 
@@ -768,11 +846,18 @@ export default function RawMaterialsPage() {
           >
             {editingId ? 'Save Changes' : 'Add Product'}
           </button>
+
           <button
             type="button"
             className="raw-secondary raw-interactive-control"
             onClick={(event) =>
-              runAnimatedAction(event, 'Clear Form', 'action', resetForm, 220)
+              runAnimatedAction(
+                event,
+                'Clear Form',
+                'action',
+                resetForm,
+                220,
+              )
             }
           >
             Clear
@@ -787,106 +872,188 @@ export default function RawMaterialsPage() {
             <h2>Product Database</h2>
           </div>
 
-          <input
-            className="raw-search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search product, category, supplier, SKU..."
-          />
+          <div className="raw-table-controls">
+            {isDatabaseOpen && (
+              <input
+                className="raw-search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search product, category, supplier, SKU..."
+              />
+            )}
+
+            <button
+              type="button"
+              className="raw-secondary raw-interactive-control"
+              onClick={() => setIsDatabaseOpen((prev) => !prev)}
+              aria-expanded={isDatabaseOpen}
+            >
+              {isDatabaseOpen ? 'Collapse' : 'Expand'}
+            </button>
+          </div>
         </div>
 
-        <div className="raw-table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Product</th>
-                <th>Category</th>
-                <th>Supplier</th>
-                <th>Purchase</th>
-                <th>Unit Cost</th>
-                <th>Base UOM</th>
-                <th>Status</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {filteredMaterials.map((item) => (
-                <tr key={item.id}>
-                  <td>
-                    <strong>{item.name}</strong>
-                    <span>{item.code}</span>
-                  </td>
-                  <td>{item.category}</td>
-                  <td>
-                    <strong>{item.supplier || '—'}</strong>
-                    <span>{item.brand || item.sku || '—'}</span>
-                  </td>
-                  <td>
-                    {item.purchaseQty} {item.purchaseUom} / {money(item.purchasePrice)}
-                  </td>
-                  <td>{money(item.unitCost)}</td>
-                  <td>{item.baseUom}</td>
-                  <td>
-                    <em className={item.status === 'Active' ? 'is-active' : 'is-inactive'}>
-                      {item.status}
-                    </em>
-                  </td>
-                  <td>
-                    <div className="raw-row-actions">
-                      <button
-                        type="button"
-                        className="raw-interactive-control"
-                        onClick={(event) =>
-                          runAnimatedAction(event, `Edit ${item.name}`, 'action', () => editMaterial(item), 260)
-                        }
-                      >
-                        Edit
-                      </button>
-                      <button
-                        type="button"
-                        className="raw-interactive-control"
-                        onClick={(event) =>
-                          runAnimatedAction(
-                            event,
-                            `Duplicate ${item.name}`,
-                            'action',
-                            () => duplicateMaterial(item),
-                            260,
-                          )
-                        }
-                      >
-                        Duplicate
-                      </button>
-                      <button
-                        type="button"
-                        className="raw-interactive-control raw-interactive-control--danger"
-                        onClick={(event) =>
-                          runAnimatedAction(
-                            event,
-                            `Delete ${item.name}`,
-                            'danger',
-                            () => deleteMaterial(item.id),
-                            260,
-                          )
-                        }
-                      >
-                        Delete
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
+        {isDatabaseOpen && (
+          <>
+            <div className="raw-table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Product</th>
+                    <th>Category</th>
+                    <th>Supplier</th>
+                    <th>Purchase</th>
+                    <th>Unit Cost</th>
+                    <th>Base UOM</th>
+                    <th>Status</th>
+                    <th />
+                  </tr>
+                </thead>
 
-              {filteredMaterials.length === 0 && (
-                <tr>
-                  <td colSpan={8} className="raw-empty">
-                    No raw materials found.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+                <tbody>
+                  {paginatedMaterials.map((item) => (
+                    <tr key={item.id}>
+                      <td>
+                        <strong>{item.name}</strong>
+                        <span>{item.code}</span>
+                      </td>
+
+                      <td>{item.category}</td>
+
+                      <td>
+                        <strong>{item.supplier || '—'}</strong>
+                        <span>{item.brand || item.sku || '—'}</span>
+                      </td>
+
+                      <td>
+                        {item.purchaseQty} {item.purchaseUom} /{' '}
+                        {money(item.purchasePrice)}
+                      </td>
+
+                      <td>{money(item.unitCost)}</td>
+                      <td>{item.baseUom}</td>
+
+                      <td>
+                        <em
+                          className={
+                            item.status === 'Active'
+                              ? 'is-active'
+                              : 'is-inactive'
+                          }
+                        >
+                          {item.status}
+                        </em>
+                      </td>
+
+                      <td>
+                        <div className="raw-row-actions">
+                          <button
+                            type="button"
+                            className="raw-interactive-control"
+                            onClick={(event) =>
+                              runAnimatedAction(
+                                event,
+                                `Edit ${item.name}`,
+                                'action',
+                                () => editMaterial(item),
+                                260,
+                              )
+                            }
+                          >
+                            Edit
+                          </button>
+
+                          <button
+                            type="button"
+                            className="raw-interactive-control"
+                            onClick={(event) =>
+                              runAnimatedAction(
+                                event,
+                                `Duplicate ${item.name}`,
+                                'action',
+                                () => duplicateMaterial(item),
+                                260,
+                              )
+                            }
+                          >
+                            Duplicate
+                          </button>
+
+                          <button
+                            type="button"
+                            className="raw-interactive-control raw-interactive-control--danger"
+                            onClick={(event) =>
+                              runAnimatedAction(
+                                event,
+                                `Delete ${item.name}`,
+                                'danger',
+                                () => deleteMaterial(item.id),
+                                260,
+                              )
+                            }
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+
+                  {filteredMaterials.length === 0 && (
+                    <tr>
+                      <td colSpan={8} className="raw-empty">
+                        No raw materials found.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            {filteredMaterials.length > 0 && (
+              <div className="raw-pagination">
+                <span>
+                  Showing {(currentPage - 1) * PAGE_SIZE + 1}–
+                  {Math.min(
+                    currentPage * PAGE_SIZE,
+                    filteredMaterials.length,
+                  )}{' '}
+                  of {filteredMaterials.length}
+                </span>
+
+                <div className="raw-pagination__actions">
+                  <button
+                    type="button"
+                    className="raw-secondary raw-interactive-control"
+                    onClick={() =>
+                      setCurrentPage((prev) => Math.max(1, prev - 1))
+                    }
+                    disabled={currentPage === 1}
+                  >
+                    Previous
+                  </button>
+
+                  <strong>
+                    Page {currentPage} of {totalPages}
+                  </strong>
+
+                  <button
+                    type="button"
+                    className="raw-secondary raw-interactive-control"
+                    onClick={() =>
+                      setCurrentPage((prev) =>
+                        Math.min(totalPages, prev + 1),
+                      )
+                    }
+                    disabled={currentPage === totalPages}
+                  >
+                    Next
+                  </button>
+                </div>
+              </div>
+            )}
+          </>
+        )}
       </section>
 
       {renderActionFeedback()}
@@ -918,8 +1085,16 @@ export default function RawMaterialsPage() {
           padding: clamp(28px, 5vw, 56px);
           border-radius: 34px;
           background:
-            radial-gradient(circle at 14% 12%, rgba(240, 185, 74, 0.18), transparent 34%),
-            radial-gradient(circle at 84% 24%, rgba(255, 200, 90, 0.14), transparent 30%),
+            radial-gradient(
+              circle at 14% 12%,
+              rgba(240, 185, 74, 0.18),
+              transparent 34%
+            ),
+            radial-gradient(
+              circle at 84% 24%,
+              rgba(255, 200, 90, 0.14),
+              transparent 30%
+            ),
             rgba(255, 255, 255, 0.78);
         }
 
@@ -1032,8 +1207,16 @@ export default function RawMaterialsPage() {
           z-index: 0;
           opacity: 0;
           background:
-            radial-gradient(circle at 20% 0%, rgba(240, 185, 74, 0.22), transparent 42%),
-            radial-gradient(circle at 90% 15%, rgba(255, 255, 255, 0.42), transparent 34%);
+            radial-gradient(
+              circle at 20% 0%,
+              rgba(240, 185, 74, 0.22),
+              transparent 42%
+            ),
+            radial-gradient(
+              circle at 90% 15%,
+              rgba(255, 255, 255, 0.42),
+              transparent 34%
+            );
           transition: opacity 220ms ease;
           pointer-events: none;
         }
@@ -1215,8 +1398,52 @@ export default function RawMaterialsPage() {
           margin-top: 18px;
         }
 
+        .raw-table-controls {
+          display: flex;
+          align-items: center;
+          justify-content: flex-end;
+          gap: 10px;
+          flex-wrap: wrap;
+        }
+
         .raw-search {
           max-width: 360px;
+        }
+
+        .raw-pagination {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 14px;
+          margin-top: 16px;
+          padding-top: 16px;
+          border-top: 1px solid rgba(214, 161, 58, 0.16);
+          color: rgba(23, 29, 31, 0.62);
+          font-size: 12px;
+          font-weight: 800;
+        }
+
+        .raw-pagination__actions {
+          display: flex;
+          align-items: center;
+          justify-content: flex-end;
+          gap: 10px;
+          flex-wrap: wrap;
+        }
+
+        .raw-pagination__actions strong {
+          min-width: 94px;
+          text-align: center;
+          color: #171d1f;
+          font-size: 12px;
+          font-weight: 900;
+        }
+
+        .raw-pagination button:disabled {
+          opacity: 0.45;
+          cursor: not-allowed;
+          transform: none;
+          box-shadow: none;
         }
 
         .raw-table-wrap {
@@ -1315,13 +1542,18 @@ export default function RawMaterialsPage() {
           border: 1px solid rgba(214, 161, 58, 0.32);
           color: #171d1f;
           background:
-            radial-gradient(circle at 16% 0%, rgba(240, 185, 74, 0.26), transparent 42%),
+            radial-gradient(
+              circle at 16% 0%,
+              rgba(240, 185, 74, 0.26),
+              transparent 42%
+            ),
             rgba(255, 255, 255, 0.94);
           box-shadow:
             0 28px 90px rgba(11, 15, 16, 0.22),
             0 0 0 8px rgba(214, 161, 58, 0.08);
           backdrop-filter: blur(18px);
-          animation: rawToastGrandEntrance 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+          animation: rawToastGrandEntrance 420ms
+            cubic-bezier(0.22, 1, 0.36, 1) both;
         }
 
         .raw-action-toast--danger {
@@ -1412,6 +1644,7 @@ export default function RawMaterialsPage() {
           from {
             transform: translateX(0) rotate(12deg);
           }
+
           to {
             transform: translateX(440%) rotate(12deg);
           }
@@ -1422,6 +1655,7 @@ export default function RawMaterialsPage() {
             opacity: 0;
             transform: translateY(24px) scale(0.92);
           }
+
           to {
             opacity: 1;
             transform: translateY(0) scale(1);
@@ -1432,9 +1666,11 @@ export default function RawMaterialsPage() {
           0% {
             transform: scale(0.72) rotate(-12deg);
           }
+
           55% {
             transform: scale(1.18) rotate(8deg);
           }
+
           100% {
             transform: scale(1) rotate(0deg);
           }
@@ -1445,6 +1681,7 @@ export default function RawMaterialsPage() {
             opacity: 1;
             transform: rotate(var(--angle)) translateX(0) scale(1);
           }
+
           100% {
             opacity: 0;
             transform: rotate(var(--angle)) translateX(118px) scale(0.15);
@@ -1456,9 +1693,11 @@ export default function RawMaterialsPage() {
             opacity: 1;
             transform: rotate(var(--angle)) translateX(0) scale(1);
           }
+
           62% {
             opacity: 1;
           }
+
           100% {
             opacity: 0;
             transform: rotate(var(--angle)) translateX(96px) scale(0.12);
@@ -1494,6 +1733,21 @@ export default function RawMaterialsPage() {
 
           .raw-span-2 {
             grid-column: auto;
+          }
+
+          .raw-table-controls,
+          .raw-pagination,
+          .raw-pagination__actions {
+            align-items: stretch;
+          }
+
+          .raw-table-controls,
+          .raw-pagination {
+            display: grid;
+          }
+
+          .raw-pagination__actions {
+            justify-content: flex-start;
           }
 
           .raw-search {
