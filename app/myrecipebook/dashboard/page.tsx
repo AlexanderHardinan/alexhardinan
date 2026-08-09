@@ -72,7 +72,7 @@ type ClickBurst = {
 };
 
 function money(value: number) {
-  return `₱${value.toLocaleString('en-PH', {
+  return `MKD ${value.toLocaleString('en-PH', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })}`;
@@ -580,7 +580,7 @@ export default function RecipeDashboardPage() {
       href: '/myrecipebook/recipe-costing',
       text: 'Markup, selling price, food cost percentage, and profit.',
       motion: 'money',
-      icon: '₱',
+      icon: 'MKD',
     },
     {
       label: 'Dashboard Home',
