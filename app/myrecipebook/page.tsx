@@ -4,7 +4,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import type { CSSProperties, MouseEvent } from 'react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
 type Group = {
@@ -15,16 +15,7 @@ type Group = {
   desc: string;
 };
 
-type Category = {
-  id: string;
-  title: string;
-  image: string;
-  desc: string;
-  groups: Group[];
-  password?: string;
-};
-
-type ActionToastVariant = 'module' | 'category' | 'action';
+type ActionToastVariant = 'module' | 'group' | 'action';
 
 type ActionToast = {
   id: number;
@@ -39,109 +30,40 @@ type ClickBurst = {
   y: number;
 };
 
-const STORAGE_KEY = 'myrecipebook:categories:v1';
+const STORAGE_KEY = 'myrecipebook:groups:v1';
 
 function uid() {
   return Math.random().toString(36).slice(2, 10);
 }
 
-function cleanPassword(value?: string) {
-  return (value ?? '').trim();
-}
-
-const RECIPE_SYSTEM_CATEGORY: Category = {
-  id: 'recipe-management-system',
-  title: 'Recipe Management System',
-  image: '/allabout.png',
-  desc: 'Masterlist, recipe cards, recipe costing, dashboard, and PDF export tools.',
-  groups: [
-    {
-      id: 'recipe-dashboard',
-      title: 'Dashboard',
-      image: '/allabout.png',
-      link: '/myrecipebook/dashboard',
-      desc: 'Recipe system overview, controls, quick actions, and connected module access.',
-    },
-    {
-      id: 'raw-materials-masterlist',
-      title: 'Raw Materials Masterlist',
-      image: '/allabout.png',
-      link: '/myrecipebook/raw-materials',
-      desc: 'Product masterlist, supplier details, unit prices, and UOM control.',
-    },
-    {
-      id: 'recipe-cards',
-      title: 'Recipe Cards',
-      image: '/allabout.png',
-      link: '/myrecipebook/recipes',
-      desc: 'Recipe information, linked ingredients, methods, and automatic ingredient costing.',
-    },
-    {
-      id: 'recipe-costing',
-      title: 'Recipe Costing',
-      image: '/allabout.png',
-      link: '/myrecipebook/recipe-costing',
-      desc: 'Recipe cost, portion cost, markup, selling price, cost percentage, and PDF export.',
-    },
-  ],
-  password: '',
-};
-
-function mergeRequiredCategories(savedCategories: Category[]) {
-  const existingSystem = savedCategories.find((category) => category.id === RECIPE_SYSTEM_CATEGORY.id);
-  const otherCategories = savedCategories.filter((category) => category.id !== RECIPE_SYSTEM_CATEGORY.id);
-
-  const systemCategory: Category = existingSystem
-    ? {
-        ...existingSystem,
-        title: RECIPE_SYSTEM_CATEGORY.title,
-        image: RECIPE_SYSTEM_CATEGORY.image,
-        desc: RECIPE_SYSTEM_CATEGORY.desc,
-        groups: RECIPE_SYSTEM_CATEGORY.groups,
-      }
-    : RECIPE_SYSTEM_CATEGORY;
-
-  return [systemCategory, ...otherCategories];
-}
-
-const DEFAULT_CATEGORIES: Category[] = [
-  RECIPE_SYSTEM_CATEGORY,
+const DEFAULT_GROUPS: Group[] = [
   {
-    id: 'the-globe',
-    title: 'The Globe',
+    id: 'pastry',
+    title: 'Pastry & Bakery',
+    image: '/pastry.png',
+    link: '/myrecipebook/pastry',
+    desc: 'Where artistry meets precision — signature desserts and pastry innovations.',
+  },
+  {
+    id: 'sauces',
+    title: 'Sauces',
+    image: '/sauces.png',
+    link: '/myrecipebook/sauces',
+    desc: 'Emulsions, reductions, and pure culinary craft.',
+  },
+  {
+    id: 'molecular',
+    title: 'Gastronomy & Molecular',
+    image: '/molecular.png',
+    link: '/myrecipebook/molecular',
+    desc: 'Science meets art — modernist techniques, textures, and transformation.',
+  },
+  {
+    id: 'allabout',
+    title: 'All About',
     image: '/allabout.png',
-    desc: 'A complete recipe collection for The Globe — organized by pastry, sauces, gastronomy, and chef knowledge.',
-    groups: [
-      {
-        id: 'pastry',
-        title: 'Pastry & Bakery',
-        image: '/pastry.png',
-        link: '/myrecipebook/pastry',
-        desc: 'Where artistry meets precision — signature desserts and pastry innovations.',
-      },
-      {
-        id: 'sauces',
-        title: 'Sauces',
-        image: '/sauces.png',
-        link: '/myrecipebook/sauces',
-        desc: 'Emulsions, reductions, and pure culinary craft.',
-      },
-      {
-        id: 'molecular',
-        title: 'Gastronomy & Molecular',
-        image: '/molecular.png',
-        link: '/myrecipebook/molecular',
-        desc: 'Science meets art — modernist techniques, textures, and transformation.',
-      },
-      {
-        id: 'allabout',
-        title: 'All About',
-        image: '/allabout.png',
-        link: '/myrecipebook/allabout',
-        desc: 'Notes, foundations, preparations, and chef utilities.',
-      },
-    ],
-    password: '',
+    link: '/myrecipebook/allabout',
+    desc: 'Notes, foundations, preparations, and chef utilities.',
   },
 ];
 
@@ -149,17 +71,8 @@ export default function MyRecipeBook() {
   const [password, setPassword] = useState('');
   const [accessGranted, setAccessGranted] = useState(false);
   const [gateStatus, setGateStatus] = useState<'idle' | 'error' | 'unlocking'>('idle');
-  const [categories, setCategories] = useState<Category[]>(DEFAULT_CATEGORIES);
-  const [activeCategoryId, setActiveCategoryId] = useState<string | null>(null);
-  const [unlockedCategoryIds, setUnlockedCategoryIds] = useState<string[]>([]);
-  const [unlockCategoryId, setUnlockCategoryId] = useState<string | null>(null);
-  const [unlockPassword, setUnlockPassword] = useState('');
-  const [showUnlockPassword, setShowUnlockPassword] = useState(false);
-  const [passwordCategoryId, setPasswordCategoryId] = useState<string | null>(null);
-  const [oldCategoryPassword, setOldCategoryPassword] = useState('');
-  const [newCategoryPassword, setNewCategoryPassword] = useState('');
-  const [showOldCategoryPassword, setShowOldCategoryPassword] = useState(false);
-  const [showNewCategoryPassword, setShowNewCategoryPassword] = useState(false);
+  const [groups, setGroups] = useState<Group[]>(DEFAULT_GROUPS);
+  const [groupsReady, setGroupsReady] = useState(false);
   const [actionToast, setActionToast] = useState<ActionToast | null>(null);
   const [clickBurst, setClickBurst] = useState<ClickBurst | null>(null);
   const gateTimerRef = useRef<number | null>(null);
@@ -172,21 +85,27 @@ export default function MyRecipeBook() {
 
   useEffect(() => {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return;
+    if (!raw) {
+      setGroupsReady(true);
+      return;
+    }
 
     try {
-      const parsed: Category[] = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        setCategories(mergeRequiredCategories(parsed));
+      const parsed: Group[] = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        setGroups(parsed);
       }
     } catch {
-      setCategories(DEFAULT_CATEGORIES);
+      setGroups(DEFAULT_GROUPS);
+    } finally {
+      setGroupsReady(true);
     }
   }, []);
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(categories));
-  }, [categories]);
+    if (!groupsReady) return;
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(groups));
+  }, [groups, groupsReady]);
 
   useEffect(() => {
     return () => {
@@ -204,36 +123,6 @@ export default function MyRecipeBook() {
       }
     };
   }, []);
-
-  const activeCategory = useMemo(
-    () => categories.find((category) => category.id === activeCategoryId) || null,
-    [categories, activeCategoryId],
-  );
-
-  const unlockCategory = useMemo(
-    () => categories.find((category) => category.id === unlockCategoryId) || null,
-    [categories, unlockCategoryId],
-  );
-
-  const passwordCategory = useMemo(
-    () => categories.find((category) => category.id === passwordCategoryId) || null,
-    [categories, passwordCategoryId],
-  );
-
-  const visibleCategories = useMemo(
-    () => categories.filter((category) => category.id !== RECIPE_SYSTEM_CATEGORY.id),
-    [categories],
-  );
-
-  const visibleTotalGroups = useMemo(
-    () => visibleCategories.reduce((total, category) => total + category.groups.length, 0),
-    [visibleCategories],
-  );
-
-  const visibleProtectedCategories = useMemo(
-    () => visibleCategories.filter((category) => cleanPassword(category.password)).length,
-    [visibleCategories],
-  );
 
   const recipeSystemModules = [
     {
@@ -265,7 +154,6 @@ export default function MyRecipeBook() {
     },
   ];
 
-
   function getPointerPosition(event: MouseEvent<HTMLElement>) {
     const rect = event.currentTarget.getBoundingClientRect();
     const x = event.clientX || rect.left + rect.width / 2;
@@ -276,7 +164,7 @@ export default function MyRecipeBook() {
 
   function getToastMessage(variant: ActionToastVariant) {
     if (variant === 'module') return 'Opening management module...';
-    if (variant === 'category') return 'Opening recipe collection...';
+    if (variant === 'group') return 'Opening recipe group...';
     return 'Action confirmed.';
   }
 
@@ -373,7 +261,7 @@ export default function MyRecipeBook() {
             </div>
 
             <div className="recipe-action-toast__icon" aria-hidden="true">
-              {actionToast.variant === 'module' ? '✦' : actionToast.variant === 'category' ? '◆' : '✓'}
+              {actionToast.variant === 'module' ? '✦' : actionToast.variant === 'group' ? '◆' : '✓'}
             </div>
 
             <div className="recipe-action-toast__copy">
@@ -407,174 +295,7 @@ export default function MyRecipeBook() {
     }
   }
 
-  function openCategory(category: Category) {
-    if (!cleanPassword(category.password) || unlockedCategoryIds.includes(category.id)) {
-      setActiveCategoryId(category.id);
-      return;
-    }
-
-    setUnlockCategoryId(category.id);
-    setUnlockPassword('');
-    setShowUnlockPassword(false);
-  }
-
-  function submitUnlockCategory() {
-    if (!unlockCategory) return;
-
-    if (cleanPassword(unlockPassword) === cleanPassword(unlockCategory.password)) {
-      setUnlockedCategoryIds((prev) =>
-        prev.includes(unlockCategory.id) ? prev : [...prev, unlockCategory.id],
-      );
-      setActiveCategoryId(unlockCategory.id);
-      setUnlockCategoryId(null);
-      setUnlockPassword('');
-      setShowUnlockPassword(false);
-    } else {
-      alert('Incorrect category password.');
-      setUnlockPassword('');
-    }
-  }
-
-  function closeUnlockModal() {
-    setUnlockCategoryId(null);
-    setUnlockPassword('');
-    setShowUnlockPassword(false);
-  }
-
-  function openPasswordModal(categoryId: string) {
-    setPasswordCategoryId(categoryId);
-    setOldCategoryPassword('');
-    setNewCategoryPassword('');
-    setShowOldCategoryPassword(false);
-    setShowNewCategoryPassword(false);
-  }
-
-  function closePasswordModal() {
-    setPasswordCategoryId(null);
-    setOldCategoryPassword('');
-    setNewCategoryPassword('');
-    setShowOldCategoryPassword(false);
-    setShowNewCategoryPassword(false);
-  }
-
-  function saveCategoryPassword() {
-    if (!passwordCategory) return;
-
-    if (
-      cleanPassword(passwordCategory.password) &&
-      cleanPassword(oldCategoryPassword) !== cleanPassword(passwordCategory.password)
-    ) {
-      alert('Old password is incorrect.');
-      setOldCategoryPassword('');
-      return;
-    }
-
-    if (!cleanPassword(newCategoryPassword)) {
-      alert('Please enter a new password.');
-      return;
-    }
-
-    setCategories((prev) =>
-      prev.map((category) =>
-        category.id === passwordCategory.id
-          ? { ...category, password: cleanPassword(newCategoryPassword) }
-          : category,
-      ),
-    );
-
-    setUnlockedCategoryIds((prev) =>
-      prev.filter((categoryId) => categoryId !== passwordCategory.id),
-    );
-
-    closePasswordModal();
-  }
-
-  function removeCategoryPassword() {
-    if (!passwordCategory || !cleanPassword(passwordCategory.password)) return;
-
-    if (cleanPassword(oldCategoryPassword) !== cleanPassword(passwordCategory.password)) {
-      alert('Old password is incorrect.');
-      setOldCategoryPassword('');
-      return;
-    }
-
-    if (!confirm(`Remove password from "${passwordCategory.title}"?`)) return;
-
-    setCategories((prev) =>
-      prev.map((category) =>
-        category.id === passwordCategory.id ? { ...category, password: '' } : category,
-      ),
-    );
-
-    setUnlockedCategoryIds((prev) =>
-      prev.filter((categoryId) => categoryId !== passwordCategory.id),
-    );
-
-    closePasswordModal();
-  }
-
-  function addCategory() {
-    const title = prompt('Category name');
-    if (!title?.trim()) return;
-
-    const desc = prompt('Category description') || 'Recipe category.';
-    const image = prompt('PNG icon path', '/allabout.png') || '/allabout.png';
-
-    const category: Category = {
-      id: uid(),
-      title: title.trim(),
-      image: image.trim(),
-      desc: desc.trim(),
-      groups: [],
-      password: '',
-    };
-
-    setCategories((prev) => [category, ...prev]);
-  }
-
-  function renameCategory(categoryId: string) {
-    const category = categories.find((item) => item.id === categoryId);
-    if (!category) return;
-
-    const title = prompt('Rename category', category.title);
-    if (!title?.trim()) return;
-
-    setCategories((prev) =>
-      prev.map((item) =>
-        item.id === categoryId ? { ...item, title: title.trim() } : item,
-      ),
-    );
-  }
-
-  function deleteCategory(categoryId: string) {
-    const category = categories.find((item) => item.id === categoryId);
-    if (!category) return;
-
-    if (!confirm(`Delete category "${category.title}"?`)) return;
-
-    setCategories((prev) => prev.filter((item) => item.id !== categoryId));
-    setUnlockedCategoryIds((prev) => prev.filter((item) => item !== categoryId));
-
-    if (activeCategoryId === categoryId) {
-      setActiveCategoryId(null);
-    }
-  }
-
-  function editCategoryIcon(categoryId: string) {
-    const category = categories.find((item) => item.id === categoryId);
-    if (!category) return;
-
-    const image = prompt('PNG icon path', category.image);
-    if (!image?.trim()) return;
-
-    setCategories((prev) =>
-      prev.map((item) =>
-        item.id === categoryId ? { ...item, image: image.trim() } : item,
-      ),
-    );
-  }
-
-  function addGroup(categoryId: string) {
+  function addGroup() {
     const title = prompt('Group name');
     if (!title?.trim()) return;
 
@@ -592,84 +313,41 @@ export default function MyRecipeBook() {
       desc: desc.trim(),
     };
 
-    setCategories((prev) =>
-      prev.map((category) =>
-        category.id === categoryId
-          ? { ...category, groups: [group, ...category.groups] }
-          : category,
-      ),
-    );
+    setGroups((prev) => [group, ...prev]);
   }
 
-  function renameGroup(categoryId: string, groupId: string) {
-    const group = categories
-      .find((category) => category.id === categoryId)
-      ?.groups.find((item) => item.id === groupId);
-
+  function renameGroup(groupId: string) {
+    const group = groups.find((item) => item.id === groupId);
     if (!group) return;
 
     const title = prompt('Rename group', group.title);
     if (!title?.trim()) return;
 
-    setCategories((prev) =>
-      prev.map((category) =>
-        category.id === categoryId
-          ? {
-              ...category,
-              groups: category.groups.map((item) =>
-                item.id === groupId ? { ...item, title: title.trim() } : item,
-              ),
-            }
-          : category,
-      ),
+    setGroups((prev) =>
+      prev.map((item) => (item.id === groupId ? { ...item, title: title.trim() } : item)),
     );
   }
 
-  function deleteGroup(categoryId: string, groupId: string) {
-    const group = categories
-      .find((category) => category.id === categoryId)
-      ?.groups.find((item) => item.id === groupId);
-
+  function deleteGroup(groupId: string) {
+    const group = groups.find((item) => item.id === groupId);
     if (!group) return;
 
     if (!confirm(`Delete group "${group.title}"?`)) return;
 
-    setCategories((prev) =>
-      prev.map((category) =>
-        category.id === categoryId
-          ? {
-              ...category,
-              groups: category.groups.filter((item) => item.id !== groupId),
-            }
-          : category,
-      ),
-    );
+    setGroups((prev) => prev.filter((item) => item.id !== groupId));
   }
 
-  function editGroupIcon(categoryId: string, groupId: string) {
-    const group = categories
-      .find((category) => category.id === categoryId)
-      ?.groups.find((item) => item.id === groupId);
-
+  function editGroupIcon(groupId: string) {
+    const group = groups.find((item) => item.id === groupId);
     if (!group) return;
 
     const image = prompt('PNG icon path', group.image);
     if (!image?.trim()) return;
 
-    setCategories((prev) =>
-      prev.map((category) =>
-        category.id === categoryId
-          ? {
-              ...category,
-              groups: category.groups.map((item) =>
-                item.id === groupId ? { ...item, image: image.trim() } : item,
-              ),
-            }
-          : category,
-      ),
+    setGroups((prev) =>
+      prev.map((item) => (item.id === groupId ? { ...item, image: image.trim() } : item)),
     );
   }
-
   if (!accessGranted) {
     return (
       <main className={`myrecipebook-auth myrecipebook-auth--${gateStatus}`}>
@@ -1237,428 +915,152 @@ export default function MyRecipeBook() {
       </main>
     );
   }
-
   return (
     <main className="myrecipebook-page myrecipebook-page--revealed">
       <section className="myrecipebook-hero myrecipebook-hero-upgrade">
         <div className="recipe-hero-panel">
           <p className="recipe-eyebrow">Recipe System Dashboard</p>
-          <h1 className="title">{activeCategory ? activeCategory.title : 'My Recipe Book Dashboard'}</h1>
+          <h1 className="title">My Recipe Book Dashboard</h1>
           <p className="subtitle">
-            {activeCategory
-              ? 'Select a recipe group under this category.'
-              : 'Manage raw materials, build recipe cards, and finalize recipe costing from one dashboard.'}
+            Manage raw materials, build recipe cards, and finalize recipe costing from one dashboard.
           </p>
 
           <div className="recipe-hero-actions">
-            {activeCategory ? (
-              <>
-                <button
-                  type="button"
-                  className="btn premium-action-control premium-action-control--dashboard"
-                  onClick={(event) =>
-                    runAnimatedAction(event, 'Dashboard', 'action', () => setActiveCategoryId(null), 320)
-                  }
-                >
-                  Dashboard
-                </button>
-                <button
-                  type="button"
-                  className="btn premium-action-control premium-action-control--add"
-                  onClick={(event) =>
-                    runAnimatedAction(event, 'Add Group', 'action', () => addGroup(activeCategory.id), 320)
-                  }
-                >
-                  Add Group
-                </button>
-              </>
-            ) : (
-              <button
-                type="button"
-                className="btn premium-action-control premium-action-control--add"
-                onClick={(event) =>
-                  runAnimatedAction(event, 'Add Category', 'action', addCategory, 320)
-                }
-              >
-                Add Category
-              </button>
-            )}
+            <button
+              type="button"
+              className="btn premium-action-control premium-action-control--add"
+              onClick={(event) =>
+                runAnimatedAction(event, 'Add Group', 'action', addGroup, 320)
+              }
+            >
+              Add Group
+            </button>
           </div>
         </div>
       </section>
 
-      {!activeCategory && (
-        <section className="recipe-dashboard-shell" aria-label="My Recipe Book dashboard">
-          <div className="recipe-kpi-grid">
-            <article className="recipe-kpi-card">
-              <span>Total Categories</span>
-              <strong>{visibleCategories.length}</strong>
-              <p>Recipe groups and collections</p>
-            </article>
-            <article className="recipe-kpi-card">
-              <span>Total Groups</span>
-              <strong>{visibleTotalGroups}</strong>
-              <p>Organized recipe sections</p>
-            </article>
-            <article className="recipe-kpi-card">
-              <span>Protected</span>
-              <strong>{visibleProtectedCategories}</strong>
-              <p>Password controlled categories</p>
-            </article>
-            <article className="recipe-kpi-card">
-              <span>Created By</span>
-              <strong>Chef Alex</strong>
-              <p>System owner</p>
-            </article>
-          </div>
+      <section className="recipe-dashboard-shell" aria-label="My Recipe Book dashboard">
+        <div className="recipe-kpi-grid">
+          <article className="recipe-kpi-card">
+            <span>Total Groups</span>
+            <strong>{groups.length}</strong>
+            <p>Organized recipe sections</p>
+          </article>
+          <article className="recipe-kpi-card">
+            <span>Created By</span>
+            <strong>Chef Alex</strong>
+            <p>System owner</p>
+          </article>
+        </div>
 
-          <section className="recipe-modules-panel" aria-label="Recipe system modules">
-            <div className="recipe-panel-head">
-              <div>
-                <p className="recipe-eyebrow">Control Center</p>
-                <h2>Management Panels</h2>
-                <p>Choose one panel to manage the complete flow from masterlist to recipe card to recipe costing.</p>
-              </div>
-            </div>
-
-            <div className="recipe-module-grid">
-              {recipeSystemModules.map((module) => (
-                <Link
-                  key={module.id}
-                  href={module.href}
-                  onClick={(event) => openAnimatedLink(event, module.href, module.label)}
-                  className={`recipe-module-card recipe-module-card--${module.id} recipe-module-card--motion-${module.motion}`}
-                >
-                  <div className={`recipe-module-icon recipe-module-icon--${module.motion}`} aria-hidden="true">
-                    {module.icon}
-                  </div>
-                  <span>{module.meta}</span>
-                  <h3>{module.label}</h3>
-                  <p>{module.desc}</p>
-                  <div className="recipe-module-action">
-                    <strong>Open Module</strong>
-                    <b>→</b>
-                  </div>
-                </Link>
-              ))}
-            </div>
-          </section>
-        </section>
-      )}
-
-      {!activeCategory ? (
-        <section className="recipe-categories-panel" aria-label="Recipe categories">
-          <div className="recipe-panel-head recipe-panel-head--compact">
+        <section className="recipe-modules-panel" aria-label="Recipe system modules">
+          <div className="recipe-panel-head">
             <div>
-              <p className="recipe-eyebrow">Collections</p>
-              <h2>Recent Categories</h2>
-              <p>Your recipe groups and protected collections.</p>
+              <p className="recipe-eyebrow">Control Center</p>
+              <h2>Management Panels</h2>
+              <p>Choose one panel to manage the complete flow from masterlist to recipe card to recipe costing.</p>
             </div>
           </div>
 
-          <div className="myrecipebook-grid">
-            {visibleCategories.map((category) => (
-              <div key={category.id} className="myrecipebook-card recipe-collection-card">
-                <button
-                  type="button"
-                  onClick={(event) =>
-                    runAnimatedAction(event, category.title, 'category', () => openCategory(category), 420)
-                  }
-                  aria-label={`Open ${category.title}`}
-                  className="recipe-card-open-button"
-                  style={{
-                    border: 0,
-                    background: 'transparent',
-                    padding: 0,
-                    width: '100%',
-                    cursor: 'pointer',
-                    textAlign: 'inherit',
-                  }}
-                >
-                  <Image
-                    src={category.image}
-                    alt={category.title}
-                    width={600}
-                    height={400}
-                    className="myrecipebook-card__image"
-                  />
-                  <div className="myrecipebook-card__body">
-                    <h3 className="myrecipebook-card__title">
-                      {cleanPassword(category.password) ? '🔒 ' : ''}
-                      {category.title}
-                    </h3>
-                    <p className="myrecipebook-card__desc">{category.desc}</p>
-                  </div>
-                </button>
-
-                <div className="recipe-card-actions">
-                  <button
-                    type="button"
-                    className="btn-ghost premium-mini-control"
-                    onClick={(event) =>
-                      runAnimatedAction(event, 'PNG Icon', 'action', () => editCategoryIcon(category.id), 280)
-                    }
-                  >
-                    PNG Icon
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-ghost premium-mini-control"
-                    onClick={(event) =>
-                      runAnimatedAction(event, 'Rename Category', 'action', () => renameCategory(category.id), 280)
-                    }
-                  >
-                    Rename
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-ghost premium-mini-control"
-                    onClick={(event) =>
-                      runAnimatedAction(event, 'Category Password', 'action', () => openPasswordModal(category.id), 280)
-                    }
-                  >
-                    {cleanPassword(category.password) ? 'Change Password' : 'Set Password'}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-ghost premium-mini-control premium-mini-control--danger"
-                    onClick={(event) =>
-                      runAnimatedAction(event, 'Delete Category', 'action', () => deleteCategory(category.id), 280)
-                    }
-                  >
-                    Delete
-                  </button>
+          <div className="recipe-module-grid">
+            {recipeSystemModules.map((module) => (
+              <Link
+                key={module.id}
+                href={module.href}
+                onClick={(event) => openAnimatedLink(event, module.href, module.label)}
+                className={`recipe-module-card recipe-module-card--${module.id} recipe-module-card--motion-${module.motion}`}
+              >
+                <div className={`recipe-module-icon recipe-module-icon--${module.motion}`} aria-hidden="true">
+                  {module.icon}
                 </div>
-              </div>
+                <span>{module.meta}</span>
+                <h3>{module.label}</h3>
+                <p>{module.desc}</p>
+                <div className="recipe-module-action">
+                  <strong>Open Module</strong>
+                  <b>→</b>
+                </div>
+              </Link>
             ))}
           </div>
         </section>
-      ) : (
-        <div className="myrecipebook-grid">
-          {activeCategory.groups.map((group) => (
-            <div key={group.id} className="myrecipebook-card recipe-collection-card">
-              <button
-                type="button"
-                onClick={(event) =>
-                  runAnimatedAction(event, group.title, 'category', () => router.push(group.link), 520)
-                }
-                aria-label={`Open ${group.title}`}
-                className="recipe-card-open-button"
-                style={{
-                  border: 0,
-                  background: 'transparent',
-                  padding: 0,
-                  width: '100%',
-                  cursor: 'pointer',
-                  textAlign: 'inherit',
-                }}
-              >
-                <Image
-                  src={group.image}
-                  alt={group.title}
-                  width={600}
-                  height={400}
-                  className="myrecipebook-card__image"
-                />
-                <div className="myrecipebook-card__body">
-                  <h3 className="myrecipebook-card__title">{group.title}</h3>
-                  <p className="myrecipebook-card__desc">{group.desc}</p>
-                </div>
-              </button>
+      </section>
 
-              <div className="recipe-card-actions">
-                <button
-                  type="button"
-                  className="btn-ghost premium-mini-control"
-                  onClick={(event) =>
-                    runAnimatedAction(event, 'PNG Icon', 'action', () => editGroupIcon(activeCategory.id, group.id), 280)
-                  }
-                >
-                  PNG Icon
-                </button>
-                <button
-                  type="button"
-                  className="btn-ghost premium-mini-control"
-                  onClick={(event) =>
-                    runAnimatedAction(event, 'Rename Group', 'action', () => renameGroup(activeCategory.id, group.id), 280)
-                  }
-                >
-                  Rename
-                </button>
-                <button
-                  type="button"
-                  className="btn-ghost premium-mini-control premium-mini-control--danger"
-                  onClick={(event) =>
-                    runAnimatedAction(event, 'Delete Group', 'action', () => deleteGroup(activeCategory.id, group.id), 280)
-                  }
-                >
-                  Delete
-                </button>
-              </div>
-            </div>
-          ))}
-
-          {activeCategory.groups.length === 0 && (
-            <div className="myrecipebook-card">
+      <div className="myrecipebook-grid">
+        {groups.map((group) => (
+          <div key={group.id} className="myrecipebook-card recipe-collection-card">
+            <button
+              type="button"
+              onClick={(event) =>
+                runAnimatedAction(event, group.title, 'group', () => router.push(group.link), 520)
+              }
+              aria-label={`Open ${group.title}`}
+              className="recipe-card-open-button"
+              style={{
+                border: 0,
+                background: 'transparent',
+                padding: 0,
+                width: '100%',
+                cursor: 'pointer',
+                textAlign: 'inherit',
+              }}
+            >
+              <Image
+                src={group.image}
+                alt={group.title}
+                width={600}
+                height={400}
+                className="myrecipebook-card__image"
+              />
               <div className="myrecipebook-card__body">
-                <h3 className="myrecipebook-card__title">No groups yet</h3>
-                <p className="myrecipebook-card__desc">Create your first group inside this category.</p>
+                <h3 className="myrecipebook-card__title">{group.title}</h3>
+                <p className="myrecipebook-card__desc">{group.desc}</p>
               </div>
-            </div>
-          )}
-        </div>
-      )}
+            </button>
 
-      {unlockCategory && (
-        <div className="myrecipebook-modal" role="dialog" aria-modal="true" aria-label="Unlock category">
-          <div className="myrecipebook-modal__card">
-            <h2 className="myrecipebook-modal__title">Unlock {unlockCategory.title}</h2>
-            <p className="myrecipebook-modal__desc">Enter this category password to access its groups.</p>
-
-            <div className="myrecipebook-password-field">
-              <input
-                type={showUnlockPassword ? 'text' : 'password'}
-                value={unlockPassword}
-                onChange={(e) => setUnlockPassword(e.target.value)}
-                placeholder="Category password"
-                className="myrecipebook-password-field__input"
-              />
+            <div className="recipe-card-actions">
               <button
                 type="button"
-                className="myrecipebook-password-field__toggle premium-toggle-control"
-                onClick={(event) => {
-                  triggerClickFeedback(event, 'Password Visibility', 'action');
-                  setShowUnlockPassword((prev) => !prev);
-                }}
-                aria-label={showUnlockPassword ? 'Hide password' : 'Show password'}
-              >
-                {showUnlockPassword ? '🙈' : '👁️'}
-              </button>
-            </div>
-
-            <div className="myrecipebook-modal__actions">
-              <button
-                type="button"
-                className="btn premium-action-control premium-action-control--unlock"
+                className="btn-ghost premium-mini-control"
                 onClick={(event) =>
-                  runAnimatedAction(
-                    event,
-                    `Unlock ${unlockCategory.title}`,
-                    'action',
-                    submitUnlockCategory,
-                    320,
-                  )
+                  runAnimatedAction(event, 'PNG Icon', 'action', () => editGroupIcon(group.id), 280)
                 }
               >
-                Unlock
+                PNG Icon
               </button>
               <button
                 type="button"
                 className="btn-ghost premium-mini-control"
                 onClick={(event) =>
-                  runAnimatedAction(event, 'Cancel', 'action', closeUnlockModal, 220)
+                  runAnimatedAction(event, 'Rename Group', 'action', () => renameGroup(group.id), 280)
                 }
               >
-                Cancel
+                Rename
+              </button>
+              <button
+                type="button"
+                className="btn-ghost premium-mini-control premium-mini-control--danger"
+                onClick={(event) =>
+                  runAnimatedAction(event, 'Delete Group', 'action', () => deleteGroup(group.id), 280)
+                }
+              >
+                Delete
               </button>
             </div>
           </div>
-        </div>
-      )}
+        ))}
 
-      {passwordCategory && (
-        <div className="myrecipebook-modal" role="dialog" aria-modal="true" aria-label="Set category password">
-          <div className="myrecipebook-modal__card">
-            <h2 className="myrecipebook-modal__title">
-              {cleanPassword(passwordCategory.password) ? 'Change Password' : 'Set Password'}
-            </h2>
-            <p className="myrecipebook-modal__desc">
-              {cleanPassword(passwordCategory.password)
-                ? `Enter the old password first to change "${passwordCategory.title}".`
-                : `Create a password for "${passwordCategory.title}".`}
-            </p>
-
-            {cleanPassword(passwordCategory.password) && (
-              <div className="myrecipebook-password-field">
-                <input
-                  type={showOldCategoryPassword ? 'text' : 'password'}
-                  value={oldCategoryPassword}
-                  onChange={(e) => setOldCategoryPassword(e.target.value)}
-                  placeholder="Old password"
-                  className="myrecipebook-password-field__input"
-                />
-                <button
-                  type="button"
-                  className="myrecipebook-password-field__toggle premium-toggle-control"
-                  onClick={(event) => {
-                    triggerClickFeedback(event, 'Password Visibility', 'action');
-                    setShowOldCategoryPassword((prev) => !prev);
-                  }}
-                  aria-label={showOldCategoryPassword ? 'Hide old password' : 'Show old password'}
-                >
-                  {showOldCategoryPassword ? '🙈' : '👁️'}
-                </button>
-              </div>
-            )}
-
-            <div className="myrecipebook-password-field">
-              <input
-                type={showNewCategoryPassword ? 'text' : 'password'}
-                value={newCategoryPassword}
-                onChange={(e) => setNewCategoryPassword(e.target.value)}
-                placeholder="New password"
-                className="myrecipebook-password-field__input"
-              />
-              <button
-                type="button"
-                className="myrecipebook-password-field__toggle premium-toggle-control"
-                onClick={(event) => {
-                  triggerClickFeedback(event, 'Password Visibility', 'action');
-                  setShowNewCategoryPassword((prev) => !prev);
-                }}
-                aria-label={showNewCategoryPassword ? 'Hide new password' : 'Show new password'}
-              >
-                {showNewCategoryPassword ? '🙈' : '👁️'}
-              </button>
-            </div>
-
-            <div className="myrecipebook-modal__actions">
-              <button
-                type="button"
-                className="btn premium-action-control premium-action-control--save"
-                onClick={(event) =>
-                  runAnimatedAction(event, 'Save Password', 'action', saveCategoryPassword, 320)
-                }
-              >
-                Save Password
-              </button>
-              {cleanPassword(passwordCategory.password) && (
-                <button
-                  type="button"
-                  className="btn-ghost premium-mini-control premium-mini-control--danger"
-                  onClick={(event) =>
-                    runAnimatedAction(event, 'Remove Password', 'action', removeCategoryPassword, 320)
-                  }
-                >
-                  Remove Password
-                </button>
-              )}
-              <button
-                type="button"
-                className="btn-ghost premium-mini-control"
-                onClick={(event) =>
-                  runAnimatedAction(event, 'Cancel', 'action', closePasswordModal, 220)
-                }
-              >
-                Cancel
-              </button>
+        {groups.length === 0 && (
+          <div className="myrecipebook-card">
+            <div className="myrecipebook-card__body">
+              <h3 className="myrecipebook-card__title">No groups yet</h3>
+              <p className="myrecipebook-card__desc">Create your first group.</p>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </div>
 
       {renderActionFeedback()}
-
       <style jsx global>{`
         .myrecipebook-page--revealed {
           animation: recipeDashboardReveal 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
@@ -1701,7 +1103,6 @@ export default function MyRecipeBook() {
 
         .premium-action-control,
         .premium-mini-control,
-        .premium-toggle-control,
         .recipe-card-open-button,
         .recipe-module-card {
           position: relative !important;
@@ -1748,7 +1149,6 @@ export default function MyRecipeBook() {
 
         .premium-action-control:hover,
         .premium-mini-control:hover,
-        .premium-toggle-control:hover,
         .recipe-card-open-button:hover,
         .recipe-module-card:hover {
           transform: translateY(-8px) scale(1.025);
@@ -1769,7 +1169,6 @@ export default function MyRecipeBook() {
 
         .premium-action-control:active,
         .premium-mini-control:active,
-        .premium-toggle-control:active,
         .recipe-card-open-button:active,
         .recipe-module-card:active {
           transform: scale(0.96);
@@ -1797,13 +1196,12 @@ export default function MyRecipeBook() {
 
         .recipe-kpi-grid {
           display: grid;
-          grid-template-columns: repeat(4, minmax(0, 1fr));
+          grid-template-columns: repeat(2, minmax(0, 1fr));
           gap: 14px;
         }
 
         .recipe-kpi-card,
-        .recipe-modules-panel,
-        .recipe-categories-panel {
+        .recipe-modules-panel {
           border: 1px solid rgba(214, 161, 58, 0.18);
           background:
             radial-gradient(circle at 12% 0%, rgba(240, 185, 74, 0.13), transparent 34%),
@@ -1845,8 +1243,7 @@ export default function MyRecipeBook() {
           font-weight: 650;
         }
 
-        .recipe-modules-panel,
-        .recipe-categories-panel {
+        .recipe-modules-panel {
           padding: clamp(18px, 3vw, 30px);
           border-radius: 34px;
         }
@@ -2036,10 +1433,6 @@ export default function MyRecipeBook() {
           transform: translateX(8px);
         }
 
-        .recipe-categories-panel .myrecipebook-grid {
-          margin-top: 0;
-        }
-
         .recipe-collection-card {
           position: relative;
           overflow: hidden;
@@ -2103,81 +1496,6 @@ export default function MyRecipeBook() {
           gap: 8px;
           flex-wrap: wrap;
           padding: 0 16px 16px;
-        }
-
-        .myrecipebook-modal {
-          position: fixed;
-          inset: 0;
-          z-index: 999999;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          padding: 18px;
-          background: rgba(0, 0, 0, 0.58);
-          backdrop-filter: blur(10px);
-        }
-
-        .myrecipebook-modal__card {
-          width: min(440px, 100%);
-          border-radius: 22px;
-          padding: 22px;
-          background: rgba(255, 255, 255, 0.96);
-          border: 1px solid rgba(0, 0, 0, 0.08);
-          box-shadow: 0 30px 80px rgba(0, 0, 0, 0.28);
-        }
-
-        .myrecipebook-modal__title {
-          margin: 0;
-          font-size: 22px;
-          font-weight: 900;
-        }
-
-        .myrecipebook-modal__desc {
-          margin: 8px 0 16px;
-          font-size: 14px;
-          line-height: 1.5;
-          opacity: 0.72;
-        }
-
-        .myrecipebook-password-field {
-          position: relative;
-          margin-top: 10px;
-        }
-
-        .myrecipebook-password-field__input {
-          width: 100%;
-          padding: 12px 48px 12px 12px;
-          border-radius: 12px;
-          border: 1px solid rgba(0, 0, 0, 0.15);
-          font-size: 14px;
-        }
-
-        .myrecipebook-password-field__toggle {
-          position: absolute;
-          top: 50%;
-          right: 8px;
-          transform: translateY(-50%);
-          height: 34px;
-          width: 34px;
-          border-radius: 10px;
-          border: 1px solid rgba(0, 0, 0, 0.12);
-          background: rgba(255, 255, 255, 0.9);
-          cursor: pointer;
-        }
-
-        .premium-toggle-control:hover {
-          transform: translateY(-50%) scale(1.12);
-        }
-
-        .premium-toggle-control:active {
-          transform: translateY(-50%) scale(0.94);
-        }
-
-        .myrecipebook-modal__actions {
-          display: flex;
-          flex-wrap: wrap;
-          gap: 10px;
-          margin-top: 16px;
         }
 
         .recipe-action-toast {
