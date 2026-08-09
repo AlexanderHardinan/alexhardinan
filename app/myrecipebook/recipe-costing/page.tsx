@@ -4,6 +4,18 @@ import Link from "next/link";
 import type { CSSProperties, MouseEvent } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { onAuthStateChanged } from "firebase/auth";
+
+import { auth } from "../../../lib/firebase";
+import {
+  getLegacyMigrationOwner,
+  LEGACY_COSTING_STORAGE_KEY,
+  migrateLegacyRecipeBookData,
+  saveCostingRecord,
+  subscribeCostingRecords,
+  subscribeRawMaterials,
+  subscribeRecipes,
+} from "../../../lib/myrecipebook-data";
 
 type BaseUom = "gm" | "ml" | "pc";
 
@@ -92,10 +104,6 @@ type ClickBurst = {
   y: number;
 };
 
-const RAW_STORAGE_KEY = "myrecipebook:raw-materials:v1";
-const RECIPE_STORAGE_KEY = "myrecipebook:recipes:v1";
-const COSTING_STORAGE_KEY = "myrecipebook:costing:v1";
-
 function money(value: number) {
   return `₱${value.toLocaleString("en-PH", {
     minimumFractionDigits: 2,
@@ -177,6 +185,11 @@ export default function RecipeCostingPage() {
   const [rawMaterials, setRawMaterials] = useState<RawMaterial[]>([]);
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [costingRecords, setCostingRecords] = useState<CostingRecord[]>([]);
+  const [userId, setUserId] = useState<string | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [materialsLoaded, setMaterialsLoaded] = useState(false);
+  const [recipesLoaded, setRecipesLoaded] = useState(false);
+  const [costingLoaded, setCostingLoaded] = useState(false);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"All" | Recipe["status"]>(
     "All",
@@ -190,40 +203,185 @@ export default function RecipeCostingPage() {
   const router = useRouter();
 
   useEffect(() => {
-    const rawMaterialsData = localStorage.getItem(RAW_STORAGE_KEY);
-    if (rawMaterialsData) {
-      try {
-        const parsed: RawMaterial[] = JSON.parse(rawMaterialsData);
-        if (Array.isArray(parsed)) setRawMaterials(parsed);
-      } catch {
-        setRawMaterials([]);
-      }
-    }
+    let unsubscribeMaterials: (() => void) | null = null;
+    let unsubscribeRecipes: (() => void) | null = null;
+    let unsubscribeCosting: (() => void) | null = null;
+    let active = true;
 
-    const rawRecipes = localStorage.getItem(RECIPE_STORAGE_KEY);
-    if (rawRecipes) {
-      try {
-        const parsed: Recipe[] = JSON.parse(rawRecipes);
-        if (Array.isArray(parsed)) setRecipes(parsed);
-      } catch {
-        setRecipes([]);
+    const unsubscribeAuth = onAuthStateChanged(auth, (user) => {
+      if (unsubscribeMaterials) {
+        unsubscribeMaterials();
+        unsubscribeMaterials = null;
       }
-    }
 
-    const rawCosting = localStorage.getItem(COSTING_STORAGE_KEY);
-    if (rawCosting) {
-      try {
-        const parsed: CostingRecord[] = JSON.parse(rawCosting);
-        if (Array.isArray(parsed)) setCostingRecords(parsed);
-      } catch {
-        setCostingRecords([]);
+      if (unsubscribeRecipes) {
+        unsubscribeRecipes();
+        unsubscribeRecipes = null;
       }
-    }
-  }, []);
+
+      if (unsubscribeCosting) {
+        unsubscribeCosting();
+        unsubscribeCosting = null;
+      }
+
+      setRawMaterials([]);
+      setRecipes([]);
+      setCostingRecords([]);
+      setUserId(user?.uid ?? null);
+      setAuthReady(true);
+      setMaterialsLoaded(false);
+      setRecipesLoaded(false);
+      setCostingLoaded(false);
+      setSearch("");
+      setStatusFilter("All");
+
+      if (!user) {
+        router.replace("/myrecipebook");
+        return;
+      }
+
+      const authenticatedUid = user.uid;
+
+      void (async () => {
+        try {
+          const legacyOwner = getLegacyMigrationOwner();
+
+          if (!legacyOwner || legacyOwner === authenticatedUid) {
+            await migrateLegacyRecipeBookData(authenticatedUid);
+          }
+
+          if (!active || auth.currentUser?.uid !== authenticatedUid) {
+            return;
+          }
+
+          unsubscribeMaterials = subscribeRawMaterials<RawMaterial>(
+            authenticatedUid,
+            (items) => {
+              if (!active || auth.currentUser?.uid !== authenticatedUid) {
+                return;
+              }
+
+              const sortedItems = [...items].sort(
+                (a, b) =>
+                  (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0),
+              );
+
+              setRawMaterials(sortedItems);
+              setMaterialsLoaded(true);
+            },
+            (error) => {
+              console.error(
+                "Recipe Costing Raw Materials realtime subscription failed:",
+                error,
+              );
+
+              if (active && auth.currentUser?.uid === authenticatedUid) {
+                alert(
+                  "Unable to load your Raw Materials from Firebase. Please check your connection and Firebase permissions.",
+                );
+              }
+            },
+          );
+
+          unsubscribeRecipes = subscribeRecipes<Recipe>(
+            authenticatedUid,
+            (items) => {
+              if (!active || auth.currentUser?.uid !== authenticatedUid) {
+                return;
+              }
+
+              const sortedItems = [...items].sort(
+                (a, b) =>
+                  (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0),
+              );
+
+              setRecipes(sortedItems);
+              setRecipesLoaded(true);
+            },
+            (error) => {
+              console.error(
+                "Recipe Costing Recipes realtime subscription failed:",
+                error,
+              );
+
+              if (active && auth.currentUser?.uid === authenticatedUid) {
+                alert(
+                  "Unable to load your Recipes from Firebase. Please check your connection and Firebase permissions.",
+                );
+              }
+            },
+          );
+
+          unsubscribeCosting = subscribeCostingRecords<CostingRecord>(
+            authenticatedUid,
+            (items) => {
+              if (!active || auth.currentUser?.uid !== authenticatedUid) {
+                return;
+              }
+
+              setCostingRecords(items);
+              setCostingLoaded(true);
+            },
+            (error) => {
+              console.error(
+                "Recipe Costing realtime subscription failed:",
+                error,
+              );
+
+              if (active && auth.currentUser?.uid === authenticatedUid) {
+                alert(
+                  "Unable to load your Recipe Costing records from Firebase. Please check your connection and Firebase permissions.",
+                );
+              }
+            },
+          );
+        } catch (error) {
+          console.error("Recipe Book migration failed:", error);
+
+          if (active && auth.currentUser?.uid === authenticatedUid) {
+            alert(
+              "Unable to prepare your existing Recipe Book data for this account. Your browser data has not been deleted or changed.",
+            );
+
+            router.replace("/myrecipebook");
+          }
+        }
+      })();
+    });
+
+    return () => {
+      active = false;
+
+      if (unsubscribeMaterials) {
+        unsubscribeMaterials();
+      }
+
+      if (unsubscribeRecipes) {
+        unsubscribeRecipes();
+      }
+
+      if (unsubscribeCosting) {
+        unsubscribeCosting();
+      }
+
+      unsubscribeAuth();
+    };
+  }, [router]);
 
   useEffect(() => {
-    localStorage.setItem(COSTING_STORAGE_KEY, JSON.stringify(costingRecords));
-  }, [costingRecords]);
+    if (!userId || !costingLoaded) {
+      return;
+    }
+
+    if (getLegacyMigrationOwner() !== userId) {
+      return;
+    }
+
+    window.localStorage.setItem(
+      LEGACY_COSTING_STORAGE_KEY,
+      JSON.stringify(costingRecords),
+    );
+  }, [userId, costingLoaded, costingRecords]);
 
   useEffect(() => {
     return () => {
@@ -356,31 +514,49 @@ export default function RecipeCostingPage() {
     key: "markupPercent" | "manualSellingPrice",
     value: number,
   ) {
-    setCostingRecords((prev) => {
-      const existing = prev.find((record) => record.recipeId === recipeId);
-      const nextValue = Number(value) || 0;
+    if (!userId) {
+      alert(
+        "Please sign in to your Google account before updating Recipe Costing.",
+      );
+      return;
+    }
 
-      if (existing) {
-        return prev.map((record) =>
-          record.recipeId === recipeId
-            ? {
-                ...record,
-                [key]: nextValue,
-                updatedAt: Date.now(),
-              }
-            : record,
-        );
-      }
+    const existing = costingRecords.find(
+      (record) => record.recipeId === recipeId,
+    );
+    const nextValue = Number(value) || 0;
 
-      return [
-        ...prev,
-        {
+    const nextRecord: CostingRecord = existing
+      ? {
+          ...existing,
+          [key]: nextValue,
+          updatedAt: Date.now(),
+        }
+      : {
           recipeId,
           markupPercent: key === "markupPercent" ? nextValue : 30,
           manualSellingPrice: key === "manualSellingPrice" ? nextValue : 0,
           updatedAt: Date.now(),
-        },
-      ];
+        };
+
+    setCostingRecords((prev) => {
+      const exists = prev.some((record) => record.recipeId === recipeId);
+
+      if (exists) {
+        return prev.map((record) =>
+          record.recipeId === recipeId ? nextRecord : record,
+        );
+      }
+
+      return [...prev, nextRecord];
+    });
+
+    void saveCostingRecord(userId, nextRecord).catch((error) => {
+      console.error("Unable to save Recipe Costing record:", error);
+
+      alert(
+        "Unable to save the Recipe Costing change. Please check your connection and try again.",
+      );
     });
   }
 
@@ -388,7 +564,8 @@ export default function RecipeCostingPage() {
     const record = getCostingRecord(recipe.id);
     const totalCost = recipeTotalCost(recipe, rawMaterials);
     const portionCost = recipeCostPerPortion(recipe, rawMaterials);
-    const targetCostPercent = record.markupPercent > 0 ? record.markupPercent : 30;
+    const targetCostPercent =
+      record.markupPercent > 0 ? record.markupPercent : 30;
     const suggestedSellingPrice =
       targetCostPercent > 0 ? portionCost / (targetCostPercent / 100) : 0;
     const sellingPrice =
@@ -539,7 +716,10 @@ export default function RecipeCostingPage() {
             className={`costing-action-toast costing-action-toast--${actionToast.variant}`}
             role="status"
           >
-            <div className="costing-action-toast__fireworks" aria-hidden="true">
+            <div
+              className="costing-action-toast__fireworks"
+              aria-hidden="true"
+            >
               {Array.from({ length: 18 }).map((_, index) => (
                 <span
                   key={`${actionToast.id}-toast-${index}`}
@@ -566,6 +746,16 @@ export default function RecipeCostingPage() {
     );
   }
 
+  if (
+    !authReady ||
+    !userId ||
+    !materialsLoaded ||
+    !recipesLoaded ||
+    !costingLoaded
+  ) {
+    return null;
+  }
+
   return (
     <main className="costing-page">
       <section className="costing-hero">
@@ -582,21 +772,33 @@ export default function RecipeCostingPage() {
           <Link
             href="/myrecipebook/dashboard"
             className="costing-link costing-ui-control costing-ui-control--dashboard"
-            onClick={(event) => openAnimatedLink(event, "/myrecipebook/dashboard", "Dashboard")}
+            onClick={(event) =>
+              openAnimatedLink(event, "/myrecipebook/dashboard", "Dashboard")
+            }
           >
             Dashboard
           </Link>
+
           <Link
             href="/myrecipebook/recipes"
             className="costing-link costing-ui-control"
-            onClick={(event) => openAnimatedLink(event, "/myrecipebook/recipes", "Recipe Cards")}
+            onClick={(event) =>
+              openAnimatedLink(event, "/myrecipebook/recipes", "Recipe Cards")
+            }
           >
             Recipe Cards
           </Link>
+
           <Link
             href="/myrecipebook/raw-materials"
             className="costing-link costing-ui-control"
-            onClick={(event) => openAnimatedLink(event, "/myrecipebook/raw-materials", "Raw Materials")}
+            onClick={(event) =>
+              openAnimatedLink(
+                event,
+                "/myrecipebook/raw-materials",
+                "Raw Materials",
+              )
+            }
           >
             Raw Materials
           </Link>
@@ -608,14 +810,17 @@ export default function RecipeCostingPage() {
           <span>Total Recipes</span>
           <strong>{recipes.length}</strong>
         </article>
+
         <article>
           <span>Active Recipes</span>
           <strong>{activeRecipes}</strong>
         </article>
+
         <article>
           <span>Total Recipe Value</span>
           <strong>{money(totalRecipeValue)}</strong>
         </article>
+
         <article>
           <span>Average Portion Cost</span>
           <strong>{money(averageCostPerPortion)}</strong>
@@ -674,19 +879,29 @@ export default function RecipeCostingPage() {
               {filteredRecipes.map((recipe) => {
                 const record = getCostingRecord(recipe.id);
                 const totalCost = recipeTotalCost(recipe, rawMaterials);
-                const portionCost = recipeCostPerPortion(recipe, rawMaterials);
-                const targetCostPercent = record.markupPercent > 0 ? record.markupPercent : 30;
+                const portionCost = recipeCostPerPortion(
+                  recipe,
+                  rawMaterials,
+                );
+                const targetCostPercent =
+                  record.markupPercent > 0 ? record.markupPercent : 30;
                 const suggestedSellingPrice =
-                  targetCostPercent > 0 ? portionCost / (targetCostPercent / 100) : 0;
+                  targetCostPercent > 0
+                    ? portionCost / (targetCostPercent / 100)
+                    : 0;
                 const sellingPrice =
                   record.manualSellingPrice > 0
                     ? record.manualSellingPrice
                     : suggestedSellingPrice;
                 const costPercent =
-                  sellingPrice > 0 ? (portionCost / sellingPrice) * 100 : 0;
+                  sellingPrice > 0
+                    ? (portionCost / sellingPrice) * 100
+                    : 0;
                 const grossProfit = sellingPrice - portionCost;
                 const grossMargin =
-                  sellingPrice > 0 ? (grossProfit / sellingPrice) * 100 : 0;
+                  sellingPrice > 0
+                    ? (grossProfit / sellingPrice) * 100
+                    : 0;
 
                 return (
                   <tr key={recipe.id}>
@@ -694,14 +909,20 @@ export default function RecipeCostingPage() {
                       <strong>{recipe.name}</strong>
                       <span>{recipe.code}</span>
                     </td>
+
                     <td>{recipe.courseCategory}</td>
+
                     <td>
-                      <em className={`status-${recipe.status.toLowerCase()}`}>
+                      <em
+                        className={`status-${recipe.status.toLowerCase()}`}
+                      >
                         {recipe.status}
                       </em>
                     </td>
+
                     <td>{money(totalCost)}</td>
                     <td>{money(portionCost)}</td>
+
                     <td>
                       <input
                         type="number"
@@ -717,7 +938,9 @@ export default function RecipeCostingPage() {
                         }
                       />
                     </td>
+
                     <td>{money(suggestedSellingPrice)}</td>
+
                     <td>
                       <input
                         type="number"
@@ -733,15 +956,21 @@ export default function RecipeCostingPage() {
                         }
                       />
                     </td>
+
                     <td>{percent(costPercent)}</td>
                     <td>{money(grossProfit)}</td>
                     <td>{percent(grossMargin)}</td>
+
                     <td>
                       <button
                         type="button"
                         className="costing-small-btn costing-ui-control costing-ui-control--export"
                         onClick={(event) => {
-                          triggerClickFeedback(event, `PDF ${recipe.name}`, "export");
+                          triggerClickFeedback(
+                            event,
+                            `PDF ${recipe.name}`,
+                            "export",
+                          );
                           printCosting(recipe);
                         }}
                       >
@@ -903,8 +1132,16 @@ export default function RecipeCostingPage() {
           z-index: 0;
           opacity: 0;
           background:
-            radial-gradient(circle at 20% 0%, rgba(240, 185, 74, 0.22), transparent 42%),
-            radial-gradient(circle at 90% 15%, rgba(255, 255, 255, 0.42), transparent 34%);
+            radial-gradient(
+              circle at 20% 0%,
+              rgba(240, 185, 74, 0.22),
+              transparent 42%
+            ),
+            radial-gradient(
+              circle at 90% 15%,
+              rgba(255, 255, 255, 0.42),
+              transparent 34%
+            );
           transition: opacity 220ms ease;
           pointer-events: none;
         }
@@ -1156,13 +1393,18 @@ export default function RecipeCostingPage() {
           border: 1px solid rgba(214, 161, 58, 0.32);
           color: #171d1f;
           background:
-            radial-gradient(circle at 16% 0%, rgba(240, 185, 74, 0.26), transparent 42%),
+            radial-gradient(
+              circle at 16% 0%,
+              rgba(240, 185, 74, 0.26),
+              transparent 42%
+            ),
             rgba(255, 255, 255, 0.94);
           box-shadow:
             0 28px 90px rgba(11, 15, 16, 0.22),
             0 0 0 8px rgba(214, 161, 58, 0.08);
           backdrop-filter: blur(18px);
-          animation: costingToastGrandEntrance 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+          animation: costingToastGrandEntrance 420ms
+            cubic-bezier(0.22, 1, 0.36, 1) both;
         }
 
         .costing-action-toast__icon {
@@ -1246,6 +1488,7 @@ export default function RecipeCostingPage() {
           from {
             transform: translateX(0) rotate(12deg);
           }
+
           to {
             transform: translateX(440%) rotate(12deg);
           }
@@ -1256,6 +1499,7 @@ export default function RecipeCostingPage() {
             opacity: 0;
             transform: translateY(24px) scale(0.92);
           }
+
           to {
             opacity: 1;
             transform: translateY(0) scale(1);
@@ -1266,9 +1510,11 @@ export default function RecipeCostingPage() {
           0% {
             transform: scale(0.72) rotate(-12deg);
           }
+
           55% {
             transform: scale(1.18) rotate(8deg);
           }
+
           100% {
             transform: scale(1) rotate(0deg);
           }
@@ -1279,6 +1525,7 @@ export default function RecipeCostingPage() {
             opacity: 1;
             transform: rotate(var(--angle)) translateX(0) scale(1);
           }
+
           100% {
             opacity: 0;
             transform: rotate(var(--angle)) translateX(118px) scale(0.15);
@@ -1290,9 +1537,11 @@ export default function RecipeCostingPage() {
             opacity: 1;
             transform: rotate(var(--angle)) translateX(0) scale(1);
           }
+
           62% {
             opacity: 1;
           }
+
           100% {
             opacity: 0;
             transform: rotate(var(--angle)) translateX(96px) scale(0.12);
