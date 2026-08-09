@@ -9,7 +9,6 @@ import { onAuthStateChanged } from "firebase/auth";
 import { auth } from "../../../lib/firebase";
 import {
   getLegacyMigrationOwner,
-  LEGACY_COSTING_STORAGE_KEY,
   migrateLegacyRecipeBookData,
   saveCostingRecord,
   subscribeCostingRecords,
@@ -133,10 +132,15 @@ function escapeHtml(input: string) {
     .replaceAll("'", "&#039;");
 }
 
-function getMaterial(ingredient: RecipeIngredient, materials: RawMaterial[]) {
+function getMaterial(
+  ingredient: RecipeIngredient,
+  materials: RawMaterial[],
+) {
   return (
-    materials.find((material) => material.id === ingredient.rawMaterialId) ||
-    null
+    materials.find(
+      (material) =>
+        material.id === ingredient.rawMaterialId,
+    ) || null
   );
 }
 
@@ -145,7 +149,12 @@ function getLiveUnitCost(
   materials: RawMaterial[],
 ) {
   const material = getMaterial(ingredient, materials);
-  return safeNumber(material?.unitCost ?? ingredient.unitCost ?? 0);
+
+  return safeNumber(
+    material?.unitCost ??
+      ingredient.unitCost ??
+      0,
+  );
 }
 
 function getLiveBaseUom(
@@ -153,12 +162,18 @@ function getLiveBaseUom(
   materials: RawMaterial[],
 ) {
   const material = getMaterial(ingredient, materials);
+
   return material?.baseUom ?? ingredient.baseUom;
 }
 
-function getEffectiveQty(ingredient: RecipeIngredient) {
+function getEffectiveQty(
+  ingredient: RecipeIngredient,
+) {
   const qtyUsed = safeNumber(ingredient.qtyUsed);
-  const wastePercent = safeNumber(ingredient.wastePercent ?? 0);
+  const wastePercent = safeNumber(
+    ingredient.wastePercent ?? 0,
+  );
+
   return qtyUsed + qtyUsed * (wastePercent / 100);
 }
 
@@ -166,188 +181,292 @@ function getIngredientLineCost(
   ingredient: RecipeIngredient,
   materials: RawMaterial[],
 ) {
-  return getEffectiveQty(ingredient) * getLiveUnitCost(ingredient, materials);
+  return (
+    getEffectiveQty(ingredient) *
+    getLiveUnitCost(ingredient, materials)
+  );
 }
 
-function recipeTotalCost(recipe: Recipe, materials: RawMaterial[]) {
+function recipeTotalCost(
+  recipe: Recipe,
+  materials: RawMaterial[],
+) {
   return recipe.ingredients.reduce(
-    (sum, item) => sum + getIngredientLineCost(item, materials),
+    (sum, item) =>
+      sum +
+      getIngredientLineCost(item, materials),
     0,
   );
 }
 
-function recipeCostPerPortion(recipe: Recipe, materials: RawMaterial[]) {
+function recipeCostPerPortion(
+  recipe: Recipe,
+  materials: RawMaterial[],
+) {
   const portions = Number(recipe.portionYield) || 1;
-  return recipeTotalCost(recipe, materials) / portions;
+
+  return (
+    recipeTotalCost(recipe, materials) /
+    portions
+  );
 }
 
 export default function RecipeCostingPage() {
-  const [rawMaterials, setRawMaterials] = useState<RawMaterial[]>([]);
-  const [recipes, setRecipes] = useState<Recipe[]>([]);
-  const [costingRecords, setCostingRecords] = useState<CostingRecord[]>([]);
-  const [userId, setUserId] = useState<string | null>(null);
-  const [authReady, setAuthReady] = useState(false);
-  const [materialsLoaded, setMaterialsLoaded] = useState(false);
-  const [recipesLoaded, setRecipesLoaded] = useState(false);
-  const [costingLoaded, setCostingLoaded] = useState(false);
-  const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"All" | Recipe["status"]>(
-    "All",
-  );
-  const [actionToast, setActionToast] = useState<ActionToast | null>(null);
-  const [clickBurst, setClickBurst] = useState<ClickBurst | null>(null);
+  const [rawMaterials, setRawMaterials] =
+    useState<RawMaterial[]>([]);
+  const [recipes, setRecipes] =
+    useState<Recipe[]>([]);
+  const [costingRecords, setCostingRecords] =
+    useState<CostingRecord[]>([]);
 
-  const toastTimerRef = useRef<number | null>(null);
-  const burstTimerRef = useRef<number | null>(null);
-  const actionTimerRef = useRef<number | null>(null);
+  const [userId, setUserId] =
+    useState<string | null>(null);
+  const [authReady, setAuthReady] =
+    useState(false);
+  const [materialsLoaded, setMaterialsLoaded] =
+    useState(false);
+  const [recipesLoaded, setRecipesLoaded] =
+    useState(false);
+  const [costingLoaded, setCostingLoaded] =
+    useState(false);
+
+  const [search, setSearch] = useState("");
+
+  const [statusFilter, setStatusFilter] =
+    useState<"All" | Recipe["status"]>("All");
+
+  const [actionToast, setActionToast] =
+    useState<ActionToast | null>(null);
+
+  const [clickBurst, setClickBurst] =
+    useState<ClickBurst | null>(null);
+
+  const toastTimerRef =
+    useRef<number | null>(null);
+  const burstTimerRef =
+    useRef<number | null>(null);
+  const actionTimerRef =
+    useRef<number | null>(null);
+
   const router = useRouter();
 
   useEffect(() => {
-    let unsubscribeMaterials: (() => void) | null = null;
-    let unsubscribeRecipes: (() => void) | null = null;
-    let unsubscribeCosting: (() => void) | null = null;
+    let unsubscribeMaterials:
+      | (() => void)
+      | null = null;
+
+    let unsubscribeRecipes:
+      | (() => void)
+      | null = null;
+
+    let unsubscribeCosting:
+      | (() => void)
+      | null = null;
+
     let active = true;
 
-    const unsubscribeAuth = onAuthStateChanged(auth, (user) => {
-      if (unsubscribeMaterials) {
-        unsubscribeMaterials();
-        unsubscribeMaterials = null;
-      }
+    const unsubscribeAuth =
+      onAuthStateChanged(auth, (user) => {
+        if (unsubscribeMaterials) {
+          unsubscribeMaterials();
+          unsubscribeMaterials = null;
+        }
 
-      if (unsubscribeRecipes) {
-        unsubscribeRecipes();
-        unsubscribeRecipes = null;
-      }
+        if (unsubscribeRecipes) {
+          unsubscribeRecipes();
+          unsubscribeRecipes = null;
+        }
 
-      if (unsubscribeCosting) {
-        unsubscribeCosting();
-        unsubscribeCosting = null;
-      }
+        if (unsubscribeCosting) {
+          unsubscribeCosting();
+          unsubscribeCosting = null;
+        }
 
-      setRawMaterials([]);
-      setRecipes([]);
-      setCostingRecords([]);
-      setUserId(user?.uid ?? null);
-      setAuthReady(true);
-      setMaterialsLoaded(false);
-      setRecipesLoaded(false);
-      setCostingLoaded(false);
-      setSearch("");
-      setStatusFilter("All");
+        setRawMaterials([]);
+        setRecipes([]);
+        setCostingRecords([]);
 
-      if (!user) {
-        router.replace("/myrecipebook");
-        return;
-      }
+        setUserId(user?.uid ?? null);
+        setAuthReady(true);
 
-      const authenticatedUid = user.uid;
+        setMaterialsLoaded(false);
+        setRecipesLoaded(false);
+        setCostingLoaded(false);
 
-      void (async () => {
-        try {
-          const legacyOwner = getLegacyMigrationOwner();
+        setSearch("");
+        setStatusFilter("All");
 
-          if (!legacyOwner || legacyOwner === authenticatedUid) {
-            await migrateLegacyRecipeBookData(authenticatedUid);
-          }
+        if (!user) {
+          router.replace("/myrecipebook");
+          return;
+        }
 
-          if (!active || auth.currentUser?.uid !== authenticatedUid) {
-            return;
-          }
+        const authenticatedUid = user.uid;
 
-          unsubscribeMaterials = subscribeRawMaterials<RawMaterial>(
-            authenticatedUid,
-            (items) => {
-              if (!active || auth.currentUser?.uid !== authenticatedUid) {
-                return;
-              }
+        void (async () => {
+          try {
+            const legacyOwner =
+              getLegacyMigrationOwner();
 
-              const sortedItems = [...items].sort(
-                (a, b) =>
-                  (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0),
+            if (
+              !legacyOwner ||
+              legacyOwner === authenticatedUid
+            ) {
+              await migrateLegacyRecipeBookData(
+                authenticatedUid,
+              );
+            }
+
+            if (
+              !active ||
+              auth.currentUser?.uid !==
+                authenticatedUid
+            ) {
+              return;
+            }
+
+            unsubscribeMaterials =
+              subscribeRawMaterials<RawMaterial>(
+                authenticatedUid,
+                (items) => {
+                  if (
+                    !active ||
+                    auth.currentUser?.uid !==
+                      authenticatedUid
+                  ) {
+                    return;
+                  }
+
+                  const sortedItems = [
+                    ...items,
+                  ].sort(
+                    (a, b) =>
+                      (Number(b.updatedAt) ||
+                        0) -
+                      (Number(a.updatedAt) ||
+                        0),
+                  );
+
+                  setRawMaterials(
+                    sortedItems,
+                  );
+                  setMaterialsLoaded(true);
+                },
+                (error) => {
+                  console.error(
+                    "Recipe Costing Raw Materials realtime subscription failed:",
+                    error,
+                  );
+
+                  if (
+                    active &&
+                    auth.currentUser?.uid ===
+                      authenticatedUid
+                  ) {
+                    alert(
+                      "Unable to load your Raw Materials from Firebase. Please check your connection and Firebase permissions.",
+                    );
+                  }
+                },
               );
 
-              setRawMaterials(sortedItems);
-              setMaterialsLoaded(true);
-            },
-            (error) => {
-              console.error(
-                "Recipe Costing Raw Materials realtime subscription failed:",
-                error,
+            unsubscribeRecipes =
+              subscribeRecipes<Recipe>(
+                authenticatedUid,
+                (items) => {
+                  if (
+                    !active ||
+                    auth.currentUser?.uid !==
+                      authenticatedUid
+                  ) {
+                    return;
+                  }
+
+                  const sortedItems = [
+                    ...items,
+                  ].sort(
+                    (a, b) =>
+                      (Number(b.updatedAt) ||
+                        0) -
+                      (Number(a.updatedAt) ||
+                        0),
+                  );
+
+                  setRecipes(sortedItems);
+                  setRecipesLoaded(true);
+                },
+                (error) => {
+                  console.error(
+                    "Recipe Costing Recipes realtime subscription failed:",
+                    error,
+                  );
+
+                  if (
+                    active &&
+                    auth.currentUser?.uid ===
+                      authenticatedUid
+                  ) {
+                    alert(
+                      "Unable to load your Recipes from Firebase. Please check your connection and Firebase permissions.",
+                    );
+                  }
+                },
               );
 
-              if (active && auth.currentUser?.uid === authenticatedUid) {
-                alert(
-                  "Unable to load your Raw Materials from Firebase. Please check your connection and Firebase permissions.",
-                );
-              }
-            },
-          );
+            unsubscribeCosting =
+              subscribeCostingRecords<CostingRecord>(
+                authenticatedUid,
+                (items) => {
+                  if (
+                    !active ||
+                    auth.currentUser?.uid !==
+                      authenticatedUid
+                  ) {
+                    return;
+                  }
 
-          unsubscribeRecipes = subscribeRecipes<Recipe>(
-            authenticatedUid,
-            (items) => {
-              if (!active || auth.currentUser?.uid !== authenticatedUid) {
-                return;
-              }
+                  setCostingRecords(items);
+                  setCostingLoaded(true);
+                },
+                (error) => {
+                  console.error(
+                    "Recipe Costing realtime subscription failed:",
+                    error,
+                  );
 
-              const sortedItems = [...items].sort(
-                (a, b) =>
-                  (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0),
+                  if (
+                    active &&
+                    auth.currentUser?.uid ===
+                      authenticatedUid
+                  ) {
+                    alert(
+                      "Unable to load your Recipe Costing records from Firebase. Please check your connection and Firebase permissions.",
+                    );
+                  }
+                },
               );
-
-              setRecipes(sortedItems);
-              setRecipesLoaded(true);
-            },
-            (error) => {
-              console.error(
-                "Recipe Costing Recipes realtime subscription failed:",
-                error,
-              );
-
-              if (active && auth.currentUser?.uid === authenticatedUid) {
-                alert(
-                  "Unable to load your Recipes from Firebase. Please check your connection and Firebase permissions.",
-                );
-              }
-            },
-          );
-
-          unsubscribeCosting = subscribeCostingRecords<CostingRecord>(
-            authenticatedUid,
-            (items) => {
-              if (!active || auth.currentUser?.uid !== authenticatedUid) {
-                return;
-              }
-
-              setCostingRecords(items);
-              setCostingLoaded(true);
-            },
-            (error) => {
-              console.error(
-                "Recipe Costing realtime subscription failed:",
-                error,
-              );
-
-              if (active && auth.currentUser?.uid === authenticatedUid) {
-                alert(
-                  "Unable to load your Recipe Costing records from Firebase. Please check your connection and Firebase permissions.",
-                );
-              }
-            },
-          );
-        } catch (error) {
-          console.error("Recipe Book migration failed:", error);
-
-          if (active && auth.currentUser?.uid === authenticatedUid) {
-            alert(
-              "Unable to prepare your existing Recipe Book data for this account. Your browser data has not been deleted or changed.",
+          } catch (error) {
+            console.error(
+              "Recipe Book migration failed:",
+              error,
             );
 
-            router.replace("/myrecipebook");
+            if (
+              active &&
+              auth.currentUser?.uid ===
+                authenticatedUid
+            ) {
+              alert(
+                "Unable to prepare your existing Recipe Book data for this account. Your browser data has not been deleted or changed.",
+              );
+
+              router.replace(
+                "/myrecipebook",
+              );
+            }
           }
-        }
-      })();
-    });
+        })();
+      });
 
     return () => {
       active = false;
@@ -369,25 +488,24 @@ export default function RecipeCostingPage() {
   }, [router]);
 
   useEffect(() => {
-    if (!userId || !costingLoaded) {
-      return;
-    }
-
-    if (getLegacyMigrationOwner() !== userId) {
-      return;
-    }
-
-    window.localStorage.setItem(
-      LEGACY_COSTING_STORAGE_KEY,
-      JSON.stringify(costingRecords),
-    );
-  }, [userId, costingLoaded, costingRecords]);
-
-  useEffect(() => {
     return () => {
-      if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
-      if (burstTimerRef.current) window.clearTimeout(burstTimerRef.current);
-      if (actionTimerRef.current) window.clearTimeout(actionTimerRef.current);
+      if (toastTimerRef.current) {
+        window.clearTimeout(
+          toastTimerRef.current,
+        );
+      }
+
+      if (burstTimerRef.current) {
+        window.clearTimeout(
+          burstTimerRef.current,
+        );
+      }
+
+      if (actionTimerRef.current) {
+        window.clearTimeout(
+          actionTimerRef.current,
+        );
+      }
     };
   }, []);
 
@@ -396,7 +514,9 @@ export default function RecipeCostingPage() {
 
     return recipes.filter((recipe) => {
       const statusMatch =
-        statusFilter === "All" || recipe.status === statusFilter;
+        statusFilter === "All" ||
+        recipe.status === statusFilter;
+
       const searchMatch =
         !q ||
         [
@@ -406,7 +526,9 @@ export default function RecipeCostingPage() {
           recipe.cuisine,
           recipe.status,
           recipe.createdBy,
-          recipe.ingredients.map((item) => item.name).join(" "),
+          recipe.ingredients
+            .map((item) => item.name)
+            .join(" "),
         ]
           .join(" ")
           .toLowerCase()
@@ -419,39 +541,71 @@ export default function RecipeCostingPage() {
   const totalRecipeValue = useMemo(
     () =>
       recipes.reduce(
-        (sum, recipe) => sum + recipeTotalCost(recipe, rawMaterials),
+        (sum, recipe) =>
+          sum +
+          recipeTotalCost(
+            recipe,
+            rawMaterials,
+          ),
         0,
       ),
     [recipes, rawMaterials],
   );
 
-  const averageCostPerPortion = useMemo(() => {
-    if (!recipes.length) return 0;
-    return (
-      recipes.reduce(
-        (sum, recipe) => sum + recipeCostPerPortion(recipe, rawMaterials),
-        0,
-      ) / recipes.length
-    );
-  }, [recipes, rawMaterials]);
+  const averageCostPerPortion =
+    useMemo(() => {
+      if (!recipes.length) return 0;
+
+      return (
+        recipes.reduce(
+          (sum, recipe) =>
+            sum +
+            recipeCostPerPortion(
+              recipe,
+              rawMaterials,
+            ),
+          0,
+        ) / recipes.length
+      );
+    }, [recipes, rawMaterials]);
 
   const activeRecipes = useMemo(
-    () => recipes.filter((recipe) => recipe.status === "Active").length,
+    () =>
+      recipes.filter(
+        (recipe) =>
+          recipe.status === "Active",
+      ).length,
     [recipes],
   );
 
-  function getPointerPosition(event: MouseEvent<HTMLElement>) {
-    const rect = event.currentTarget.getBoundingClientRect();
+  function getPointerPosition(
+    event: MouseEvent<HTMLElement>,
+  ) {
+    const rect =
+      event.currentTarget.getBoundingClientRect();
 
     return {
-      x: event.clientX || rect.left + rect.width / 2,
-      y: event.clientY || rect.top + rect.height / 2,
+      x:
+        event.clientX ||
+        rect.left + rect.width / 2,
+
+      y:
+        event.clientY ||
+        rect.top + rect.height / 2,
     };
   }
 
-  function getToastMessage(variant: ActionToastVariant) {
-    if (variant === "navigation") return "Opening linked recipe module...";
-    if (variant === "export") return "Preparing costing PDF...";
+  function getToastMessage(
+    variant: ActionToastVariant,
+  ) {
+    if (variant === "navigation") {
+      return "Opening linked recipe module...";
+    }
+
+    if (variant === "export") {
+      return "Preparing costing PDF...";
+    }
+
     return "Action confirmed.";
   }
 
@@ -460,13 +614,29 @@ export default function RecipeCostingPage() {
     label: string,
     variant: ActionToastVariant = "action",
   ) {
-    const { x, y } = getPointerPosition(event);
+    const { x, y } =
+      getPointerPosition(event);
+
     const id = Date.now();
 
-    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
-    if (burstTimerRef.current) window.clearTimeout(burstTimerRef.current);
+    if (toastTimerRef.current) {
+      window.clearTimeout(
+        toastTimerRef.current,
+      );
+    }
 
-    setClickBurst({ id, x, y });
+    if (burstTimerRef.current) {
+      window.clearTimeout(
+        burstTimerRef.current,
+      );
+    }
+
+    setClickBurst({
+      id,
+      x,
+      y,
+    });
+
     setActionToast({
       id,
       label,
@@ -474,13 +644,23 @@ export default function RecipeCostingPage() {
       message: getToastMessage(variant),
     });
 
-    burstTimerRef.current = window.setTimeout(() => {
-      setClickBurst((current) => (current?.id === id ? null : current));
-    }, 980);
+    burstTimerRef.current =
+      window.setTimeout(() => {
+        setClickBurst((current) =>
+          current?.id === id
+            ? null
+            : current,
+        );
+      }, 980);
 
-    toastTimerRef.current = window.setTimeout(() => {
-      setActionToast((current) => (current?.id === id ? null : current));
-    }, 1550);
+    toastTimerRef.current =
+      window.setTimeout(() => {
+        setActionToast((current) =>
+          current?.id === id
+            ? null
+            : current,
+        );
+      }, 1550);
   }
 
   function openAnimatedLink(
@@ -489,18 +669,33 @@ export default function RecipeCostingPage() {
     label: string,
   ) {
     event.preventDefault();
-    triggerClickFeedback(event, label, "navigation");
 
-    if (actionTimerRef.current) window.clearTimeout(actionTimerRef.current);
+    triggerClickFeedback(
+      event,
+      label,
+      "navigation",
+    );
 
-    actionTimerRef.current = window.setTimeout(() => {
-      router.push(href);
-    }, 520);
+    if (actionTimerRef.current) {
+      window.clearTimeout(
+        actionTimerRef.current,
+      );
+    }
+
+    actionTimerRef.current =
+      window.setTimeout(() => {
+        router.push(href);
+      }, 520);
   }
 
-  function getCostingRecord(recipeId: string) {
+  function getCostingRecord(
+    recipeId: string,
+  ) {
     return (
-      costingRecords.find((record) => record.recipeId === recipeId) || {
+      costingRecords.find(
+        (record) =>
+          record.recipeId === recipeId,
+      ) || {
         recipeId,
         markupPercent: 30,
         manualSellingPrice: 0,
@@ -511,7 +706,9 @@ export default function RecipeCostingPage() {
 
   function updateCosting(
     recipeId: string,
-    key: "markupPercent" | "manualSellingPrice",
+    key:
+      | "markupPercent"
+      | "manualSellingPrice",
     value: number,
   ) {
     if (!userId) {
@@ -521,38 +718,61 @@ export default function RecipeCostingPage() {
       return;
     }
 
-    const existing = costingRecords.find(
-      (record) => record.recipeId === recipeId,
-    );
-    const nextValue = Number(value) || 0;
+    const existing =
+      costingRecords.find(
+        (record) =>
+          record.recipeId === recipeId,
+      );
 
-    const nextRecord: CostingRecord = existing
-      ? {
-          ...existing,
-          [key]: nextValue,
-          updatedAt: Date.now(),
-        }
-      : {
-          recipeId,
-          markupPercent: key === "markupPercent" ? nextValue : 30,
-          manualSellingPrice: key === "manualSellingPrice" ? nextValue : 0,
-          updatedAt: Date.now(),
-        };
+    const nextValue =
+      Number(value) || 0;
+
+    const nextRecord: CostingRecord =
+      existing
+        ? {
+            ...existing,
+            [key]: nextValue,
+            updatedAt: Date.now(),
+          }
+        : {
+            recipeId,
+            markupPercent:
+              key === "markupPercent"
+                ? nextValue
+                : 30,
+            manualSellingPrice:
+              key ===
+              "manualSellingPrice"
+                ? nextValue
+                : 0,
+            updatedAt: Date.now(),
+          };
 
     setCostingRecords((prev) => {
-      const exists = prev.some((record) => record.recipeId === recipeId);
+      const exists = prev.some(
+        (record) =>
+          record.recipeId === recipeId,
+      );
 
       if (exists) {
         return prev.map((record) =>
-          record.recipeId === recipeId ? nextRecord : record,
+          record.recipeId === recipeId
+            ? nextRecord
+            : record,
         );
       }
 
       return [...prev, nextRecord];
     });
 
-    void saveCostingRecord(userId, nextRecord).catch((error) => {
-      console.error("Unable to save Recipe Costing record:", error);
+    void saveCostingRecord(
+      userId,
+      nextRecord,
+    ).catch((error) => {
+      console.error(
+        "Unable to save Recipe Costing record:",
+        error,
+      );
 
       alert(
         "Unable to save the Recipe Costing change. Please check your connection and try again.",
@@ -561,44 +781,131 @@ export default function RecipeCostingPage() {
   }
 
   function printCosting(recipe: Recipe) {
-    const record = getCostingRecord(recipe.id);
-    const totalCost = recipeTotalCost(recipe, rawMaterials);
-    const portionCost = recipeCostPerPortion(recipe, rawMaterials);
+    const record =
+      getCostingRecord(recipe.id);
+
+    const totalCost =
+      recipeTotalCost(
+        recipe,
+        rawMaterials,
+      );
+
+    const portionCost =
+      recipeCostPerPortion(
+        recipe,
+        rawMaterials,
+      );
+
     const targetCostPercent =
-      record.markupPercent > 0 ? record.markupPercent : 30;
+      record.markupPercent > 0
+        ? record.markupPercent
+        : 30;
+
     const suggestedSellingPrice =
-      targetCostPercent > 0 ? portionCost / (targetCostPercent / 100) : 0;
+      targetCostPercent > 0
+        ? portionCost /
+          (targetCostPercent / 100)
+        : 0;
+
     const sellingPrice =
       record.manualSellingPrice > 0
         ? record.manualSellingPrice
         : suggestedSellingPrice;
+
     const costPercent =
-      sellingPrice > 0 ? (portionCost / sellingPrice) * 100 : 0;
-    const grossProfit = sellingPrice - portionCost;
+      sellingPrice > 0
+        ? (portionCost /
+            sellingPrice) *
+          100
+        : 0;
+
+    const grossProfit =
+      sellingPrice - portionCost;
+
     const grossMargin =
-      sellingPrice > 0 ? (grossProfit / sellingPrice) * 100 : 0;
+      sellingPrice > 0
+        ? (grossProfit /
+            sellingPrice) *
+          100
+        : 0;
 
     const rows = recipe.ingredients
       .map((item) => {
-        const material = getMaterial(item, rawMaterials);
-        const baseUom = getLiveBaseUom(item, rawMaterials);
-        const unitCost = getLiveUnitCost(item, rawMaterials);
-        const qtyUsed = safeNumber(item.qtyUsed);
-        const wastePercent = safeNumber(item.wastePercent ?? 0);
-        const effectiveQty = getEffectiveQty(item);
-        const lineCost = getIngredientLineCost(item, rawMaterials);
+        const material =
+          getMaterial(
+            item,
+            rawMaterials,
+          );
+
+        const baseUom =
+          getLiveBaseUom(
+            item,
+            rawMaterials,
+          );
+
+        const unitCost =
+          getLiveUnitCost(
+            item,
+            rawMaterials,
+          );
+
+        const qtyUsed =
+          safeNumber(item.qtyUsed);
+
+        const wastePercent =
+          safeNumber(
+            item.wastePercent ?? 0,
+          );
+
+        const effectiveQty =
+          getEffectiveQty(item);
+
+        const lineCost =
+          getIngredientLineCost(
+            item,
+            rawMaterials,
+          );
 
         return `
           <tr>
             <td>
-              ${escapeHtml(material?.name ?? item.name)}<br />
-              <small>${escapeHtml(material?.code ?? item.code)}</small>
+              ${escapeHtml(
+                material?.name ??
+                  item.name,
+              )}<br />
+              <small>${escapeHtml(
+                material?.code ??
+                  item.code,
+              )}</small>
             </td>
-            <td>${qtyUsed.toLocaleString("en-PH")} ${baseUom}</td>
-            <td>${percent(wastePercent)}</td>
-            <td>${effectiveQty.toLocaleString("en-PH")} ${baseUom}</td>
-            <td>${money(unitCost)}</td>
-            <td>${money(lineCost)}</td>
+
+            <td>
+              ${qtyUsed.toLocaleString(
+                "en-PH",
+              )}
+              ${baseUom}
+            </td>
+
+            <td>
+              ${percent(
+                wastePercent,
+              )}
+            </td>
+
+            <td>
+              ${effectiveQty.toLocaleString(
+                "en-PH",
+              )}
+              ${baseUom}
+            </td>
+
+            <td>
+              ${money(unitCost)}
+            </td>
+
+            <td>
+              ${money(lineCost)}
+            </td>
           </tr>
         `;
       })
@@ -608,37 +915,117 @@ export default function RecipeCostingPage() {
       <!doctype html>
       <html>
         <head>
-          <title>${escapeHtml(recipe.name)} Costing</title>
+          <title>${escapeHtml(
+            recipe.name,
+          )} Costing</title>
+
           <style>
-            @page { size: A4 landscape; margin: 16mm; }
+            @page {
+              size: A4 landscape;
+              margin: 16mm;
+            }
+
             body {
               font-family: Arial, sans-serif;
               color: #111;
               padding: 0;
               margin: 0;
             }
+
             header {
               border-bottom: 2px solid #d6a13a;
               padding-bottom: 16px;
               margin-bottom: 24px;
             }
-            h1 { margin: 0; font-size: 30px; }
-            .meta { margin-top: 8px; color: #555; font-size: 13px; }
-            table { width: 100%; border-collapse: collapse; margin-top: 18px; }
-            th, td { border: 1px solid #ddd; padding: 10px; text-align: left; font-size: 12px; vertical-align: top; }
-            th { background: #f7efe1; }
-            small { color: #666; font-size: 10px; }
-            .summary { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 20px; }
-            .box { border: 1px solid #ddd; padding: 12px; background: #fafafa; }
-            .box strong { display: block; margin-top: 5px; font-size: 18px; }
-            footer { margin-top: 36px; padding-top: 14px; border-top: 1px solid #ddd; font-size: 11px; color: #555; }
+
+            h1 {
+              margin: 0;
+              font-size: 30px;
+            }
+
+            .meta {
+              margin-top: 8px;
+              color: #555;
+              font-size: 13px;
+            }
+
+            table {
+              width: 100%;
+              border-collapse: collapse;
+              margin-top: 18px;
+            }
+
+            th,
+            td {
+              border: 1px solid #ddd;
+              padding: 10px;
+              text-align: left;
+              font-size: 12px;
+              vertical-align: top;
+            }
+
+            th {
+              background: #f7efe1;
+            }
+
+            small {
+              color: #666;
+              font-size: 10px;
+            }
+
+            .summary {
+              display: grid;
+              grid-template-columns:
+                repeat(4, 1fr);
+              gap: 10px;
+              margin-top: 20px;
+            }
+
+            .box {
+              border: 1px solid #ddd;
+              padding: 12px;
+              background: #fafafa;
+            }
+
+            .box strong {
+              display: block;
+              margin-top: 5px;
+              font-size: 18px;
+            }
+
+            footer {
+              margin-top: 36px;
+              padding-top: 14px;
+              border-top: 1px solid #ddd;
+              font-size: 11px;
+              color: #555;
+            }
           </style>
         </head>
+
         <body>
           <header>
-            <h1>${escapeHtml(recipe.name)}</h1>
+            <h1>
+              ${escapeHtml(
+                recipe.name,
+              )}
+            </h1>
+
             <div class="meta">
-              Recipe Code: ${escapeHtml(recipe.code)} | Course: ${escapeHtml(recipe.courseCategory)} | Created By: ${escapeHtml(recipe.createdBy)}
+              Recipe Code:
+              ${escapeHtml(
+                recipe.code,
+              )}
+              |
+              Course:
+              ${escapeHtml(
+                recipe.courseCategory,
+              )}
+              |
+              Created By:
+              ${escapeHtml(
+                recipe.createdBy,
+              )}
             </div>
           </header>
 
@@ -655,30 +1042,98 @@ export default function RecipeCostingPage() {
                 <th>Line Cost</th>
               </tr>
             </thead>
-            <tbody>${rows}</tbody>
+
+            <tbody>
+              ${rows}
+            </tbody>
           </table>
 
           <div class="summary">
-            <div class="box">Total Recipe Cost<strong>${money(totalCost)}</strong></div>
-            <div class="box">Cost Per Portion<strong>${money(portionCost)}</strong></div>
-            <div class="box">Target Cost %<strong>${percent(record.markupPercent)}</strong></div>
-            <div class="box">Suggested Selling Price<strong>${money(suggestedSellingPrice)}</strong></div>
-            <div class="box">Manual Selling Price<strong>${money(record.manualSellingPrice)}</strong></div>
-            <div class="box">Food / Beverage Cost %<strong>${percent(costPercent)}</strong></div>
-            <div class="box">Gross Profit<strong>${money(grossProfit)}</strong></div>
-            <div class="box">Gross Margin<strong>${percent(grossMargin)}</strong></div>
+            <div class="box">
+              Total Recipe Cost
+              <strong>
+                ${money(totalCost)}
+              </strong>
+            </div>
+
+            <div class="box">
+              Cost Per Portion
+              <strong>
+                ${money(portionCost)}
+              </strong>
+            </div>
+
+            <div class="box">
+              Target Cost %
+              <strong>
+                ${percent(
+                  record.markupPercent,
+                )}
+              </strong>
+            </div>
+
+            <div class="box">
+              Suggested Selling Price
+              <strong>
+                ${money(
+                  suggestedSellingPrice,
+                )}
+              </strong>
+            </div>
+
+            <div class="box">
+              Manual Selling Price
+              <strong>
+                ${money(
+                  record.manualSellingPrice,
+                )}
+              </strong>
+            </div>
+
+            <div class="box">
+              Food / Beverage Cost %
+              <strong>
+                ${percent(costPercent)}
+              </strong>
+            </div>
+
+            <div class="box">
+              Gross Profit
+              <strong>
+                ${money(grossProfit)}
+              </strong>
+            </div>
+
+            <div class="box">
+              Gross Margin
+              <strong>
+                ${percent(grossMargin)}
+              </strong>
+            </div>
           </div>
 
           <footer>
-            Copyright © Chef Alex. Unauthorized duplication, reproduction, or distribution of this recipe and costing document is strictly prohibited.
+            Copyright © Chef Alex.
+            Unauthorized duplication,
+            reproduction, or distribution
+            of this recipe and costing
+            document is strictly
+            prohibited.
           </footer>
 
-          <script>window.print();</script>
+          <script>
+            window.print();
+          </script>
         </body>
       </html>
     `;
 
-    const printWindow = window.open("", "_blank", "width=1200,height=900");
+    const printWindow = window.open(
+      "",
+      "_blank",
+      "width=1200,height=900",
+    );
+
     if (!printWindow) return;
 
     printWindow.document.open();
@@ -695,16 +1150,24 @@ export default function RecipeCostingPage() {
             className="costing-click-fireworks"
             style={
               {
-                "--burst-x": `${clickBurst.x}px`,
-                "--burst-y": `${clickBurst.y}px`,
+                "--burst-x":
+                  `${clickBurst.x}px`,
+                "--burst-y":
+                  `${clickBurst.y}px`,
               } as CSSProperties
             }
             aria-hidden="true"
           >
-            {Array.from({ length: 18 }).map((_, index) => (
+            {Array.from({
+              length: 18,
+            }).map((_, index) => (
               <span
                 key={`${clickBurst.id}-${index}`}
-                style={{ "--i": index } as CSSProperties}
+                style={
+                  {
+                    "--i": index,
+                  } as CSSProperties
+                }
               />
             ))}
           </div>
@@ -720,25 +1183,41 @@ export default function RecipeCostingPage() {
               className="costing-action-toast__fireworks"
               aria-hidden="true"
             >
-              {Array.from({ length: 18 }).map((_, index) => (
+              {Array.from({
+                length: 18,
+              }).map((_, index) => (
                 <span
                   key={`${actionToast.id}-toast-${index}`}
-                  style={{ "--i": index } as CSSProperties}
+                  style={
+                    {
+                      "--i": index,
+                    } as CSSProperties
+                  }
                 />
               ))}
             </div>
 
-            <div className="costing-action-toast__icon" aria-hidden="true">
-              {actionToast.variant === "navigation"
+            <div
+              className="costing-action-toast__icon"
+              aria-hidden="true"
+            >
+              {actionToast.variant ===
+              "navigation"
                 ? "→"
-                : actionToast.variant === "export"
+                : actionToast.variant ===
+                    "export"
                   ? "PDF"
                   : "✦"}
             </div>
 
             <div className="costing-action-toast__copy">
-              <strong>{actionToast.label}</strong>
-              <p>{actionToast.message}</p>
+              <strong>
+                {actionToast.label}
+              </strong>
+
+              <p>
+                {actionToast.message}
+              </p>
             </div>
           </div>
         )}
@@ -760,11 +1239,17 @@ export default function RecipeCostingPage() {
     <main className="costing-page">
       <section className="costing-hero">
         <div>
-          <p className="costing-eyebrow">Recipe System</p>
+          <p className="costing-eyebrow">
+            Recipe System
+          </p>
+
           <h1>Recipe Costing</h1>
+
           <p>
-            Recipe cost, portion cost, markup, selling price, food cost
-            percentage, and profit analysis.
+            Recipe cost, portion cost,
+            markup, selling price, food
+            cost percentage, and profit
+            analysis.
           </p>
         </div>
 
@@ -773,7 +1258,11 @@ export default function RecipeCostingPage() {
             href="/myrecipebook/dashboard"
             className="costing-link costing-ui-control costing-ui-control--dashboard"
             onClick={(event) =>
-              openAnimatedLink(event, "/myrecipebook/dashboard", "Dashboard")
+              openAnimatedLink(
+                event,
+                "/myrecipebook/dashboard",
+                "Dashboard",
+              )
             }
           >
             Dashboard
@@ -783,7 +1272,11 @@ export default function RecipeCostingPage() {
             href="/myrecipebook/recipes"
             className="costing-link costing-ui-control"
             onClick={(event) =>
-              openAnimatedLink(event, "/myrecipebook/recipes", "Recipe Cards")
+              openAnimatedLink(
+                event,
+                "/myrecipebook/recipes",
+                "Recipe Cards",
+              )
             }
           >
             Recipe Cards
@@ -808,50 +1301,87 @@ export default function RecipeCostingPage() {
       <section className="costing-stats">
         <article>
           <span>Total Recipes</span>
-          <strong>{recipes.length}</strong>
+          <strong>
+            {recipes.length}
+          </strong>
         </article>
 
         <article>
           <span>Active Recipes</span>
-          <strong>{activeRecipes}</strong>
+          <strong>
+            {activeRecipes}
+          </strong>
         </article>
 
         <article>
-          <span>Total Recipe Value</span>
-          <strong>{money(totalRecipeValue)}</strong>
+          <span>
+            Total Recipe Value
+          </span>
+
+          <strong>
+            {money(totalRecipeValue)}
+          </strong>
         </article>
 
         <article>
-          <span>Average Portion Cost</span>
-          <strong>{money(averageCostPerPortion)}</strong>
+          <span>
+            Average Portion Cost
+          </span>
+
+          <strong>
+            {money(
+              averageCostPerPortion,
+            )}
+          </strong>
         </article>
       </section>
 
       <section className="costing-table-card">
         <div className="costing-section-head">
           <div>
-            <p className="costing-eyebrow">Costing Database</p>
-            <h2>Recipe Cost Analysis</h2>
+            <p className="costing-eyebrow">
+              Costing Database
+            </p>
+
+            <h2>
+              Recipe Cost Analysis
+            </h2>
           </div>
 
           <div className="costing-filters">
             <input
               className="costing-search"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) =>
+                setSearch(e.target.value)
+              }
               placeholder="Search recipe, course, cuisine, ingredient..."
             />
 
             <select
               value={statusFilter}
               onChange={(e) =>
-                setStatusFilter(e.target.value as typeof statusFilter)
+                setStatusFilter(
+                  e.target
+                    .value as typeof statusFilter,
+                )
               }
             >
-              <option value="All">All Status</option>
-              <option value="Draft">Draft</option>
-              <option value="Active">Active</option>
-              <option value="Archived">Archived</option>
+              <option value="All">
+                All Status
+              </option>
+
+              <option value="Draft">
+                Draft
+              </option>
+
+              <option value="Active">
+                Active
+              </option>
+
+              <option value="Archived">
+                Archived
+              </option>
             </select>
           </div>
         </div>
@@ -876,115 +1406,209 @@ export default function RecipeCostingPage() {
             </thead>
 
             <tbody>
-              {filteredRecipes.map((recipe) => {
-                const record = getCostingRecord(recipe.id);
-                const totalCost = recipeTotalCost(recipe, rawMaterials);
-                const portionCost = recipeCostPerPortion(
-                  recipe,
-                  rawMaterials,
-                );
-                const targetCostPercent =
-                  record.markupPercent > 0 ? record.markupPercent : 30;
-                const suggestedSellingPrice =
-                  targetCostPercent > 0
-                    ? portionCost / (targetCostPercent / 100)
-                    : 0;
-                const sellingPrice =
-                  record.manualSellingPrice > 0
-                    ? record.manualSellingPrice
-                    : suggestedSellingPrice;
-                const costPercent =
-                  sellingPrice > 0
-                    ? (portionCost / sellingPrice) * 100
-                    : 0;
-                const grossProfit = sellingPrice - portionCost;
-                const grossMargin =
-                  sellingPrice > 0
-                    ? (grossProfit / sellingPrice) * 100
-                    : 0;
+              {filteredRecipes.map(
+                (recipe) => {
+                  const record =
+                    getCostingRecord(
+                      recipe.id,
+                    );
 
-                return (
-                  <tr key={recipe.id}>
-                    <td>
-                      <strong>{recipe.name}</strong>
-                      <span>{recipe.code}</span>
-                    </td>
+                  const totalCost =
+                    recipeTotalCost(
+                      recipe,
+                      rawMaterials,
+                    );
 
-                    <td>{recipe.courseCategory}</td>
+                  const portionCost =
+                    recipeCostPerPortion(
+                      recipe,
+                      rawMaterials,
+                    );
 
-                    <td>
-                      <em
-                        className={`status-${recipe.status.toLowerCase()}`}
-                      >
-                        {recipe.status}
-                      </em>
-                    </td>
+                  const targetCostPercent =
+                    record.markupPercent >
+                    0
+                      ? record.markupPercent
+                      : 30;
 
-                    <td>{money(totalCost)}</td>
-                    <td>{money(portionCost)}</td>
+                  const suggestedSellingPrice =
+                    targetCostPercent > 0
+                      ? portionCost /
+                        (targetCostPercent /
+                          100)
+                      : 0;
 
-                    <td>
-                      <input
-                        type="number"
-                        min={0}
-                        step="any"
-                        value={record.markupPercent}
-                        onChange={(e) =>
-                          updateCosting(
-                            recipe.id,
-                            "markupPercent",
-                            Number(e.target.value),
-                          )
+                  const sellingPrice =
+                    record.manualSellingPrice >
+                    0
+                      ? record.manualSellingPrice
+                      : suggestedSellingPrice;
+
+                  const costPercent =
+                    sellingPrice > 0
+                      ? (portionCost /
+                          sellingPrice) *
+                        100
+                      : 0;
+
+                  const grossProfit =
+                    sellingPrice -
+                    portionCost;
+
+                  const grossMargin =
+                    sellingPrice > 0
+                      ? (grossProfit /
+                          sellingPrice) *
+                        100
+                      : 0;
+
+                  return (
+                    <tr
+                      key={recipe.id}
+                    >
+                      <td>
+                        <strong>
+                          {recipe.name}
+                        </strong>
+
+                        <span>
+                          {recipe.code}
+                        </span>
+                      </td>
+
+                      <td>
+                        {
+                          recipe.courseCategory
                         }
-                      />
-                    </td>
+                      </td>
 
-                    <td>{money(suggestedSellingPrice)}</td>
+                      <td>
+                        <em
+                          className={`status-${recipe.status.toLowerCase()}`}
+                        >
+                          {
+                            recipe.status
+                          }
+                        </em>
+                      </td>
 
-                    <td>
-                      <input
-                        type="number"
-                        min={0}
-                        step="any"
-                        value={record.manualSellingPrice}
-                        onChange={(e) =>
-                          updateCosting(
-                            recipe.id,
-                            "manualSellingPrice",
-                            Number(e.target.value),
-                          )
-                        }
-                      />
-                    </td>
+                      <td>
+                        {money(
+                          totalCost,
+                        )}
+                      </td>
 
-                    <td>{percent(costPercent)}</td>
-                    <td>{money(grossProfit)}</td>
-                    <td>{percent(grossMargin)}</td>
+                      <td>
+                        {money(
+                          portionCost,
+                        )}
+                      </td>
 
-                    <td>
-                      <button
-                        type="button"
-                        className="costing-small-btn costing-ui-control costing-ui-control--export"
-                        onClick={(event) => {
-                          triggerClickFeedback(
+                      <td>
+                        <input
+                          type="number"
+                          min={0}
+                          step="any"
+                          value={
+                            record.markupPercent
+                          }
+                          onChange={(
+                            e,
+                          ) =>
+                            updateCosting(
+                              recipe.id,
+                              "markupPercent",
+                              Number(
+                                e.target
+                                  .value,
+                              ),
+                            )
+                          }
+                        />
+                      </td>
+
+                      <td>
+                        {money(
+                          suggestedSellingPrice,
+                        )}
+                      </td>
+
+                      <td>
+                        <input
+                          type="number"
+                          min={0}
+                          step="any"
+                          value={
+                            record.manualSellingPrice
+                          }
+                          onChange={(
+                            e,
+                          ) =>
+                            updateCosting(
+                              recipe.id,
+                              "manualSellingPrice",
+                              Number(
+                                e.target
+                                  .value,
+                              ),
+                            )
+                          }
+                        />
+                      </td>
+
+                      <td>
+                        {percent(
+                          costPercent,
+                        )}
+                      </td>
+
+                      <td>
+                        {money(
+                          grossProfit,
+                        )}
+                      </td>
+
+                      <td>
+                        {percent(
+                          grossMargin,
+                        )}
+                      </td>
+
+                      <td>
+                        <button
+                          type="button"
+                          className="costing-small-btn costing-ui-control costing-ui-control--export"
+                          onClick={(
                             event,
-                            `PDF ${recipe.name}`,
-                            "export",
-                          );
-                          printCosting(recipe);
-                        }}
-                      >
-                        PDF
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
+                          ) => {
+                            triggerClickFeedback(
+                              event,
+                              `PDF ${recipe.name}`,
+                              "export",
+                            );
 
-              {filteredRecipes.length === 0 && (
+                            printCosting(
+                              recipe,
+                            );
+                          }}
+                        >
+                          PDF
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                },
+              )}
+
+              {filteredRecipes.length ===
+                0 && (
                 <tr>
-                  <td colSpan={12} className="costing-empty">
-                    No recipe costing records found.
+                  <td
+                    colSpan={12}
+                    className="costing-empty"
+                  >
+                    No recipe costing
+                    records found.
                   </td>
                 </tr>
               )}
@@ -997,7 +1621,10 @@ export default function RecipeCostingPage() {
 
       <style jsx global>{`
         .costing-page {
-          width: min(1440px, calc(100% - 32px));
+          width: min(
+            1440px,
+            calc(100% - 32px)
+          );
           margin: 0 auto;
           padding: 112px 0 64px;
           color: #171d1f;
@@ -1006,9 +1633,26 @@ export default function RecipeCostingPage() {
         .costing-hero,
         .costing-table-card,
         .costing-stats article {
-          border: 1px solid rgba(214, 161, 58, 0.18);
-          background: rgba(255, 255, 255, 0.78);
-          box-shadow: 0 22px 70px rgba(11, 15, 16, 0.1);
+          border: 1px solid
+            rgba(
+              214,
+              161,
+              58,
+              0.18
+            );
+          background: rgba(
+            255,
+            255,
+            255,
+            0.78
+          );
+          box-shadow: 0 22px 70px
+            rgba(
+              11,
+              15,
+              16,
+              0.1
+            );
           backdrop-filter: blur(16px);
         }
 
@@ -1018,20 +1662,39 @@ export default function RecipeCostingPage() {
           gap: 20px;
           align-items: flex-end;
           margin-bottom: 18px;
-          padding: clamp(28px, 5vw, 56px);
+          padding: clamp(
+            28px,
+            5vw,
+            56px
+          );
           border-radius: 34px;
           background:
             radial-gradient(
               circle at 14% 12%,
-              rgba(240, 185, 74, 0.18),
+              rgba(
+                240,
+                185,
+                74,
+                0.18
+              ),
               transparent 34%
             ),
             radial-gradient(
               circle at 84% 24%,
-              rgba(255, 200, 90, 0.14),
+              rgba(
+                255,
+                200,
+                90,
+                0.14
+              ),
               transparent 30%
             ),
-            rgba(255, 255, 255, 0.78);
+            rgba(
+              255,
+              255,
+              255,
+              0.78
+            );
         }
 
         .costing-eyebrow {
@@ -1051,14 +1714,25 @@ export default function RecipeCostingPage() {
         }
 
         .costing-hero h1 {
-          font-size: clamp(48px, 8vw, 112px);
+          font-size: clamp(
+            48px,
+            8vw,
+            112px
+          );
           line-height: 0.86;
         }
 
-        .costing-hero p:not(.costing-eyebrow) {
+        .costing-hero p:not(
+            .costing-eyebrow
+          ) {
           max-width: 760px;
           margin: 18px 0 0;
-          color: rgba(23, 29, 31, 0.68);
+          color: rgba(
+            23,
+            29,
+            31,
+            0.68
+          );
           font-size: 15px;
           line-height: 1.7;
           font-weight: 650;
@@ -1075,11 +1749,22 @@ export default function RecipeCostingPage() {
           min-height: 42px;
           padding: 0 16px;
           border-radius: 999px;
-          border: 1px solid rgba(214, 161, 58, 0.22);
+          border: 1px solid
+            rgba(
+              214,
+              161,
+              58,
+              0.22
+            );
           cursor: pointer;
           text-decoration: none;
           color: #171d1f;
-          background: rgba(255, 255, 255, 0.78);
+          background: rgba(
+            255,
+            255,
+            255,
+            0.78
+          );
           font-size: 13px;
           font-weight: 900;
         }
@@ -1091,18 +1776,38 @@ export default function RecipeCostingPage() {
         }
 
         .costing-small-btn {
-          background: linear-gradient(135deg, #f0b94a, #d6a13a);
+          background: linear-gradient(
+            135deg,
+            #f0b94a,
+            #d6a13a
+          );
         }
 
         .costing-ui-control {
           position: relative;
           isolation: isolate;
           overflow: hidden;
-          transform: translate3d(0, 0, 0);
+          transform: translate3d(
+            0,
+            0,
+            0
+          );
           transform-origin: center;
           transition:
-            transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
-            box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
+            transform 220ms
+              cubic-bezier(
+                0.22,
+                1,
+                0.36,
+                1
+              ),
+            box-shadow 220ms
+              cubic-bezier(
+                0.22,
+                1,
+                0.36,
+                1
+              ),
             border-color 220ms ease,
             filter 220ms ease,
             background 220ms ease;
@@ -1117,10 +1822,16 @@ export default function RecipeCostingPage() {
           background: linear-gradient(
             115deg,
             transparent,
-            rgba(255, 255, 255, 0.62),
+            rgba(
+              255,
+              255,
+              255,
+              0.62
+            ),
             transparent
           );
-          transform: translateX(0) rotate(12deg);
+          transform: translateX(0)
+            rotate(12deg);
           opacity: 0;
           pointer-events: none;
         }
@@ -1134,30 +1845,62 @@ export default function RecipeCostingPage() {
           background:
             radial-gradient(
               circle at 20% 0%,
-              rgba(240, 185, 74, 0.22),
+              rgba(
+                240,
+                185,
+                74,
+                0.22
+              ),
               transparent 42%
             ),
             radial-gradient(
               circle at 90% 15%,
-              rgba(255, 255, 255, 0.42),
+              rgba(
+                255,
+                255,
+                255,
+                0.42
+              ),
               transparent 34%
             );
-          transition: opacity 220ms ease;
+          transition:
+            opacity 220ms ease;
           pointer-events: none;
         }
 
         .costing-ui-control:hover {
-          transform: translateY(-7px) scale(1.03);
-          border-color: rgba(214, 161, 58, 0.48);
+          transform:
+            translateY(-7px)
+            scale(1.03);
+          border-color: rgba(
+            214,
+            161,
+            58,
+            0.48
+          );
           filter: saturate(1.12);
           box-shadow:
-            0 26px 70px rgba(11, 15, 16, 0.15),
-            0 12px 34px rgba(214, 161, 58, 0.24);
+            0 26px 70px
+              rgba(
+                11,
+                15,
+                16,
+                0.15
+              ),
+            0 12px 34px
+              rgba(
+                214,
+                161,
+                58,
+                0.24
+              );
         }
 
         .costing-ui-control:hover::before {
           opacity: 1;
-          animation: costingPremiumSweep 760ms ease forwards;
+          animation:
+            costingPremiumSweep
+            760ms ease forwards;
         }
 
         .costing-ui-control:hover::after {
@@ -1170,13 +1913,29 @@ export default function RecipeCostingPage() {
 
         .costing-ui-control--export:hover {
           box-shadow:
-            0 28px 76px rgba(11, 15, 16, 0.16),
-            0 14px 40px rgba(214, 161, 58, 0.36);
+            0 28px 76px
+              rgba(
+                11,
+                15,
+                16,
+                0.16
+              ),
+            0 14px 40px
+              rgba(
+                214,
+                161,
+                58,
+                0.36
+              );
         }
 
         .costing-stats {
           display: grid;
-          grid-template-columns: repeat(4, minmax(0, 1fr));
+          grid-template-columns:
+            repeat(
+              4,
+              minmax(0, 1fr)
+            );
           gap: 14px;
           margin-bottom: 18px;
         }
@@ -1185,23 +1944,52 @@ export default function RecipeCostingPage() {
           padding: 18px;
           border-radius: 22px;
           transition:
-            transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+            transform 220ms
+              cubic-bezier(
+                0.22,
+                1,
+                0.36,
+                1
+              ),
             box-shadow 220ms ease,
             border-color 220ms ease;
         }
 
         .costing-stats article:hover {
-          transform: translateY(-5px);
-          border-color: rgba(214, 161, 58, 0.34);
+          transform:
+            translateY(-5px);
+          border-color: rgba(
+            214,
+            161,
+            58,
+            0.34
+          );
           box-shadow:
-            0 26px 76px rgba(11, 15, 16, 0.13),
-            0 10px 26px rgba(214, 161, 58, 0.15);
+            0 26px 76px
+              rgba(
+                11,
+                15,
+                16,
+                0.13
+              ),
+            0 10px 26px
+              rgba(
+                214,
+                161,
+                58,
+                0.15
+              );
         }
 
         .costing-stats span {
           display: block;
           margin-bottom: 8px;
-          color: rgba(23, 29, 31, 0.62);
+          color: rgba(
+            23,
+            29,
+            31,
+            0.62
+          );
           font-size: 12px;
           font-weight: 850;
           letter-spacing: 0.08em;
@@ -1211,14 +1999,22 @@ export default function RecipeCostingPage() {
         .costing-stats strong {
           display: block;
           color: #171d1f;
-          font-size: clamp(22px, 2.5vw, 34px);
+          font-size: clamp(
+            22px,
+            2.5vw,
+            34px
+          );
           line-height: 1;
           font-weight: 950;
           letter-spacing: -0.05em;
         }
 
         .costing-table-card {
-          padding: clamp(18px, 3vw, 30px);
+          padding: clamp(
+            18px,
+            3vw,
+            30px
+          );
           border-radius: 34px;
         }
 
@@ -1231,7 +2027,11 @@ export default function RecipeCostingPage() {
         }
 
         .costing-section-head h2 {
-          font-size: clamp(32px, 4vw, 62px);
+          font-size: clamp(
+            32px,
+            4vw,
+            62px
+          );
           line-height: 0.94;
         }
 
@@ -1245,11 +2045,22 @@ export default function RecipeCostingPage() {
         input,
         select {
           width: 100%;
-          border: 1px solid rgba(23, 29, 31, 0.14);
+          border: 1px solid
+            rgba(
+              23,
+              29,
+              31,
+              0.14
+            );
           border-radius: 14px;
           padding: 12px;
           color: #171d1f;
-          background: rgba(255, 255, 255, 0.86);
+          background: rgba(
+            255,
+            255,
+            255,
+            0.86
+          );
           font-size: 14px;
           outline: none;
           transition:
@@ -1269,10 +2080,27 @@ export default function RecipeCostingPage() {
 
         input:focus,
         select:focus {
-          border-color: rgba(214, 161, 58, 0.55);
-          box-shadow: 0 0 0 4px rgba(214, 161, 58, 0.12);
-          background: rgba(255, 255, 255, 0.96);
-          transform: translateY(-1px);
+          border-color: rgba(
+            214,
+            161,
+            58,
+            0.55
+          );
+          box-shadow: 0 0 0 4px
+            rgba(
+              214,
+              161,
+              58,
+              0.12
+            );
+          background: rgba(
+            255,
+            255,
+            255,
+            0.96
+          );
+          transform:
+            translateY(-1px);
         }
 
         .costing-table-wrap {
@@ -1288,7 +2116,12 @@ export default function RecipeCostingPage() {
 
         th {
           padding: 8px 12px;
-          color: rgba(23, 29, 31, 0.56);
+          color: rgba(
+            23,
+            29,
+            31,
+            0.56
+          );
           font-size: 11px;
           font-weight: 950;
           letter-spacing: 0.08em;
@@ -1298,10 +2131,32 @@ export default function RecipeCostingPage() {
 
         td {
           padding: 14px 12px;
-          background: rgba(255, 255, 255, 0.72);
-          border-top: 1px solid rgba(214, 161, 58, 0.12);
-          border-bottom: 1px solid rgba(214, 161, 58, 0.12);
-          color: rgba(23, 29, 31, 0.76);
+          background: rgba(
+            255,
+            255,
+            255,
+            0.72
+          );
+          border-top: 1px solid
+            rgba(
+              214,
+              161,
+              58,
+              0.12
+            );
+          border-bottom: 1px solid
+            rgba(
+              214,
+              161,
+              58,
+              0.12
+            );
+          color: rgba(
+            23,
+            29,
+            31,
+            0.76
+          );
           font-size: 13.5px;
           font-weight: 650;
           vertical-align: top;
@@ -1311,18 +2166,42 @@ export default function RecipeCostingPage() {
         }
 
         tr:hover td {
-          background: rgba(255, 255, 255, 0.9);
-          border-color: rgba(214, 161, 58, 0.22);
+          background: rgba(
+            255,
+            255,
+            255,
+            0.9
+          );
+          border-color: rgba(
+            214,
+            161,
+            58,
+            0.22
+          );
         }
 
         td:first-child {
-          border-left: 1px solid rgba(214, 161, 58, 0.12);
-          border-radius: 18px 0 0 18px;
+          border-left: 1px solid
+            rgba(
+              214,
+              161,
+              58,
+              0.12
+            );
+          border-radius:
+            18px 0 0 18px;
         }
 
         td:last-child {
-          border-right: 1px solid rgba(214, 161, 58, 0.12);
-          border-radius: 0 18px 18px 0;
+          border-right: 1px solid
+            rgba(
+              214,
+              161,
+              58,
+              0.12
+            );
+          border-radius:
+            0 18px 18px 0;
         }
 
         td strong {
@@ -1335,7 +2214,12 @@ export default function RecipeCostingPage() {
         td span {
           display: block;
           margin-top: 4px;
-          color: rgba(23, 29, 31, 0.52);
+          color: rgba(
+            23,
+            29,
+            31,
+            0.52
+          );
           font-size: 12px;
         }
 
@@ -1357,25 +2241,50 @@ export default function RecipeCostingPage() {
 
         .status-active {
           color: #14532d;
-          background: rgba(34, 197, 94, 0.12);
+          background: rgba(
+            34,
+            197,
+            94,
+            0.12
+          );
         }
 
         .status-draft {
           color: #713f12;
-          background: rgba(245, 158, 11, 0.14);
+          background: rgba(
+            245,
+            158,
+            11,
+            0.14
+          );
         }
 
         .status-archived {
           color: #7f1d1d;
-          background: rgba(239, 68, 68, 0.12);
+          background: rgba(
+            239,
+            68,
+            68,
+            0.12
+          );
         }
 
         .costing-empty {
           padding: 18px;
           border-radius: 18px;
           text-align: center;
-          color: rgba(23, 29, 31, 0.58);
-          background: rgba(255, 255, 255, 0.72);
+          color: rgba(
+            23,
+            29,
+            31,
+            0.58
+          );
+          background: rgba(
+            255,
+            255,
+            255,
+            0.72
+          );
           font-weight: 700;
         }
 
@@ -1384,27 +2293,66 @@ export default function RecipeCostingPage() {
           right: 24px;
           bottom: 24px;
           z-index: 2147483647;
-          min-width: min(360px, calc(100vw - 48px));
+          min-width: min(
+            360px,
+            calc(100vw - 48px)
+          );
           display: flex;
           align-items: center;
           gap: 14px;
           padding: 16px 18px;
           border-radius: 22px;
-          border: 1px solid rgba(214, 161, 58, 0.32);
+          border: 1px solid
+            rgba(
+              214,
+              161,
+              58,
+              0.32
+            );
           color: #171d1f;
           background:
             radial-gradient(
               circle at 16% 0%,
-              rgba(240, 185, 74, 0.26),
+              rgba(
+                240,
+                185,
+                74,
+                0.26
+              ),
               transparent 42%
             ),
-            rgba(255, 255, 255, 0.94);
+            rgba(
+              255,
+              255,
+              255,
+              0.94
+            );
           box-shadow:
-            0 28px 90px rgba(11, 15, 16, 0.22),
-            0 0 0 8px rgba(214, 161, 58, 0.08);
+            0 28px 90px
+              rgba(
+                11,
+                15,
+                16,
+                0.22
+              ),
+            0 0 0 8px
+              rgba(
+                214,
+                161,
+                58,
+                0.08
+              );
           backdrop-filter: blur(18px);
-          animation: costingToastGrandEntrance 420ms
-            cubic-bezier(0.22, 1, 0.36, 1) both;
+          animation:
+            costingToastGrandEntrance
+            420ms
+            cubic-bezier(
+              0.22,
+              1,
+              0.36,
+              1
+            )
+            both;
         }
 
         .costing-action-toast__icon {
@@ -1415,16 +2363,35 @@ export default function RecipeCostingPage() {
           flex: 0 0 48px;
           border-radius: 18px;
           color: #171d1f;
-          background: linear-gradient(135deg, #f0b94a, #d6a13a);
+          background: linear-gradient(
+            135deg,
+            #f0b94a,
+            #d6a13a
+          );
           box-shadow:
-            0 14px 30px rgba(214, 161, 58, 0.34),
-            inset 0 1px 0 rgba(255, 255, 255, 0.62);
+            0 14px 30px
+              rgba(
+                214,
+                161,
+                58,
+                0.34
+              ),
+            inset 0 1px 0
+              rgba(
+                255,
+                255,
+                255,
+                0.62
+              );
           font-size: 15px;
           font-weight: 950;
-          animation: costingToastIconPop 780ms ease both;
+          animation:
+            costingToastIconPop
+            780ms ease both;
         }
 
-        .costing-action-toast__copy strong {
+        .costing-action-toast__copy
+          strong {
           display: block;
           color: #171d1f;
           font-size: 14px;
@@ -1433,7 +2400,12 @@ export default function RecipeCostingPage() {
 
         .costing-action-toast__copy p {
           margin: 4px 0 0;
-          color: rgba(23, 29, 31, 0.62);
+          color: rgba(
+            23,
+            29,
+            31,
+            0.62
+          );
           font-size: 12px;
           font-weight: 750;
         }
@@ -1444,18 +2416,35 @@ export default function RecipeCostingPage() {
           pointer-events: none;
         }
 
-        .costing-action-toast__fireworks span {
-          --angle: calc(var(--i) * 20deg);
+        .costing-action-toast__fireworks
+          span {
+          --angle: calc(
+            var(--i) * 20deg
+          );
           position: absolute;
           left: 0;
           top: 0;
           width: 7px;
           height: 7px;
           border-radius: 999px;
-          background: linear-gradient(135deg, #f0b94a, #fff4c2);
-          box-shadow: 0 0 18px rgba(255, 200, 90, 0.9);
-          transform: rotate(var(--angle)) translateX(0);
-          animation: costingToastFirework 900ms ease-out both;
+          background: linear-gradient(
+            135deg,
+            #f0b94a,
+            #fff4c2
+          );
+          box-shadow: 0 0 18px
+            rgba(
+              255,
+              200,
+              90,
+              0.9
+            );
+          transform:
+            rotate(var(--angle))
+            translateX(0);
+          animation:
+            costingToastFirework
+            900ms ease-out both;
         }
 
         .costing-click-fireworks {
@@ -1468,74 +2457,120 @@ export default function RecipeCostingPage() {
           pointer-events: none;
         }
 
-        .costing-click-fireworks span {
-          --angle: calc(var(--i) * 20deg);
+        .costing-click-fireworks
+          span {
+          --angle: calc(
+            var(--i) * 20deg
+          );
           position: absolute;
           left: 0;
           top: 0;
           width: 8px;
           height: 8px;
           border-radius: 999px;
-          background: linear-gradient(135deg, #f0b94a, #fff4c2);
+          background: linear-gradient(
+            135deg,
+            #f0b94a,
+            #fff4c2
+          );
           box-shadow:
-            0 0 18px rgba(255, 200, 90, 0.95),
-            0 0 34px rgba(214, 161, 58, 0.5);
-          transform: rotate(var(--angle)) translateX(0);
-          animation: costingClickFirework 880ms ease-out both;
+            0 0 18px
+              rgba(
+                255,
+                200,
+                90,
+                0.95
+              ),
+            0 0 34px
+              rgba(
+                214,
+                161,
+                58,
+                0.5
+              );
+          transform:
+            rotate(var(--angle))
+            translateX(0);
+          animation:
+            costingClickFirework
+            880ms ease-out both;
         }
 
         @keyframes costingPremiumSweep {
           from {
-            transform: translateX(0) rotate(12deg);
+            transform:
+              translateX(0)
+              rotate(12deg);
           }
 
           to {
-            transform: translateX(440%) rotate(12deg);
+            transform:
+              translateX(440%)
+              rotate(12deg);
           }
         }
 
         @keyframes costingToastGrandEntrance {
           from {
             opacity: 0;
-            transform: translateY(24px) scale(0.92);
+            transform:
+              translateY(24px)
+              scale(0.92);
           }
 
           to {
             opacity: 1;
-            transform: translateY(0) scale(1);
+            transform:
+              translateY(0)
+              scale(1);
           }
         }
 
         @keyframes costingToastIconPop {
           0% {
-            transform: scale(0.72) rotate(-12deg);
+            transform:
+              scale(0.72)
+              rotate(-12deg);
           }
 
           55% {
-            transform: scale(1.18) rotate(8deg);
+            transform:
+              scale(1.18)
+              rotate(8deg);
           }
 
           100% {
-            transform: scale(1) rotate(0deg);
+            transform:
+              scale(1)
+              rotate(0deg);
           }
         }
 
         @keyframes costingToastFirework {
           0% {
             opacity: 1;
-            transform: rotate(var(--angle)) translateX(0) scale(1);
+            transform:
+              rotate(var(--angle))
+              translateX(0)
+              scale(1);
           }
 
           100% {
             opacity: 0;
-            transform: rotate(var(--angle)) translateX(118px) scale(0.15);
+            transform:
+              rotate(var(--angle))
+              translateX(118px)
+              scale(0.15);
           }
         }
 
         @keyframes costingClickFirework {
           0% {
             opacity: 1;
-            transform: rotate(var(--angle)) translateX(0) scale(1);
+            transform:
+              rotate(var(--angle))
+              translateX(0)
+              scale(1);
           }
 
           62% {
@@ -1544,13 +2579,20 @@ export default function RecipeCostingPage() {
 
           100% {
             opacity: 0;
-            transform: rotate(var(--angle)) translateX(96px) scale(0.12);
+            transform:
+              rotate(var(--angle))
+              translateX(96px)
+              scale(0.12);
           }
         }
 
         @media (max-width: 1040px) {
           .costing-stats {
-            grid-template-columns: repeat(2, minmax(0, 1fr));
+            grid-template-columns:
+              repeat(
+                2,
+                minmax(0, 1fr)
+              );
           }
 
           .costing-hero,
@@ -1559,18 +2601,23 @@ export default function RecipeCostingPage() {
           }
 
           .costing-filters {
-            justify-content: flex-start;
+            justify-content:
+              flex-start;
           }
         }
 
         @media (max-width: 720px) {
           .costing-page {
-            width: min(100% - 24px, 1440px);
+            width: min(
+              100% - 24px,
+              1440px
+            );
             padding-top: 96px;
           }
 
           .costing-stats {
-            grid-template-columns: 1fr;
+            grid-template-columns:
+              1fr;
           }
 
           .costing-search,
@@ -1581,7 +2628,8 @@ export default function RecipeCostingPage() {
           .costing-action-toast {
             right: 14px;
             bottom: 14px;
-            min-width: calc(100vw - 28px);
+            min-width:
+              calc(100vw - 28px);
           }
         }
       `}</style>
