@@ -4,6 +4,18 @@ import Link from 'next/link';
 import type { ChangeEvent, CSSProperties, MouseEvent } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { onAuthStateChanged } from 'firebase/auth';
+
+import { auth } from '../../../lib/firebase';
+import {
+  deleteRecipe as deleteRecipeRecord,
+  getLegacyMigrationOwner,
+  LEGACY_RECIPE_STORAGE_KEY,
+  migrateLegacyRecipeBookData,
+  saveRecipe as saveRecipeRecord,
+  subscribeRawMaterials,
+  subscribeRecipes,
+} from '../../../lib/myrecipebook-data';
 
 type BaseUom = 'gm' | 'ml' | 'pc';
 
@@ -86,8 +98,6 @@ type ClickBurst = {
   y: number;
 };
 
-const RAW_STORAGE_KEY = 'myrecipebook:raw-materials:v1';
-const RECIPE_STORAGE_KEY = 'myrecipebook:recipes:v1';
 const RECIPE_PAGE_SIZE = 5;
 
 function uid() {
@@ -117,8 +127,14 @@ function effectiveQty(qtyUsed: number, wastePercent: number) {
   return qty + qty * (waste / 100);
 }
 
-function syncIngredientCost(ingredient: RecipeIngredient, materials: RawMaterial[]): RecipeIngredient {
-  const material = materials.find((item) => item.id === ingredient.rawMaterialId);
+function syncIngredientCost(
+  ingredient: RecipeIngredient,
+  materials: RawMaterial[],
+): RecipeIngredient {
+  const material = materials.find(
+    (item) => item.id === ingredient.rawMaterialId,
+  );
+
   const qtyUsed = Number(ingredient.qtyUsed) || 0;
   const wastePercent = Number(ingredient.wastePercent) || 0;
 
@@ -150,7 +166,10 @@ function syncIngredientCost(ingredient: RecipeIngredient, materials: RawMaterial
   };
 }
 
-function syncRecipeCosts(recipe: Recipe, materials: RawMaterial[]): Recipe {
+function syncRecipeCosts(
+  recipe: Recipe,
+  materials: RawMaterial[],
+): Recipe {
   return {
     ...recipe,
     imageDataUrl: recipe.imageDataUrl || '',
@@ -203,7 +222,9 @@ async function compressImage(file: File): Promise<string> {
     const reader = new FileReader();
 
     reader.onload = () => resolve(String(reader.result || ''));
-    reader.onerror = () => reject(new Error('Unable to read image file.'));
+    reader.onerror = () =>
+      reject(new Error('Unable to read image file.'));
+
     reader.readAsDataURL(file);
   });
 
@@ -211,7 +232,9 @@ async function compressImage(file: File): Promise<string> {
     const img = new Image();
 
     img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error('Unable to load image file.'));
+    img.onerror = () =>
+      reject(new Error('Unable to load image file.'));
+
     img.src = dataUrl;
   });
 
@@ -238,12 +261,14 @@ async function compressImage(file: File): Promise<string> {
   canvas.height = targetHeight;
 
   const context = canvas.getContext('2d');
+
   if (!context) return dataUrl;
 
   context.fillStyle = '#ffffff';
   context.fillRect(0, 0, targetWidth, targetHeight);
   context.imageSmoothingEnabled = true;
   context.imageSmoothingQuality = 'high';
+
   context.drawImage(
     image,
     sourceX,
@@ -262,76 +287,271 @@ async function compressImage(file: File): Promise<string> {
 export default function RecipesPage() {
   const [rawMaterials, setRawMaterials] = useState<RawMaterial[]>([]);
   const [recipes, setRecipes] = useState<Recipe[]>([]);
+
+  const [userId, setUserId] = useState<string | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [materialsLoaded, setMaterialsLoaded] = useState(false);
+  const [recipesLoaded, setRecipesLoaded] = useState(false);
+
   const [draft, setDraft] = useState<Recipe>(emptyRecipe());
   const [editingId, setEditingId] = useState<string | null>(null);
   const [recipeSearch, setRecipeSearch] = useState('');
-  const [isRecipeDatabaseOpen, setIsRecipeDatabaseOpen] = useState(true);
+  const [isRecipeDatabaseOpen, setIsRecipeDatabaseOpen] =
+    useState(true);
+
   const [recipePage, setRecipePage] = useState(1);
   const [materialSearch, setMaterialSearch] = useState('');
-  const [loaded, setLoaded] = useState(false);
   const [imageStatus, setImageStatus] = useState('');
-  const [actionToast, setActionToast] = useState<ActionToast | null>(null);
-  const [clickBurst, setClickBurst] = useState<ClickBurst | null>(null);
+
+  const [actionToast, setActionToast] =
+    useState<ActionToast | null>(null);
+
+  const [clickBurst, setClickBurst] =
+    useState<ClickBurst | null>(null);
 
   const toastTimerRef = useRef<number | null>(null);
   const burstTimerRef = useRef<number | null>(null);
   const actionTimerRef = useRef<number | null>(null);
+
   const router = useRouter();
 
   useEffect(() => {
-    const raw = localStorage.getItem(RAW_STORAGE_KEY);
-    if (raw) {
-      try {
-        const parsed: RawMaterial[] = JSON.parse(raw);
-        if (Array.isArray(parsed)) setRawMaterials(parsed);
-      } catch {
-        setRawMaterials([]);
-      }
-    }
+    let unsubscribeMaterials: (() => void) | null = null;
+    let unsubscribeRecipes: (() => void) | null = null;
+    let active = true;
 
-    const savedRecipes = localStorage.getItem(RECIPE_STORAGE_KEY);
-    if (savedRecipes) {
-      try {
-        const parsed: Recipe[] = JSON.parse(savedRecipes);
-        if (Array.isArray(parsed)) setRecipes(parsed);
-      } catch {
-        setRecipes([]);
+    const unsubscribeAuth = onAuthStateChanged(auth, (user) => {
+      if (unsubscribeMaterials) {
+        unsubscribeMaterials();
+        unsubscribeMaterials = null;
       }
-    }
 
-    setLoaded(true);
-  }, []);
+      if (unsubscribeRecipes) {
+        unsubscribeRecipes();
+        unsubscribeRecipes = null;
+      }
+
+      setRawMaterials([]);
+      setRecipes([]);
+      setUserId(user?.uid ?? null);
+      setAuthReady(true);
+      setMaterialsLoaded(false);
+      setRecipesLoaded(false);
+
+      setDraft(emptyRecipe());
+      setEditingId(null);
+      setRecipeSearch('');
+      setRecipePage(1);
+      setMaterialSearch('');
+      setImageStatus('');
+
+      if (!user) {
+        router.replace('/myrecipebook');
+        return;
+      }
+
+      const authenticatedUid = user.uid;
+
+      void (async () => {
+        try {
+          const legacyOwner = getLegacyMigrationOwner();
+
+          if (
+            !legacyOwner ||
+            legacyOwner === authenticatedUid
+          ) {
+            await migrateLegacyRecipeBookData(
+              authenticatedUid,
+            );
+          }
+
+          if (
+            !active ||
+            auth.currentUser?.uid !== authenticatedUid
+          ) {
+            return;
+          }
+
+          unsubscribeMaterials =
+            subscribeRawMaterials<RawMaterial>(
+              authenticatedUid,
+              (items) => {
+                if (
+                  !active ||
+                  auth.currentUser?.uid !== authenticatedUid
+                ) {
+                  return;
+                }
+
+                const sortedItems = [...items].sort(
+                  (a, b) =>
+                    (Number(b.updatedAt) || 0) -
+                    (Number(a.updatedAt) || 0),
+                );
+
+                setRawMaterials(sortedItems);
+                setMaterialsLoaded(true);
+              },
+              (error) => {
+                console.error(
+                  'Recipe Raw Materials realtime subscription failed:',
+                  error,
+                );
+
+                if (
+                  active &&
+                  auth.currentUser?.uid === authenticatedUid
+                ) {
+                  alert(
+                    'Unable to load your Raw Materials from Firebase. Please check your connection and Firebase permissions.',
+                  );
+                }
+              },
+            );
+
+          unsubscribeRecipes = subscribeRecipes<Recipe>(
+            authenticatedUid,
+            (items) => {
+              if (
+                !active ||
+                auth.currentUser?.uid !== authenticatedUid
+              ) {
+                return;
+              }
+
+              const sortedItems = [...items].sort(
+                (a, b) =>
+                  (Number(b.updatedAt) || 0) -
+                  (Number(a.updatedAt) || 0),
+              );
+
+              setRecipes(sortedItems);
+              setRecipesLoaded(true);
+            },
+            (error) => {
+              console.error(
+                'Recipes realtime subscription failed:',
+                error,
+              );
+
+              if (
+                active &&
+                auth.currentUser?.uid === authenticatedUid
+              ) {
+                alert(
+                  'Unable to load your Recipes from Firebase. Please check your connection and Firebase permissions.',
+                );
+              }
+            },
+          );
+        } catch (error) {
+          console.error(
+            'Recipe Book migration failed:',
+            error,
+          );
+
+          if (
+            active &&
+            auth.currentUser?.uid === authenticatedUid
+          ) {
+            alert(
+              'Unable to prepare your existing Recipe Book data for this account. Your browser data has not been deleted or changed.',
+            );
+
+            router.replace('/myrecipebook');
+          }
+        }
+      })();
+    });
+
+    return () => {
+      active = false;
+
+      if (unsubscribeMaterials) {
+        unsubscribeMaterials();
+      }
+
+      if (unsubscribeRecipes) {
+        unsubscribeRecipes();
+      }
+
+      unsubscribeAuth();
+    };
+  }, [router]);
 
   useEffect(() => {
     return () => {
-      if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
-      if (burstTimerRef.current) window.clearTimeout(burstTimerRef.current);
-      if (actionTimerRef.current) window.clearTimeout(actionTimerRef.current);
+      if (toastTimerRef.current) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+
+      if (burstTimerRef.current) {
+        window.clearTimeout(burstTimerRef.current);
+      }
+
+      if (actionTimerRef.current) {
+        window.clearTimeout(actionTimerRef.current);
+      }
     };
   }, []);
 
   const liveRecipes = useMemo(
-    () => recipes.map((recipe) => syncRecipeCosts(recipe, rawMaterials)),
+    () =>
+      recipes.map((recipe) =>
+        syncRecipeCosts(recipe, rawMaterials),
+      ),
     [recipes, rawMaterials],
   );
 
   useEffect(() => {
-    if (!loaded) return;
-    localStorage.setItem(RECIPE_STORAGE_KEY, JSON.stringify(liveRecipes));
-  }, [loaded, liveRecipes]);
+    if (
+      !userId ||
+      !materialsLoaded ||
+      !recipesLoaded
+    ) {
+      return;
+    }
+
+    if (getLegacyMigrationOwner() !== userId) {
+      return;
+    }
+
+    window.localStorage.setItem(
+      LEGACY_RECIPE_STORAGE_KEY,
+      JSON.stringify(liveRecipes),
+    );
+  }, [
+    userId,
+    materialsLoaded,
+    recipesLoaded,
+    liveRecipes,
+  ]);
 
   const activeRawMaterials = useMemo(
-    () => rawMaterials.filter((item) => item.status === 'Active'),
+    () =>
+      rawMaterials.filter(
+        (item) => item.status === 'Active',
+      ),
     [rawMaterials],
   );
 
   const filteredRawMaterials = useMemo(() => {
     const q = materialSearch.trim().toLowerCase();
-    if (!q) return activeRawMaterials.slice(0, 12);
+
+    if (!q) {
+      return activeRawMaterials.slice(0, 12);
+    }
 
     return activeRawMaterials
       .filter((item) =>
-        [item.code, item.name, item.category, item.brand, item.supplier, item.sku]
+        [
+          item.code,
+          item.name,
+          item.category,
+          item.brand,
+          item.supplier,
+          item.sku,
+        ]
           .join(' ')
           .toLowerCase()
           .includes(q),
@@ -341,6 +561,7 @@ export default function RecipesPage() {
 
   const filteredRecipes = useMemo(() => {
     const q = recipeSearch.trim().toLowerCase();
+
     if (!q) return liveRecipes;
 
     return liveRecipes.filter((recipe) =>
@@ -351,7 +572,9 @@ export default function RecipesPage() {
         recipe.cuisine,
         recipe.status,
         recipe.createdBy,
-        recipe.ingredients.map((item) => item.name).join(' '),
+        recipe.ingredients
+          .map((item) => item.name)
+          .join(' '),
       ]
         .join(' ')
         .toLowerCase()
@@ -359,11 +582,21 @@ export default function RecipesPage() {
     );
   }, [liveRecipes, recipeSearch]);
 
-  const totalRecipePages = Math.max(1, Math.ceil(filteredRecipes.length / RECIPE_PAGE_SIZE));
+  const totalRecipePages = Math.max(
+    1,
+    Math.ceil(
+      filteredRecipes.length / RECIPE_PAGE_SIZE,
+    ),
+  );
 
   const paginatedRecipes = useMemo(() => {
-    const start = (recipePage - 1) * RECIPE_PAGE_SIZE;
-    return filteredRecipes.slice(start, start + RECIPE_PAGE_SIZE);
+    const start =
+      (recipePage - 1) * RECIPE_PAGE_SIZE;
+
+    return filteredRecipes.slice(
+      start,
+      start + RECIPE_PAGE_SIZE,
+    );
   }, [filteredRecipes, recipePage]);
 
   useEffect(() => {
@@ -371,33 +604,62 @@ export default function RecipesPage() {
   }, [recipeSearch]);
 
   useEffect(() => {
-    if (recipePage > totalRecipePages) setRecipePage(totalRecipePages);
+    if (recipePage > totalRecipePages) {
+      setRecipePage(totalRecipePages);
+    }
   }, [recipePage, totalRecipePages]);
 
   const activeRecipes = useMemo(
-    () => liveRecipes.filter((recipe) => recipe.status === 'Active').length,
+    () =>
+      liveRecipes.filter(
+        (recipe) => recipe.status === 'Active',
+      ).length,
     [liveRecipes],
   );
 
   const recipesWithImages = useMemo(
-    () => liveRecipes.filter((recipe) => Boolean(recipe.imageDataUrl)).length,
+    () =>
+      liveRecipes.filter((recipe) =>
+        Boolean(recipe.imageDataUrl),
+      ).length,
     [liveRecipes],
   );
 
-  function getPointerPosition(event: MouseEvent<HTMLElement>) {
-    const rect = event.currentTarget.getBoundingClientRect();
+  function getPointerPosition(
+    event: MouseEvent<HTMLElement>,
+  ) {
+    const rect =
+      event.currentTarget.getBoundingClientRect();
 
     return {
-      x: event.clientX || rect.left + rect.width / 2,
-      y: event.clientY || rect.top + rect.height / 2,
+      x:
+        event.clientX ||
+        rect.left + rect.width / 2,
+      y:
+        event.clientY ||
+        rect.top + rect.height / 2,
     };
   }
 
-  function getToastMessage(variant: ActionToastVariant) {
-    if (variant === 'navigation') return 'Opening linked recipe module...';
-    if (variant === 'export') return 'Preparing recipe PDF...';
-    if (variant === 'save') return 'Saving recipe card record...';
-    if (variant === 'danger') return 'Action selected. Please confirm if prompted.';
+  function getToastMessage(
+    variant: ActionToastVariant,
+  ) {
+    if (variant === 'navigation') {
+      return 'Opening linked recipe module...';
+    }
+
+    if (variant === 'export') {
+      return 'Preparing recipe PDF...';
+    }
+
+    if (variant === 'save') {
+      return 'Saving recipe card record...';
+    }
+
+    if (variant === 'danger') {
+      return 'Action selected. Please confirm if prompted.';
+    }
+
     return 'Action confirmed.';
   }
 
@@ -409,10 +671,20 @@ export default function RecipesPage() {
     const { x, y } = getPointerPosition(event);
     const id = Date.now();
 
-    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
-    if (burstTimerRef.current) window.clearTimeout(burstTimerRef.current);
+    if (toastTimerRef.current) {
+      window.clearTimeout(toastTimerRef.current);
+    }
 
-    setClickBurst({ id, x, y });
+    if (burstTimerRef.current) {
+      window.clearTimeout(burstTimerRef.current);
+    }
+
+    setClickBurst({
+      id,
+      x,
+      y,
+    });
+
     setActionToast({
       id,
       label,
@@ -420,13 +692,19 @@ export default function RecipesPage() {
       message: getToastMessage(variant),
     });
 
-    burstTimerRef.current = window.setTimeout(() => {
-      setClickBurst((current) => (current?.id === id ? null : current));
-    }, 980);
+    burstTimerRef.current =
+      window.setTimeout(() => {
+        setClickBurst((current) =>
+          current?.id === id ? null : current,
+        );
+      }, 980);
 
-    toastTimerRef.current = window.setTimeout(() => {
-      setActionToast((current) => (current?.id === id ? null : current));
-    }, 1550);
+    toastTimerRef.current =
+      window.setTimeout(() => {
+        setActionToast((current) =>
+          current?.id === id ? null : current,
+        );
+      }, 1550);
   }
 
   function runAnimatedAction(
@@ -436,13 +714,22 @@ export default function RecipesPage() {
     action: () => void,
     delay = 280,
   ) {
-    triggerClickFeedback(event, label, variant);
+    triggerClickFeedback(
+      event,
+      label,
+      variant,
+    );
 
-    if (actionTimerRef.current) window.clearTimeout(actionTimerRef.current);
+    if (actionTimerRef.current) {
+      window.clearTimeout(
+        actionTimerRef.current,
+      );
+    }
 
-    actionTimerRef.current = window.setTimeout(() => {
-      action();
-    }, delay);
+    actionTimerRef.current =
+      window.setTimeout(() => {
+        action();
+      }, delay);
   }
 
   function openAnimatedLink(
@@ -451,10 +738,19 @@ export default function RecipesPage() {
     label: string,
   ) {
     event.preventDefault();
-    runAnimatedAction(event, label, 'navigation', () => router.push(href), 520);
+
+    runAnimatedAction(
+      event,
+      label,
+      'navigation',
+      () => router.push(href),
+      520,
+    );
   }
 
-  function updateDraft<K extends keyof Recipe>(key: K, value: Recipe[K]) {
+  function updateDraft<
+    K extends keyof Recipe,
+  >(key: K, value: Recipe[K]) {
     setDraft((prev) => ({
       ...prev,
       [key]: value,
@@ -462,19 +758,29 @@ export default function RecipesPage() {
     }));
   }
 
-  async function handleImageUpload(event: ChangeEvent<HTMLInputElement>) {
+  async function handleImageUpload(
+    event: ChangeEvent<HTMLInputElement>,
+  ) {
     const file = event.target.files?.[0];
+
     if (!file) return;
 
     if (!file.type.startsWith('image/')) {
-      alert('Please upload a valid image file.');
+      alert(
+        'Please upload a valid image file.',
+      );
+
       event.target.value = '';
       return;
     }
 
     try {
-      setImageStatus('Compressing image...');
-      const compressed = await compressImage(file);
+      setImageStatus(
+        'Compressing image...',
+      );
+
+      const compressed =
+        await compressImage(file);
 
       setDraft((prev) => ({
         ...prev,
@@ -482,13 +788,22 @@ export default function RecipesPage() {
         updatedAt: Date.now(),
       }));
 
-      setImageStatus('Image uploaded, compressed, and resized to 1200 × 630 px.');
+      setImageStatus(
+        'Image uploaded, compressed, and resized to 1200 × 630 px.',
+      );
     } catch {
-      alert('Image upload failed. Please try another image.');
+      alert(
+        'Image upload failed. Please try another image.',
+      );
+
       setImageStatus('');
     } finally {
       event.target.value = '';
-      setTimeout(() => setImageStatus(''), 2500);
+
+      setTimeout(
+        () => setImageStatus(''),
+        2500,
+      );
     }
   }
 
@@ -500,11 +815,20 @@ export default function RecipesPage() {
     }));
   }
 
-  function addIngredient(material: RawMaterial) {
-    const alreadyAdded = draft.ingredients.some((item) => item.rawMaterialId === material.id);
+  function addIngredient(
+    material: RawMaterial,
+  ) {
+    const alreadyAdded =
+      draft.ingredients.some(
+        (item) =>
+          item.rawMaterialId === material.id,
+      );
 
     if (alreadyAdded) {
-      alert('This product is already added to the recipe.');
+      alert(
+        'This product is already added to the recipe.',
+      );
+
       return;
     }
 
@@ -524,72 +848,153 @@ export default function RecipesPage() {
 
     setDraft((prev) => ({
       ...prev,
-      ingredients: [...prev.ingredients, ingredient],
+      ingredients: [
+        ...prev.ingredients,
+        ingredient,
+      ],
       updatedAt: Date.now(),
     }));
 
     setMaterialSearch('');
   }
 
-  function updateIngredientQty(ingredientId: string, qtyUsed: number) {
+  function updateIngredientQty(
+    ingredientId: string,
+    qtyUsed: number,
+  ) {
     setDraft((prev) => ({
       ...prev,
-      ingredients: prev.ingredients.map((item) => {
-        if (item.id !== ingredientId) return item;
+      ingredients: prev.ingredients.map(
+        (item) => {
+          if (item.id !== ingredientId) {
+            return item;
+          }
 
-        const material = rawMaterials.find((rawMaterial) => rawMaterial.id === item.rawMaterialId);
-        const currentUnitCost = Number(material?.unitCost ?? item.unitCost) || 0;
-        const currentQty = Number(qtyUsed) || 0;
-        const currentWaste = Number(item.wastePercent) || 0;
+          const material =
+            rawMaterials.find(
+              (rawMaterial) =>
+                rawMaterial.id ===
+                item.rawMaterialId,
+            );
 
-        return {
-          ...item,
-          code: material?.code ?? item.code,
-          name: material?.name ?? item.name,
-          category: material?.category ?? item.category,
-          supplier: material?.supplier ?? item.supplier,
-          baseUom: material?.baseUom ?? item.baseUom,
-          unitCost: currentUnitCost,
-          qtyUsed: currentQty,
-          wastePercent: currentWaste,
-          lineCost: effectiveQty(currentQty, currentWaste) * currentUnitCost,
-        };
-      }),
+          const currentUnitCost =
+            Number(
+              material?.unitCost ??
+                item.unitCost,
+            ) || 0;
+
+          const currentQty =
+            Number(qtyUsed) || 0;
+
+          const currentWaste =
+            Number(item.wastePercent) || 0;
+
+          return {
+            ...item,
+            code:
+              material?.code ??
+              item.code,
+            name:
+              material?.name ??
+              item.name,
+            category:
+              material?.category ??
+              item.category,
+            supplier:
+              material?.supplier ??
+              item.supplier,
+            baseUom:
+              material?.baseUom ??
+              item.baseUom,
+            unitCost: currentUnitCost,
+            qtyUsed: currentQty,
+            wastePercent:
+              currentWaste,
+            lineCost:
+              effectiveQty(
+                currentQty,
+                currentWaste,
+              ) * currentUnitCost,
+          };
+        },
+      ),
       updatedAt: Date.now(),
     }));
   }
 
-  function updateIngredientWaste(ingredientId: string, wastePercent: number) {
+  function updateIngredientWaste(
+    ingredientId: string,
+    wastePercent: number,
+  ) {
     setDraft((prev) => ({
       ...prev,
-      ingredients: prev.ingredients.map((item) => {
-        if (item.id !== ingredientId) return item;
+      ingredients: prev.ingredients.map(
+        (item) => {
+          if (item.id !== ingredientId) {
+            return item;
+          }
 
-        const material = rawMaterials.find((rawMaterial) => rawMaterial.id === item.rawMaterialId);
-        const currentUnitCost = Number(material?.unitCost ?? item.unitCost) || 0;
-        const currentQty = Number(item.qtyUsed) || 0;
-        const currentWaste = Number(wastePercent) || 0;
+          const material =
+            rawMaterials.find(
+              (rawMaterial) =>
+                rawMaterial.id ===
+                item.rawMaterialId,
+            );
 
-        return {
-          ...item,
-          code: material?.code ?? item.code,
-          name: material?.name ?? item.name,
-          category: material?.category ?? item.category,
-          supplier: material?.supplier ?? item.supplier,
-          baseUom: material?.baseUom ?? item.baseUom,
-          unitCost: currentUnitCost,
-          wastePercent: currentWaste,
-          lineCost: effectiveQty(currentQty, currentWaste) * currentUnitCost,
-        };
-      }),
+          const currentUnitCost =
+            Number(
+              material?.unitCost ??
+                item.unitCost,
+            ) || 0;
+
+          const currentQty =
+            Number(item.qtyUsed) || 0;
+
+          const currentWaste =
+            Number(wastePercent) || 0;
+
+          return {
+            ...item,
+            code:
+              material?.code ??
+              item.code,
+            name:
+              material?.name ??
+              item.name,
+            category:
+              material?.category ??
+              item.category,
+            supplier:
+              material?.supplier ??
+              item.supplier,
+            baseUom:
+              material?.baseUom ??
+              item.baseUom,
+            unitCost: currentUnitCost,
+            wastePercent:
+              currentWaste,
+            lineCost:
+              effectiveQty(
+                currentQty,
+                currentWaste,
+              ) * currentUnitCost,
+          };
+        },
+      ),
       updatedAt: Date.now(),
     }));
   }
 
-  function removeIngredient(ingredientId: string) {
+  function removeIngredient(
+    ingredientId: string,
+  ) {
     setDraft((prev) => ({
       ...prev,
-      ingredients: prev.ingredients.filter((item) => item.id !== ingredientId),
+      ingredients:
+        prev.ingredients.filter(
+          (item) =>
+            item.id !== ingredientId,
+        ),
       updatedAt: Date.now(),
     }));
   }
@@ -601,73 +1006,164 @@ export default function RecipesPage() {
     setImageStatus('');
   }
 
-  function saveRecipe() {
+  async function saveRecipe() {
+    if (!userId) {
+      alert(
+        'Please sign in to your Google account before saving a Recipe.',
+      );
+
+      return;
+    }
+
     if (!draft.name.trim()) {
       alert('Recipe name is required.');
       return;
     }
 
     if (!draft.courseCategory.trim()) {
-      alert('Course category is required.');
+      alert(
+        'Course category is required.',
+      );
+
       return;
     }
 
     const cleaned: Recipe = {
       ...draft,
-      imageDataUrl: draft.imageDataUrl || '',
+      imageDataUrl:
+        draft.imageDataUrl || '',
       name: draft.name.trim(),
-      courseCategory: draft.courseCategory.trim(),
-      chefNote: draft.chefNote.trim(),
-      prepTime: draft.prepTime.trim(),
-      cookTime: draft.cookTime.trim(),
-      batchYield: draft.batchYield.trim(),
-      portionYield: Number(draft.portionYield) || 0,
-      servingSize: draft.servingSize.trim(),
-      cuisine: draft.cuisine.trim(),
-      shelfLife: draft.shelfLife.trim(),
-      calories: draft.calories.trim(),
-      allergens: draft.allergens.trim(),
-      plateGlass: draft.plateGlass.trim(),
-      createdBy: draft.createdBy.trim() || 'Chef Alex',
-      level: draft.level.trim(),
-      equipmentNeeded: draft.equipmentNeeded.trim(),
-      preparation: draft.preparation.trim(),
-      cookingProcedure: draft.cookingProcedure.trim(),
-      plating: draft.plating.trim(),
-      serviceNotes: draft.serviceNotes.trim(),
-      ingredients: draft.ingredients.map((ingredient) => ({
-        ...ingredient,
-        qtyUsed: Number(ingredient.qtyUsed) || 0,
-        wastePercent: Number(ingredient.wastePercent) || 0,
-      })),
+      courseCategory:
+        draft.courseCategory.trim(),
+      chefNote:
+        draft.chefNote.trim(),
+      prepTime:
+        draft.prepTime.trim(),
+      cookTime:
+        draft.cookTime.trim(),
+      batchYield:
+        draft.batchYield.trim(),
+      portionYield:
+        Number(draft.portionYield) ||
+        0,
+      servingSize:
+        draft.servingSize.trim(),
+      cuisine:
+        draft.cuisine.trim(),
+      shelfLife:
+        draft.shelfLife.trim(),
+      calories:
+        draft.calories.trim(),
+      allergens:
+        draft.allergens.trim(),
+      plateGlass:
+        draft.plateGlass.trim(),
+      createdBy:
+        draft.createdBy.trim() ||
+        'Chef Alex',
+      level:
+        draft.level.trim(),
+      equipmentNeeded:
+        draft.equipmentNeeded.trim(),
+      preparation:
+        draft.preparation.trim(),
+      cookingProcedure:
+        draft.cookingProcedure.trim(),
+      plating:
+        draft.plating.trim(),
+      serviceNotes:
+        draft.serviceNotes.trim(),
+      ingredients:
+        draft.ingredients.map(
+          (ingredient) => ({
+            ...ingredient,
+            qtyUsed:
+              Number(
+                ingredient.qtyUsed,
+              ) || 0,
+            wastePercent:
+              Number(
+                ingredient.wastePercent,
+              ) || 0,
+          }),
+        ),
       updatedAt: Date.now(),
     };
 
-    const costSynced = syncRecipeCosts(cleaned, rawMaterials);
-
-    if (editingId) {
-      setRecipes((prev) =>
-        prev.map((recipe) => (recipe.id === editingId ? { ...costSynced, id: editingId } : recipe)),
+    const costSynced =
+      syncRecipeCosts(
+        cleaned,
+        rawMaterials,
       );
-    } else {
-      setRecipes((prev) => [
-        { ...costSynced, id: uid(), code: costSynced.code || createRecipeCode() },
-        ...prev,
-      ]);
-    }
 
-    resetForm();
+    const recipeToSave: Recipe =
+      editingId
+        ? {
+            ...costSynced,
+            id: editingId,
+          }
+        : {
+            ...costSynced,
+            id: uid(),
+            code:
+              costSynced.code ||
+              createRecipeCode(),
+          };
+
+    try {
+      await saveRecipeRecord(
+        userId,
+        recipeToSave,
+      );
+
+      resetForm();
+    } catch (error) {
+      console.error(
+        'Unable to save Recipe:',
+        error,
+      );
+
+      alert(
+        'Unable to save the Recipe. Please try again.',
+      );
+    }
   }
 
-  function editRecipe(recipe: Recipe) {
-    setDraft(syncRecipeCosts(recipe, rawMaterials));
+  function editRecipe(
+    recipe: Recipe,
+  ) {
+    setDraft(
+      syncRecipeCosts(
+        recipe,
+        rawMaterials,
+      ),
+    );
+
     setEditingId(recipe.id);
     setImageStatus('');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+
+    window.scrollTo({
+      top: 0,
+      behavior: 'smooth',
+    });
   }
 
-  function duplicateRecipe(recipe: Recipe) {
-    const costSyncedRecipe = syncRecipeCosts(recipe, rawMaterials);
+  async function duplicateRecipe(
+    recipe: Recipe,
+  ) {
+    if (!userId) {
+      alert(
+        'Please sign in to your Google account before duplicating a Recipe.',
+      );
+
+      return;
+    }
+
+    const costSyncedRecipe =
+      syncRecipeCosts(
+        recipe,
+        rawMaterials,
+      );
 
     const copy: Recipe = {
       ...costSyncedRecipe,
@@ -678,51 +1174,146 @@ export default function RecipesPage() {
       updatedAt: Date.now(),
     };
 
-    setRecipes((prev) => [copy, ...prev]);
+    try {
+      await saveRecipeRecord(
+        userId,
+        copy,
+      );
+    } catch (error) {
+      console.error(
+        'Unable to duplicate Recipe:',
+        error,
+      );
+
+      alert(
+        'Unable to duplicate the Recipe. Please try again.',
+      );
+    }
   }
 
-  function deleteRecipe(recipeId: string) {
-    const recipe = recipes.find((item) => item.id === recipeId);
+  async function deleteRecipe(
+    recipeId: string,
+  ) {
+    if (!userId) {
+      alert(
+        'Please sign in to your Google account before deleting a Recipe.',
+      );
+
+      return;
+    }
+
+    const recipe = recipes.find(
+      (item) => item.id === recipeId,
+    );
+
     if (!recipe) return;
 
-    if (!confirm(`Delete recipe "${recipe.name}"?`)) return;
+    if (
+      !confirm(
+        `Delete recipe "${recipe.name}"?`,
+      )
+    ) {
+      return;
+    }
 
-    setRecipes((prev) => prev.filter((item) => item.id !== recipeId));
+    try {
+      await deleteRecipeRecord(
+        userId,
+        recipeId,
+      );
 
-    if (editingId === recipeId) resetForm();
+      if (editingId === recipeId) {
+        resetForm();
+      }
+    } catch (error) {
+      console.error(
+        'Unable to delete Recipe:',
+        error,
+      );
+
+      alert(
+        'Unable to delete the Recipe. Please try again.',
+      );
+    }
   }
 
-  function exportRecipePdf(recipe: Recipe) {
-    const liveRecipe = syncRecipeCosts(recipe, rawMaterials);
+  function exportRecipePdf(
+    recipe: Recipe,
+  ) {
+    const liveRecipe =
+      syncRecipeCosts(
+        recipe,
+        rawMaterials,
+      );
 
-    const ingredientRows = liveRecipe.ingredients
-      .map(
-        (item) => `
+    const ingredientRows =
+      liveRecipe.ingredients
+        .map(
+          (item) => `
           <tr>
             <td>
-              <strong>${escapeHtml(item.name)}</strong><br />
-              <small>${escapeHtml(item.code)}</small>
+              <strong>${escapeHtml(
+                item.name,
+              )}</strong><br />
+              <small>${escapeHtml(
+                item.code,
+              )}</small>
             </td>
-            <td>${escapeHtml(item.category || '—')}</td>
-            <td>${item.qtyUsed} ${item.baseUom}</td>
-            <td>${item.wastePercent || 0}%</td>
-            <td>${effectiveQty(item.qtyUsed, item.wastePercent).toLocaleString('en-PH', {
-              maximumFractionDigits: 3,
-            })} ${item.baseUom}</td>
+            <td>
+              ${escapeHtml(
+                item.category || '—',
+              )}
+            </td>
+            <td>
+              ${item.qtyUsed}
+              ${item.baseUom}
+            </td>
+            <td>
+              ${
+                item.wastePercent || 0
+              }%
+            </td>
+            <td>
+              ${effectiveQty(
+                item.qtyUsed,
+                item.wastePercent,
+              ).toLocaleString(
+                'en-PH',
+                {
+                  maximumFractionDigits: 3,
+                },
+              )}
+              ${item.baseUom}
+            </td>
           </tr>
         `,
-      )
-      .join('');
+        )
+        .join('');
 
-    const imageBlock = liveRecipe.imageDataUrl
-      ? `<img class="recipe-image" src="${liveRecipe.imageDataUrl}" alt="${escapeHtml(liveRecipe.name)}" />`
-      : `<div class="recipe-image-placeholder">No recipe image uploaded</div>`;
+    const imageBlock =
+      liveRecipe.imageDataUrl
+        ? `<img
+            class="recipe-image"
+            src="${liveRecipe.imageDataUrl}"
+            alt="${escapeHtml(
+              liveRecipe.name,
+            )}"
+          />`
+        : `<div class="recipe-image-placeholder">
+            No recipe image uploaded
+          </div>`;
 
     const html = `
       <!doctype html>
       <html>
         <head>
-          <title>${escapeHtml(liveRecipe.name || 'Recipe Card')}</title>
+          <title>
+            ${escapeHtml(
+              liveRecipe.name ||
+                'Recipe Card',
+            )}
+          </title>
+
           <style>
             @page {
               size: A4;
@@ -875,40 +1466,218 @@ export default function RecipesPage() {
             }
           </style>
         </head>
+
         <body>
           <header>
-            <p class="eyebrow">Recipe Card</p>
-            <h1>${escapeHtml(liveRecipe.name || 'Unsaved Recipe Draft')}</h1>
+            <p class="eyebrow">
+              Recipe Card
+            </p>
+
+            <h1>
+              ${escapeHtml(
+                liveRecipe.name ||
+                  'Unsaved Recipe Draft',
+              )}
+            </h1>
+
             <div class="meta">
-              Recipe Code: ${escapeHtml(liveRecipe.code)} · Created By: ${escapeHtml(liveRecipe.createdBy || 'Chef Alex')} · Generated: ${new Date().toLocaleDateString('en-PH')}
+              Recipe Code:
+              ${escapeHtml(
+                liveRecipe.code,
+              )}
+              · Created By:
+              ${escapeHtml(
+                liveRecipe.createdBy ||
+                  'Chef Alex',
+              )}
+              · Generated:
+              ${new Date().toLocaleDateString(
+                'en-PH',
+              )}
             </div>
           </header>
 
           ${imageBlock}
 
           <h2>Recipe Information</h2>
+
           <div class="info-grid">
-            <div class="box"><span>Course Category</span><strong>${escapeHtml(liveRecipe.courseCategory || '—')}</strong></div>
-            <div class="box"><span>Prep Time</span><strong>${escapeHtml(liveRecipe.prepTime || '—')}</strong></div>
-            <div class="box"><span>Cook Time</span><strong>${escapeHtml(liveRecipe.cookTime || '—')}</strong></div>
-            <div class="box"><span>Batch Yield</span><strong>${escapeHtml(liveRecipe.batchYield || '—')}</strong></div>
-            <div class="box"><span>Portion Yield</span><strong>${liveRecipe.portionYield || 0}</strong></div>
-            <div class="box"><span>Serving Size</span><strong>${escapeHtml(liveRecipe.servingSize || '—')}</strong></div>
-            <div class="box"><span>Cuisine</span><strong>${escapeHtml(liveRecipe.cuisine || '—')}</strong></div>
-            <div class="box"><span>Shelf Life</span><strong>${escapeHtml(liveRecipe.shelfLife || '—')}</strong></div>
-            <div class="box"><span>Calories</span><strong>${escapeHtml(liveRecipe.calories || '—')}</strong></div>
-            <div class="box"><span>Allergens</span><strong>${escapeHtml(liveRecipe.allergens || '—')}</strong></div>
-            <div class="box"><span>Plate / Glass</span><strong>${escapeHtml(liveRecipe.plateGlass || '—')}</strong></div>
-            <div class="box"><span>Level</span><strong>${escapeHtml(liveRecipe.level || '—')}</strong></div>
-            <div class="box"><span>Created Date</span><strong>${escapeHtml(liveRecipe.createdDate || '—')}</strong></div>
-            <div class="box"><span>Status</span><strong>${escapeHtml(liveRecipe.status)}</strong></div>
-            <div class="box"><span>Equipment Needed</span><strong>${escapeHtml(liveRecipe.equipmentNeeded || '—')}</strong></div>
+            <div class="box">
+              <span>
+                Course Category
+              </span>
+              <strong>
+                ${escapeHtml(
+                  liveRecipe.courseCategory ||
+                    '—',
+                )}
+              </strong>
+            </div>
+
+            <div class="box">
+              <span>Prep Time</span>
+              <strong>
+                ${escapeHtml(
+                  liveRecipe.prepTime ||
+                    '—',
+                )}
+              </strong>
+            </div>
+
+            <div class="box">
+              <span>Cook Time</span>
+              <strong>
+                ${escapeHtml(
+                  liveRecipe.cookTime ||
+                    '—',
+                )}
+              </strong>
+            </div>
+
+            <div class="box">
+              <span>
+                Batch Yield
+              </span>
+              <strong>
+                ${escapeHtml(
+                  liveRecipe.batchYield ||
+                    '—',
+                )}
+              </strong>
+            </div>
+
+            <div class="box">
+              <span>
+                Portion Yield
+              </span>
+              <strong>
+                ${
+                  liveRecipe.portionYield ||
+                  0
+                }
+              </strong>
+            </div>
+
+            <div class="box">
+              <span>
+                Serving Size
+              </span>
+              <strong>
+                ${escapeHtml(
+                  liveRecipe.servingSize ||
+                    '—',
+                )}
+              </strong>
+            </div>
+
+            <div class="box">
+              <span>Cuisine</span>
+              <strong>
+                ${escapeHtml(
+                  liveRecipe.cuisine ||
+                    '—',
+                )}
+              </strong>
+            </div>
+
+            <div class="box">
+              <span>
+                Shelf Life
+              </span>
+              <strong>
+                ${escapeHtml(
+                  liveRecipe.shelfLife ||
+                    '—',
+                )}
+              </strong>
+            </div>
+
+            <div class="box">
+              <span>Calories</span>
+              <strong>
+                ${escapeHtml(
+                  liveRecipe.calories ||
+                    '—',
+                )}
+              </strong>
+            </div>
+
+            <div class="box">
+              <span>Allergens</span>
+              <strong>
+                ${escapeHtml(
+                  liveRecipe.allergens ||
+                    '—',
+                )}
+              </strong>
+            </div>
+
+            <div class="box">
+              <span>
+                Plate / Glass
+              </span>
+              <strong>
+                ${escapeHtml(
+                  liveRecipe.plateGlass ||
+                    '—',
+                )}
+              </strong>
+            </div>
+
+            <div class="box">
+              <span>Level</span>
+              <strong>
+                ${escapeHtml(
+                  liveRecipe.level ||
+                    '—',
+                )}
+              </strong>
+            </div>
+
+            <div class="box">
+              <span>
+                Created Date
+              </span>
+              <strong>
+                ${escapeHtml(
+                  liveRecipe.createdDate ||
+                    '—',
+                )}
+              </strong>
+            </div>
+
+            <div class="box">
+              <span>Status</span>
+              <strong>
+                ${escapeHtml(
+                  liveRecipe.status,
+                )}
+              </strong>
+            </div>
+
+            <div class="box">
+              <span>
+                Equipment Needed
+              </span>
+              <strong>
+                ${escapeHtml(
+                  liveRecipe.equipmentNeeded ||
+                    '—',
+                )}
+              </strong>
+            </div>
           </div>
 
           <h2>Chef Note</h2>
-          <div class="text-block">${escapeHtml(liveRecipe.chefNote || '—')}</div>
+
+          <div class="text-block">
+            ${escapeHtml(
+              liveRecipe.chefNote || '—',
+            )}
+          </div>
 
           <h2>Ingredients</h2>
+
           <table>
             <thead>
               <tr>
@@ -919,25 +1688,65 @@ export default function RecipesPage() {
                 <th>Total Qty</th>
               </tr>
             </thead>
+
             <tbody>
-              ${ingredientRows || `<tr><td colspan="5" style="text-align:center;">No ingredients added.</td></tr>`}
+              ${
+                ingredientRows ||
+                `<tr>
+                  <td
+                    colspan="5"
+                    style="text-align:center;"
+                  >
+                    No ingredients added.
+                  </td>
+                </tr>`
+              }
             </tbody>
           </table>
 
           <h2>Preparation</h2>
-          <div class="text-block">${escapeHtml(liveRecipe.preparation || '—')}</div>
 
-          <h2>Cooking Procedure</h2>
-          <div class="text-block">${escapeHtml(liveRecipe.cookingProcedure || '—')}</div>
+          <div class="text-block">
+            ${escapeHtml(
+              liveRecipe.preparation ||
+                '—',
+            )}
+          </div>
+
+          <h2>
+            Cooking Procedure
+          </h2>
+
+          <div class="text-block">
+            ${escapeHtml(
+              liveRecipe.cookingProcedure ||
+                '—',
+            )}
+          </div>
 
           <h2>Plating</h2>
-          <div class="text-block">${escapeHtml(liveRecipe.plating || '—')}</div>
+
+          <div class="text-block">
+            ${escapeHtml(
+              liveRecipe.plating || '—',
+            )}
+          </div>
 
           <h2>Service Notes</h2>
-          <div class="text-block">${escapeHtml(liveRecipe.serviceNotes || '—')}</div>
+
+          <div class="text-block">
+            ${escapeHtml(
+              liveRecipe.serviceNotes ||
+                '—',
+            )}
+          </div>
 
           <footer>
-            <span>Copyright © Chef Alex. Unauthorized duplication or distribution is prohibited.</span>
+            <span>
+              Copyright © Chef Alex.
+              Unauthorized duplication or distribution is prohibited.
+            </span>
+
             <span>Recipe Card</span>
           </footer>
 
@@ -948,7 +1757,12 @@ export default function RecipesPage() {
       </html>
     `;
 
-    const printWindow = window.open('', '_blank', 'width=1100,height=900');
+    const printWindow = window.open(
+      '',
+      '_blank',
+      'width=1100,height=900',
+    );
+
     if (!printWindow) return;
 
     printWindow.document.open();
@@ -971,10 +1785,16 @@ export default function RecipesPage() {
             }
             aria-hidden="true"
           >
-            {Array.from({ length: 18 }).map((_, index) => (
+            {Array.from({
+              length: 18,
+            }).map((_, index) => (
               <span
                 key={`${clickBurst.id}-${index}`}
-                style={{ '--i': index } as CSSProperties}
+                style={
+                  {
+                    '--i': index,
+                  } as CSSProperties
+                }
               />
             ))}
           </div>
@@ -986,30 +1806,51 @@ export default function RecipesPage() {
             className={`recipes-action-toast recipes-action-toast--${actionToast.variant}`}
             role="status"
           >
-            <div className="recipes-action-toast__fireworks" aria-hidden="true">
-              {Array.from({ length: 18 }).map((_, index) => (
+            <div
+              className="recipes-action-toast__fireworks"
+              aria-hidden="true"
+            >
+              {Array.from({
+                length: 18,
+              }).map((_, index) => (
                 <span
                   key={`${actionToast.id}-toast-${index}`}
-                  style={{ '--i': index } as CSSProperties}
+                  style={
+                    {
+                      '--i': index,
+                    } as CSSProperties
+                  }
                 />
               ))}
             </div>
 
-            <div className="recipes-action-toast__icon" aria-hidden="true">
-              {actionToast.variant === 'navigation'
+            <div
+              className="recipes-action-toast__icon"
+              aria-hidden="true"
+            >
+              {actionToast.variant ===
+              'navigation'
                 ? '→'
-                : actionToast.variant === 'export'
+                : actionToast.variant ===
+                    'export'
                   ? 'PDF'
-                  : actionToast.variant === 'save'
+                  : actionToast.variant ===
+                      'save'
                     ? '✓'
-                    : actionToast.variant === 'danger'
+                    : actionToast.variant ===
+                        'danger'
                       ? '!'
                       : '✦'}
             </div>
 
             <div className="recipes-action-toast__copy">
-              <strong>{actionToast.label}</strong>
-              <p>{actionToast.message}</p>
+              <strong>
+                {actionToast.label}
+              </strong>
+
+              <p>
+                {actionToast.message}
+              </p>
             </div>
           </div>
         )}
@@ -1017,44 +1858,90 @@ export default function RecipesPage() {
     );
   }
 
+  if (
+    !authReady ||
+    !userId ||
+    !materialsLoaded ||
+    !recipesLoaded
+  ) {
+    return null;
+  }
+
   return (
     <main className="recipes-page">
       <section className="recipes-hero">
         <div>
-          <p className="recipes-eyebrow">Recipe System</p>
+          <p className="recipes-eyebrow">
+            Recipe System
+          </p>
+
           <h1>Recipe Cards</h1>
-          <p>Recipe documentation with masterlist-linked ingredients, waste allowance, image upload, and PDF export.</p>
+
+          <p>
+            Recipe documentation with masterlist-linked ingredients,
+            waste allowance, image upload, and PDF export.
+          </p>
         </div>
 
         <div className="recipes-hero-actions">
           <Link
             href="/myrecipebook/dashboard"
             className="recipes-link recipes-ui-control recipes-ui-control--dashboard"
-            onClick={(event) => openAnimatedLink(event, '/myrecipebook/dashboard', 'Dashboard')}
+            onClick={(event) =>
+              openAnimatedLink(
+                event,
+                '/myrecipebook/dashboard',
+                'Dashboard',
+              )
+            }
           >
             Dashboard
           </Link>
+
           <Link
             href="/myrecipebook/raw-materials"
             className="recipes-link recipes-ui-control"
-            onClick={(event) => openAnimatedLink(event, '/myrecipebook/raw-materials', 'Raw Materials')}
+            onClick={(event) =>
+              openAnimatedLink(
+                event,
+                '/myrecipebook/raw-materials',
+                'Raw Materials',
+              )
+            }
           >
             Raw Materials
           </Link>
+
           <button
             type="button"
             className="recipes-link recipes-ui-control recipes-ui-control--export"
             onClick={(event) =>
-              runAnimatedAction(event, 'Export Current PDF', 'export', () => exportRecipePdf(draft), 360)
+              runAnimatedAction(
+                event,
+                'Export Current PDF',
+                'export',
+                () =>
+                  exportRecipePdf(
+                    draft,
+                  ),
+                360,
+              )
             }
           >
             Export Current PDF
           </button>
+
           <button
             type="button"
             className="recipes-primary recipes-ui-control recipes-ui-control--primary"
             onClick={(event) =>
-              runAnimatedAction(event, 'New Recipe', 'action', resetForm, 240)
+              runAnimatedAction(
+                event,
+                'New Recipe',
+                'action',
+                resetForm,
+                240,
+              )
             }
           >
             New Recipe
@@ -1064,186 +1951,424 @@ export default function RecipesPage() {
 
       <section className="recipes-stats">
         <article>
-          <span>Total Recipes</span>
-          <strong>{liveRecipes.length}</strong>
+          <span>
+            Total Recipes
+          </span>
+
+          <strong>
+            {liveRecipes.length}
+          </strong>
         </article>
+
         <article>
           <span>Active</span>
-          <strong>{activeRecipes}</strong>
+
+          <strong>
+            {activeRecipes}
+          </strong>
         </article>
+
         <article>
-          <span>Raw Materials</span>
-          <strong>{activeRawMaterials.length}</strong>
+          <span>
+            Raw Materials
+          </span>
+
+          <strong>
+            {activeRawMaterials.length}
+          </strong>
         </article>
+
         <article>
           <span>With Images</span>
-          <strong>{recipesWithImages}</strong>
+
+          <strong>
+            {recipesWithImages}
+          </strong>
         </article>
       </section>
 
       <section className="recipes-form-card">
         <div className="recipes-section-head">
           <div>
-            <p className="recipes-eyebrow">{editingId ? 'Edit Recipe' : 'Create Recipe'}</p>
-            <h2>{editingId ? 'Update Recipe Card' : 'New Recipe Card'}</h2>
+            <p className="recipes-eyebrow">
+              {editingId
+                ? 'Edit Recipe'
+                : 'Create Recipe'}
+            </p>
+
+            <h2>
+              {editingId
+                ? 'Update Recipe Card'
+                : 'New Recipe Card'}
+            </h2>
           </div>
         </div>
 
         <div className="recipe-image-panel">
           <div className="recipe-image-preview">
             {draft.imageDataUrl ? (
-              <img src={draft.imageDataUrl} alt={draft.name || 'Recipe preview'} />
+              <img
+                src={draft.imageDataUrl}
+                alt={
+                  draft.name ||
+                  'Recipe preview'
+                }
+              />
             ) : (
-              <span>No image uploaded</span>
+              <span>
+                No image uploaded
+              </span>
             )}
           </div>
 
           <div className="recipe-image-actions">
             <label
               className="recipe-upload-label recipes-ui-control"
-              onClick={(event) => triggerClickFeedback(event, 'Recipe Image', 'action')}
+              onClick={(event) =>
+                triggerClickFeedback(
+                  event,
+                  'Recipe Image',
+                  'action',
+                )
+              }
             >
               Recipe Image
-              <input type="file" accept="image/*" onChange={handleImageUpload} />
+
+              <input
+                type="file"
+                accept="image/*"
+                onChange={
+                  handleImageUpload
+                }
+              />
             </label>
+
             {draft.imageDataUrl && (
               <button
                 type="button"
                 className="recipes-secondary recipes-ui-control recipes-ui-control--danger"
                 onClick={(event) =>
-                  runAnimatedAction(event, 'Remove Image', 'danger', removeRecipeImage, 240)
+                  runAnimatedAction(
+                    event,
+                    'Remove Image',
+                    'danger',
+                    removeRecipeImage,
+                    240,
+                  )
                 }
               >
                 Remove Image
               </button>
             )}
-            {imageStatus && <p>{imageStatus}</p>}
+
+            {imageStatus && (
+              <p>{imageStatus}</p>
+            )}
           </div>
         </div>
 
         <div className="recipes-form-grid">
           <label>
             Recipe Code
-            <input value={draft.code} onChange={(e) => updateDraft('code', e.target.value)} />
+
+            <input
+              value={draft.code}
+              onChange={(e) =>
+                updateDraft(
+                  'code',
+                  e.target.value,
+                )
+              }
+            />
           </label>
 
           <label>
             Recipe Name
-            <input value={draft.name} onChange={(e) => updateDraft('name', e.target.value)} />
+
+            <input
+              value={draft.name}
+              onChange={(e) =>
+                updateDraft(
+                  'name',
+                  e.target.value,
+                )
+              }
+            />
           </label>
 
           <label>
             Course Category
+
             <input
-              value={draft.courseCategory}
-              onChange={(e) => updateDraft('courseCategory', e.target.value)}
+              value={
+                draft.courseCategory
+              }
+              onChange={(e) =>
+                updateDraft(
+                  'courseCategory',
+                  e.target.value,
+                )
+              }
             />
           </label>
 
           <label>
             Cuisine
-            <input value={draft.cuisine} onChange={(e) => updateDraft('cuisine', e.target.value)} />
+
+            <input
+              value={draft.cuisine}
+              onChange={(e) =>
+                updateDraft(
+                  'cuisine',
+                  e.target.value,
+                )
+              }
+            />
           </label>
 
           <label>
             Prep Time
-            <input value={draft.prepTime} onChange={(e) => updateDraft('prepTime', e.target.value)} />
+
+            <input
+              value={draft.prepTime}
+              onChange={(e) =>
+                updateDraft(
+                  'prepTime',
+                  e.target.value,
+                )
+              }
+            />
           </label>
 
           <label>
             Cook Time
-            <input value={draft.cookTime} onChange={(e) => updateDraft('cookTime', e.target.value)} />
+
+            <input
+              value={draft.cookTime}
+              onChange={(e) =>
+                updateDraft(
+                  'cookTime',
+                  e.target.value,
+                )
+              }
+            />
           </label>
 
           <label>
             Batch Yield
-            <input value={draft.batchYield} onChange={(e) => updateDraft('batchYield', e.target.value)} />
+
+            <input
+              value={draft.batchYield}
+              onChange={(e) =>
+                updateDraft(
+                  'batchYield',
+                  e.target.value,
+                )
+              }
+            />
           </label>
 
           <label>
             Portion Yield
+
             <input
               type="number"
               min={0}
               step="any"
-              value={draft.portionYield}
-              onChange={(e) => updateDraft('portionYield', Number(e.target.value))}
+              value={
+                draft.portionYield
+              }
+              onChange={(e) =>
+                updateDraft(
+                  'portionYield',
+                  Number(
+                    e.target.value,
+                  ),
+                )
+              }
             />
           </label>
 
           <label>
             Serving Size
+
             <input
-              value={draft.servingSize}
-              onChange={(e) => updateDraft('servingSize', e.target.value)}
+              value={
+                draft.servingSize
+              }
+              onChange={(e) =>
+                updateDraft(
+                  'servingSize',
+                  e.target.value,
+                )
+              }
             />
           </label>
 
           <label>
             Shelf Life
-            <input value={draft.shelfLife} onChange={(e) => updateDraft('shelfLife', e.target.value)} />
+
+            <input
+              value={
+                draft.shelfLife
+              }
+              onChange={(e) =>
+                updateDraft(
+                  'shelfLife',
+                  e.target.value,
+                )
+              }
+            />
           </label>
 
           <label>
             Calories
-            <input value={draft.calories} onChange={(e) => updateDraft('calories', e.target.value)} />
+
+            <input
+              value={draft.calories}
+              onChange={(e) =>
+                updateDraft(
+                  'calories',
+                  e.target.value,
+                )
+              }
+            />
           </label>
 
           <label>
             Allergens
-            <input value={draft.allergens} onChange={(e) => updateDraft('allergens', e.target.value)} />
+
+            <input
+              value={
+                draft.allergens
+              }
+              onChange={(e) =>
+                updateDraft(
+                  'allergens',
+                  e.target.value,
+                )
+              }
+            />
           </label>
 
           <label>
             Plate / Glass
-            <input value={draft.plateGlass} onChange={(e) => updateDraft('plateGlass', e.target.value)} />
+
+            <input
+              value={
+                draft.plateGlass
+              }
+              onChange={(e) =>
+                updateDraft(
+                  'plateGlass',
+                  e.target.value,
+                )
+              }
+            />
           </label>
 
           <label>
             Created Date
+
             <input
               type="date"
-              value={draft.createdDate}
-              onChange={(e) => updateDraft('createdDate', e.target.value)}
+              value={
+                draft.createdDate
+              }
+              onChange={(e) =>
+                updateDraft(
+                  'createdDate',
+                  e.target.value,
+                )
+              }
             />
           </label>
 
           <label>
             Created By
-            <input value={draft.createdBy} onChange={(e) => updateDraft('createdBy', e.target.value)} />
+
+            <input
+              value={
+                draft.createdBy
+              }
+              onChange={(e) =>
+                updateDraft(
+                  'createdBy',
+                  e.target.value,
+                )
+              }
+            />
           </label>
 
           <label>
             Level
-            <input value={draft.level} onChange={(e) => updateDraft('level', e.target.value)} />
+
+            <input
+              value={draft.level}
+              onChange={(e) =>
+                updateDraft(
+                  'level',
+                  e.target.value,
+                )
+              }
+            />
           </label>
 
           <label>
             Status
+
             <select
               value={draft.status}
-              onChange={(e) => updateDraft('status', e.target.value as Recipe['status'])}
+              onChange={(e) =>
+                updateDraft(
+                  'status',
+                  e.target
+                    .value as Recipe['status'],
+                )
+              }
             >
-              <option value="Draft">Draft</option>
-              <option value="Active">Active</option>
-              <option value="Archived">Archived</option>
+              <option value="Draft">
+                Draft
+              </option>
+
+              <option value="Active">
+                Active
+              </option>
+
+              <option value="Archived">
+                Archived
+              </option>
             </select>
           </label>
 
           <label className="recipes-span-2">
             Equipment Needed
+
             <textarea
-              value={draft.equipmentNeeded}
-              onChange={(e) => updateDraft('equipmentNeeded', e.target.value)}
+              value={
+                draft.equipmentNeeded
+              }
+              onChange={(e) =>
+                updateDraft(
+                  'equipmentNeeded',
+                  e.target.value,
+                )
+              }
               rows={3}
             />
           </label>
 
           <label className="recipes-span-2">
             Chef Note
+
             <textarea
               value={draft.chefNote}
-              onChange={(e) => updateDraft('chefNote', e.target.value)}
+              onChange={(e) =>
+                updateDraft(
+                  'chefNote',
+                  e.target.value,
+                )
+              }
               rows={3}
             />
           </label>
@@ -1253,37 +2378,66 @@ export default function RecipesPage() {
       <section className="recipes-form-card">
         <div className="recipes-section-head">
           <div>
-            <p className="recipes-eyebrow">Ingredient Builder</p>
-            <h2>Linked Ingredients</h2>
+            <p className="recipes-eyebrow">
+              Ingredient Builder
+            </p>
+
+            <h2>
+              Linked Ingredients
+            </h2>
           </div>
 
           <input
             className="recipes-search"
             value={materialSearch}
-            onChange={(e) => setMaterialSearch(e.target.value)}
+            onChange={(e) =>
+              setMaterialSearch(
+                e.target.value,
+              )
+            }
             placeholder="Search raw material..."
           />
         </div>
 
         <div className="material-results">
-          {filteredRawMaterials.map((material) => (
-            <button
-              key={material.id}
-              type="button"
-              className="recipes-material-card recipes-ui-control"
-              onClick={(event) =>
-                runAnimatedAction(event, `Add ${material.name}`, 'action', () => addIngredient(material), 240)
-              }
-            >
-              <strong>{material.name}</strong>
-              <span>
-                {material.code} · {material.category} · {material.baseUom}
-              </span>
-            </button>
-          ))}
+          {filteredRawMaterials.map(
+            (material) => (
+              <button
+                key={material.id}
+                type="button"
+                className="recipes-material-card recipes-ui-control"
+                onClick={(event) =>
+                  runAnimatedAction(
+                    event,
+                    `Add ${material.name}`,
+                    'action',
+                    () =>
+                      addIngredient(
+                        material,
+                      ),
+                    240,
+                  )
+                }
+              >
+                <strong>
+                  {material.name}
+                </strong>
 
-          {filteredRawMaterials.length === 0 && (
-            <div className="recipes-empty">No active raw materials found.</div>
+                <span>
+                  {material.code} ·{' '}
+                  {material.category} ·{' '}
+                  {material.baseUom}
+                </span>
+              </button>
+            ),
+          )}
+
+          {filteredRawMaterials.length ===
+            0 && (
+            <div className="recipes-empty">
+              No active raw materials
+              found.
+            </div>
           )}
         </div>
 
@@ -1300,57 +2454,120 @@ export default function RecipesPage() {
                 <th />
               </tr>
             </thead>
-            <tbody>
-              {draft.ingredients.map((item) => (
-                <tr key={item.id}>
-                  <td>
-                    <strong>{item.name}</strong>
-                    <span>{item.code}</span>
-                  </td>
-                  <td>{item.category}</td>
-                  <td>
-                    <input
-                      className="recipes-ingredient-number-input"
-                      type="number"
-                      min={0}
-                      step="any"
-                      value={item.qtyUsed === 0 ? '' : item.qtyUsed}
-                      onChange={(e) => updateIngredientQty(item.id, Number(e.target.value))}
-                    />
-                  </td>
-                  <td>
-                    <input
-                      className="recipes-ingredient-number-input"
-                      type="number"
-                      min={0}
-                      step="any"
-                      value={item.wastePercent === 0 ? '' : item.wastePercent}
-                      onChange={(e) => updateIngredientWaste(item.id, Number(e.target.value))}
-                    />
-                  </td>
-                  <td>
-                    {effectiveQty(item.qtyUsed, item.wastePercent).toLocaleString('en-PH', {
-                      maximumFractionDigits: 3,
-                    })}
-                  </td>
-                  <td>{item.baseUom}</td>
-                  <td>
-                    <button
-                      type="button"
-                      className="recipes-small-btn recipes-ui-control recipes-ui-control--danger"
-                      onClick={(event) =>
-                        runAnimatedAction(event, `Remove ${item.name}`, 'danger', () => removeIngredient(item.id), 220)
-                      }
-                    >
-                      Remove
-                    </button>
-                  </td>
-                </tr>
-              ))}
 
-              {draft.ingredients.length === 0 && (
+            <tbody>
+              {draft.ingredients.map(
+                (item) => (
+                  <tr key={item.id}>
+                    <td>
+                      <strong>
+                        {item.name}
+                      </strong>
+
+                      <span>
+                        {item.code}
+                      </span>
+                    </td>
+
+                    <td>
+                      {item.category}
+                    </td>
+
+                    <td>
+                      <input
+                        className="recipes-ingredient-number-input"
+                        type="number"
+                        min={0}
+                        step="any"
+                        value={
+                          item.qtyUsed ===
+                          0
+                            ? ''
+                            : item.qtyUsed
+                        }
+                        onChange={(e) =>
+                          updateIngredientQty(
+                            item.id,
+                            Number(
+                              e.target
+                                .value,
+                            ),
+                          )
+                        }
+                      />
+                    </td>
+
+                    <td>
+                      <input
+                        className="recipes-ingredient-number-input"
+                        type="number"
+                        min={0}
+                        step="any"
+                        value={
+                          item.wastePercent ===
+                          0
+                            ? ''
+                            : item.wastePercent
+                        }
+                        onChange={(e) =>
+                          updateIngredientWaste(
+                            item.id,
+                            Number(
+                              e.target
+                                .value,
+                            ),
+                          )
+                        }
+                      />
+                    </td>
+
+                    <td>
+                      {effectiveQty(
+                        item.qtyUsed,
+                        item.wastePercent,
+                      ).toLocaleString(
+                        'en-PH',
+                        {
+                          maximumFractionDigits: 3,
+                        },
+                      )}
+                    </td>
+
+                    <td>
+                      {item.baseUom}
+                    </td>
+
+                    <td>
+                      <button
+                        type="button"
+                        className="recipes-small-btn recipes-ui-control recipes-ui-control--danger"
+                        onClick={(event) =>
+                          runAnimatedAction(
+                            event,
+                            `Remove ${item.name}`,
+                            'danger',
+                            () =>
+                              removeIngredient(
+                                item.id,
+                              ),
+                            220,
+                          )
+                        }
+                      >
+                        Remove
+                      </button>
+                    </td>
+                  </tr>
+                ),
+              )}
+
+              {draft.ingredients.length ===
+                0 && (
                 <tr>
-                  <td colSpan={7} className="recipes-empty">
+                  <td
+                    colSpan={7}
+                    className="recipes-empty"
+                  >
                     No ingredients added.
                   </td>
                 </tr>
@@ -1363,7 +2580,10 @@ export default function RecipesPage() {
       <section className="recipes-form-card">
         <div className="recipes-section-head">
           <div>
-            <p className="recipes-eyebrow">Method</p>
+            <p className="recipes-eyebrow">
+              Method
+            </p>
+
             <h2>Procedure</h2>
           </div>
         </div>
@@ -1371,32 +2591,66 @@ export default function RecipesPage() {
         <div className="recipes-form-grid">
           <label className="recipes-span-2">
             Preparation
+
             <textarea
-              value={draft.preparation}
-              onChange={(e) => updateDraft('preparation', e.target.value)}
+              value={
+                draft.preparation
+              }
+              onChange={(e) =>
+                updateDraft(
+                  'preparation',
+                  e.target.value,
+                )
+              }
               rows={5}
             />
           </label>
 
           <label className="recipes-span-2">
             Cooking Procedure
+
             <textarea
-              value={draft.cookingProcedure}
-              onChange={(e) => updateDraft('cookingProcedure', e.target.value)}
+              value={
+                draft.cookingProcedure
+              }
+              onChange={(e) =>
+                updateDraft(
+                  'cookingProcedure',
+                  e.target.value,
+                )
+              }
               rows={5}
             />
           </label>
 
           <label className="recipes-span-2">
             Plating
-            <textarea value={draft.plating} onChange={(e) => updateDraft('plating', e.target.value)} rows={4} />
+
+            <textarea
+              value={draft.plating}
+              onChange={(e) =>
+                updateDraft(
+                  'plating',
+                  e.target.value,
+                )
+              }
+              rows={4}
+            />
           </label>
 
           <label className="recipes-span-2">
             Service Notes
+
             <textarea
-              value={draft.serviceNotes}
-              onChange={(e) => updateDraft('serviceNotes', e.target.value)}
+              value={
+                draft.serviceNotes
+              }
+              onChange={(e) =>
+                updateDraft(
+                  'serviceNotes',
+                  e.target.value,
+                )
+              }
               rows={4}
             />
           </label>
@@ -1409,20 +2663,31 @@ export default function RecipesPage() {
             onClick={(event) =>
               runAnimatedAction(
                 event,
-                editingId ? 'Save Changes' : 'Save Recipe',
+                editingId
+                  ? 'Save Changes'
+                  : 'Save Recipe',
                 'save',
                 saveRecipe,
                 260,
               )
             }
           >
-            {editingId ? 'Save Changes' : 'Save Recipe'}
+            {editingId
+              ? 'Save Changes'
+              : 'Save Recipe'}
           </button>
+
           <button
             type="button"
             className="recipes-secondary recipes-ui-control"
             onClick={(event) =>
-              runAnimatedAction(event, 'Clear Form', 'action', resetForm, 220)
+              runAnimatedAction(
+                event,
+                'Clear Form',
+                'action',
+                resetForm,
+                220,
+              )
             }
           >
             Clear
@@ -1433,7 +2698,10 @@ export default function RecipesPage() {
       <section className="recipes-table-card">
         <div className="recipes-section-head">
           <div>
-            <p className="recipes-eyebrow">Recipe Database</p>
+            <p className="recipes-eyebrow">
+              Recipe Database
+            </p>
+
             <h2>Saved Recipes</h2>
           </div>
 
@@ -1442,7 +2710,11 @@ export default function RecipesPage() {
               <input
                 className="recipes-search"
                 value={recipeSearch}
-                onChange={(e) => setRecipeSearch(e.target.value)}
+                onChange={(e) =>
+                  setRecipeSearch(
+                    e.target.value,
+                  )
+                }
                 placeholder="Search recipe, course, cuisine, ingredient..."
               />
             )}
@@ -1450,10 +2722,18 @@ export default function RecipesPage() {
             <button
               type="button"
               className="recipes-secondary recipes-ui-control"
-              onClick={() => setIsRecipeDatabaseOpen((prev) => !prev)}
-              aria-expanded={isRecipeDatabaseOpen}
+              onClick={() =>
+                setIsRecipeDatabaseOpen(
+                  (prev) => !prev,
+                )
+              }
+              aria-expanded={
+                isRecipeDatabaseOpen
+              }
             >
-              {isRecipeDatabaseOpen ? 'Collapse' : 'Expand'}
+              {isRecipeDatabaseOpen
+                ? 'Collapse'
+                : 'Expand'}
             </button>
           </div>
         </div>
@@ -1473,78 +2753,157 @@ export default function RecipesPage() {
                     <th />
                   </tr>
                 </thead>
-                <tbody>
-                  {paginatedRecipes.map((recipe) => (
-                    <tr key={recipe.id}>
-                      <td>
-                        <strong>{recipe.name}</strong>
-                        <span>{recipe.code}</span>
-                      </td>
-                      <td>{recipe.courseCategory}</td>
-                      <td>
-                        <em className={`status-${recipe.status.toLowerCase()}`}>{recipe.status}</em>
-                      </td>
-                      <td>{recipe.ingredients.length}</td>
-                      <td>{recipe.imageDataUrl ? 'Uploaded' : '—'}</td>
-                      <td>{new Date(recipe.updatedAt).toLocaleDateString('en-PH')}</td>
-                      <td>
-                        <div className="recipes-row-actions">
-                          <button
-                            type="button"
-                            className="recipes-ui-control recipes-ui-control--export"
-                            onClick={(event) =>
-                              runAnimatedAction(event, `PDF ${recipe.name}`, 'export', () => exportRecipePdf(recipe), 320)
-                            }
-                          >
-                            PDF
-                          </button>
-                          <button
-                            type="button"
-                            className="recipes-ui-control"
-                            onClick={(event) =>
-                              runAnimatedAction(event, `Edit ${recipe.name}`, 'action', () => editRecipe(recipe), 260)
-                            }
-                          >
-                            Edit
-                          </button>
-                          <button
-                            type="button"
-                            className="recipes-ui-control"
-                            onClick={(event) =>
-                              runAnimatedAction(
-                                event,
-                                `Duplicate ${recipe.name}`,
-                                'action',
-                                () => duplicateRecipe(recipe),
-                                260,
-                              )
-                            }
-                          >
-                            Duplicate
-                          </button>
-                          <button
-                            type="button"
-                            className="recipes-ui-control recipes-ui-control--danger"
-                            onClick={(event) =>
-                              runAnimatedAction(
-                                event,
-                                `Delete ${recipe.name}`,
-                                'danger',
-                                () => deleteRecipe(recipe.id),
-                                260,
-                              )
-                            }
-                          >
-                            Delete
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
 
-                  {filteredRecipes.length === 0 && (
+                <tbody>
+                  {paginatedRecipes.map(
+                    (recipe) => (
+                      <tr key={recipe.id}>
+                        <td>
+                          <strong>
+                            {recipe.name}
+                          </strong>
+
+                          <span>
+                            {recipe.code}
+                          </span>
+                        </td>
+
+                        <td>
+                          {
+                            recipe.courseCategory
+                          }
+                        </td>
+
+                        <td>
+                          <em
+                            className={`status-${recipe.status.toLowerCase()}`}
+                          >
+                            {
+                              recipe.status
+                            }
+                          </em>
+                        </td>
+
+                        <td>
+                          {
+                            recipe
+                              .ingredients
+                              .length
+                          }
+                        </td>
+
+                        <td>
+                          {recipe.imageDataUrl
+                            ? 'Uploaded'
+                            : '—'}
+                        </td>
+
+                        <td>
+                          {new Date(
+                            recipe.updatedAt,
+                          ).toLocaleDateString(
+                            'en-PH',
+                          )}
+                        </td>
+
+                        <td>
+                          <div className="recipes-row-actions">
+                            <button
+                              type="button"
+                              className="recipes-ui-control recipes-ui-control--export"
+                              onClick={(
+                                event,
+                              ) =>
+                                runAnimatedAction(
+                                  event,
+                                  `PDF ${recipe.name}`,
+                                  'export',
+                                  () =>
+                                    exportRecipePdf(
+                                      recipe,
+                                    ),
+                                  320,
+                                )
+                              }
+                            >
+                              PDF
+                            </button>
+
+                            <button
+                              type="button"
+                              className="recipes-ui-control"
+                              onClick={(
+                                event,
+                              ) =>
+                                runAnimatedAction(
+                                  event,
+                                  `Edit ${recipe.name}`,
+                                  'action',
+                                  () =>
+                                    editRecipe(
+                                      recipe,
+                                    ),
+                                  260,
+                                )
+                              }
+                            >
+                              Edit
+                            </button>
+
+                            <button
+                              type="button"
+                              className="recipes-ui-control"
+                              onClick={(
+                                event,
+                              ) =>
+                                runAnimatedAction(
+                                  event,
+                                  `Duplicate ${recipe.name}`,
+                                  'action',
+                                  () =>
+                                    duplicateRecipe(
+                                      recipe,
+                                    ),
+                                  260,
+                                )
+                              }
+                            >
+                              Duplicate
+                            </button>
+
+                            <button
+                              type="button"
+                              className="recipes-ui-control recipes-ui-control--danger"
+                              onClick={(
+                                event,
+                              ) =>
+                                runAnimatedAction(
+                                  event,
+                                  `Delete ${recipe.name}`,
+                                  'danger',
+                                  () =>
+                                    deleteRecipe(
+                                      recipe.id,
+                                    ),
+                                  260,
+                                )
+                              }
+                            >
+                              Delete
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ),
+                  )}
+
+                  {filteredRecipes.length ===
+                    0 && (
                     <tr>
-                      <td colSpan={7} className="recipes-empty">
+                      <td
+                        colSpan={7}
+                        className="recipes-empty"
+                      >
                         No recipes found.
                       </td>
                     </tr>
@@ -1553,32 +2912,67 @@ export default function RecipesPage() {
               </table>
             </div>
 
-            {filteredRecipes.length > 0 && (
+            {filteredRecipes.length >
+              0 && (
               <div className="recipes-pagination">
                 <span>
-                  Showing {(recipePage - 1) * RECIPE_PAGE_SIZE + 1}–
-                  {Math.min(recipePage * RECIPE_PAGE_SIZE, filteredRecipes.length)} of {filteredRecipes.length}
+                  Showing{' '}
+                  {(recipePage - 1) *
+                    RECIPE_PAGE_SIZE +
+                    1}
+                  –
+                  {Math.min(
+                    recipePage *
+                      RECIPE_PAGE_SIZE,
+                    filteredRecipes.length,
+                  )}{' '}
+                  of{' '}
+                  {
+                    filteredRecipes.length
+                  }
                 </span>
 
                 <div className="recipes-pagination__actions">
                   <button
                     type="button"
                     className="recipes-secondary recipes-ui-control"
-                    onClick={() => setRecipePage((prev) => Math.max(1, prev - 1))}
-                    disabled={recipePage === 1}
+                    onClick={() =>
+                      setRecipePage(
+                        (prev) =>
+                          Math.max(
+                            1,
+                            prev - 1,
+                          ),
+                      )
+                    }
+                    disabled={
+                      recipePage === 1
+                    }
                   >
                     Previous
                   </button>
 
                   <strong>
-                    Page {recipePage} of {totalRecipePages}
+                    Page {recipePage} of{' '}
+                    {totalRecipePages}
                   </strong>
 
                   <button
                     type="button"
                     className="recipes-secondary recipes-ui-control"
-                    onClick={() => setRecipePage((prev) => Math.min(totalRecipePages, prev + 1))}
-                    disabled={recipePage === totalRecipePages}
+                    onClick={() =>
+                      setRecipePage(
+                        (prev) =>
+                          Math.min(
+                            totalRecipePages,
+                            prev + 1,
+                          ),
+                      )
+                    }
+                    disabled={
+                      recipePage ===
+                      totalRecipePages
+                    }
                   >
                     Next
                   </button>
@@ -1593,7 +2987,10 @@ export default function RecipesPage() {
 
       <style jsx global>{`
         .recipes-page {
-          width: min(1320px, calc(100% - 32px));
+          width: min(
+            1320px,
+            calc(100% - 32px)
+          );
           margin: 0 auto;
           padding: 112px 0 64px;
           color: #171d1f;
@@ -1603,9 +3000,16 @@ export default function RecipesPage() {
         .recipes-form-card,
         .recipes-table-card,
         .recipes-stats article {
-          border: 1px solid rgba(214, 161, 58, 0.18);
-          background: rgba(255, 255, 255, 0.78);
-          box-shadow: 0 22px 70px rgba(11, 15, 16, 0.1);
+          border: 1px solid
+            rgba(214, 161, 58, 0.18);
+          background: rgba(
+            255,
+            255,
+            255,
+            0.78
+          );
+          box-shadow: 0 22px 70px
+            rgba(11, 15, 16, 0.1);
           backdrop-filter: blur(16px);
         }
 
@@ -1615,12 +3019,39 @@ export default function RecipesPage() {
           gap: 20px;
           align-items: flex-end;
           margin-bottom: 18px;
-          padding: clamp(28px, 5vw, 56px);
+          padding: clamp(
+            28px,
+            5vw,
+            56px
+          );
           border-radius: 34px;
           background:
-            radial-gradient(circle at 14% 12%, rgba(240, 185, 74, 0.18), transparent 34%),
-            radial-gradient(circle at 84% 24%, rgba(255, 200, 90, 0.14), transparent 30%),
-            rgba(255, 255, 255, 0.78);
+            radial-gradient(
+              circle at 14% 12%,
+              rgba(
+                240,
+                185,
+                74,
+                0.18
+              ),
+              transparent 34%
+            ),
+            radial-gradient(
+              circle at 84% 24%,
+              rgba(
+                255,
+                200,
+                90,
+                0.14
+              ),
+              transparent 30%
+            ),
+            rgba(
+              255,
+              255,
+              255,
+              0.78
+            );
         }
 
         .recipes-eyebrow {
@@ -1640,14 +3071,25 @@ export default function RecipesPage() {
         }
 
         .recipes-hero h1 {
-          font-size: clamp(48px, 8vw, 112px);
+          font-size: clamp(
+            48px,
+            8vw,
+            112px
+          );
           line-height: 0.86;
         }
 
-        .recipes-hero p:not(.recipes-eyebrow) {
+        .recipes-hero p:not(
+            .recipes-eyebrow
+          ) {
           max-width: 660px;
           margin: 18px 0 0;
-          color: rgba(23, 29, 31, 0.68);
+          color: rgba(
+            23,
+            29,
+            31,
+            0.68
+          );
           font-size: 15px;
           line-height: 1.7;
           font-weight: 650;
@@ -1669,7 +3111,8 @@ export default function RecipesPage() {
           min-height: 42px;
           padding: 0 16px;
           border-radius: 999px;
-          border: 1px solid rgba(214, 161, 58, 0.22);
+          border: 1px solid
+            rgba(214, 161, 58, 0.22);
           cursor: pointer;
           text-decoration: none;
           font-size: 13px;
@@ -1678,8 +3121,18 @@ export default function RecipesPage() {
 
         .recipes-primary {
           color: #171d1f;
-          background: linear-gradient(135deg, #f0b94a, #d6a13a);
-          box-shadow: 0 12px 34px rgba(214, 161, 58, 0.22);
+          background: linear-gradient(
+            135deg,
+            #f0b94a,
+            #d6a13a
+          );
+          box-shadow: 0 12px 34px
+            rgba(
+              214,
+              161,
+              58,
+              0.22
+            );
         }
 
         .recipes-secondary,
@@ -1687,7 +3140,12 @@ export default function RecipesPage() {
         .recipes-row-actions button,
         .recipes-small-btn {
           color: #171d1f;
-          background: rgba(255, 255, 255, 0.78);
+          background: rgba(
+            255,
+            255,
+            255,
+            0.78
+          );
         }
 
         .recipes-link {
@@ -1700,11 +3158,27 @@ export default function RecipesPage() {
           position: relative;
           isolation: isolate;
           overflow: hidden;
-          transform: translate3d(0, 0, 0);
+          transform: translate3d(
+            0,
+            0,
+            0
+          );
           transform-origin: center;
           transition:
-            transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
-            box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
+            transform 220ms
+              cubic-bezier(
+                0.22,
+                1,
+                0.36,
+                1
+              ),
+            box-shadow 220ms
+              cubic-bezier(
+                0.22,
+                1,
+                0.36,
+                1
+              ),
             border-color 220ms ease,
             filter 220ms ease,
             background 220ms ease;
@@ -1719,10 +3193,16 @@ export default function RecipesPage() {
           background: linear-gradient(
             115deg,
             transparent,
-            rgba(255, 255, 255, 0.62),
+            rgba(
+              255,
+              255,
+              255,
+              0.62
+            ),
             transparent
           );
-          transform: translateX(0) rotate(12deg);
+          transform: translateX(0)
+            rotate(12deg);
           opacity: 0;
           pointer-events: none;
         }
@@ -1734,24 +3214,62 @@ export default function RecipesPage() {
           z-index: 0;
           opacity: 0;
           background:
-            radial-gradient(circle at 20% 0%, rgba(240, 185, 74, 0.22), transparent 42%),
-            radial-gradient(circle at 90% 15%, rgba(255, 255, 255, 0.42), transparent 34%);
-          transition: opacity 220ms ease;
+            radial-gradient(
+              circle at 20% 0%,
+              rgba(
+                240,
+                185,
+                74,
+                0.22
+              ),
+              transparent 42%
+            ),
+            radial-gradient(
+              circle at 90% 15%,
+              rgba(
+                255,
+                255,
+                255,
+                0.42
+              ),
+              transparent 34%
+            );
+          transition: opacity 220ms
+            ease;
           pointer-events: none;
         }
 
         .recipes-ui-control:hover {
-          transform: translateY(-7px) scale(1.03);
-          border-color: rgba(214, 161, 58, 0.48);
+          transform: translateY(-7px)
+            scale(1.03);
+          border-color: rgba(
+            214,
+            161,
+            58,
+            0.48
+          );
           filter: saturate(1.12);
           box-shadow:
-            0 26px 70px rgba(11, 15, 16, 0.15),
-            0 12px 34px rgba(214, 161, 58, 0.24);
+            0 26px 70px
+              rgba(
+                11,
+                15,
+                16,
+                0.15
+              ),
+            0 12px 34px
+              rgba(
+                214,
+                161,
+                58,
+                0.24
+              );
         }
 
         .recipes-ui-control:hover::before {
           opacity: 1;
-          animation: recipesPremiumSweep 760ms ease forwards;
+          animation: recipesPremiumSweep
+            760ms ease forwards;
         }
 
         .recipes-ui-control:hover::after {
@@ -1762,27 +3280,60 @@ export default function RecipesPage() {
           transform: scale(0.95);
         }
 
-        .recipes-ui-control > * {
+        .recipes-ui-control
+          > * {
           position: relative;
           z-index: 2;
         }
 
         .recipes-ui-control--primary:hover {
           box-shadow:
-            0 28px 76px rgba(11, 15, 16, 0.16),
-            0 14px 40px rgba(214, 161, 58, 0.36);
+            0 28px 76px
+              rgba(
+                11,
+                15,
+                16,
+                0.16
+              ),
+            0 14px 40px
+              rgba(
+                214,
+                161,
+                58,
+                0.36
+              );
         }
 
         .recipes-ui-control--danger:hover {
-          border-color: rgba(180, 35, 24, 0.32);
+          border-color: rgba(
+            180,
+            35,
+            24,
+            0.32
+          );
           box-shadow:
-            0 24px 64px rgba(11, 15, 16, 0.12),
-            0 10px 28px rgba(180, 35, 24, 0.14);
+            0 24px 64px
+              rgba(
+                11,
+                15,
+                16,
+                0.12
+              ),
+            0 10px 28px
+              rgba(
+                180,
+                35,
+                24,
+                0.14
+              );
         }
 
         .recipes-stats {
           display: grid;
-          grid-template-columns: repeat(4, minmax(0, 1fr));
+          grid-template-columns: repeat(
+            4,
+            minmax(0, 1fr)
+          );
           gap: 14px;
           margin-bottom: 18px;
         }
@@ -1791,23 +3342,51 @@ export default function RecipesPage() {
           padding: 18px;
           border-radius: 22px;
           transition:
-            transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+            transform 220ms
+              cubic-bezier(
+                0.22,
+                1,
+                0.36,
+                1
+              ),
             box-shadow 220ms ease,
             border-color 220ms ease;
         }
 
         .recipes-stats article:hover {
           transform: translateY(-5px);
-          border-color: rgba(214, 161, 58, 0.34);
+          border-color: rgba(
+            214,
+            161,
+            58,
+            0.34
+          );
           box-shadow:
-            0 26px 76px rgba(11, 15, 16, 0.13),
-            0 10px 26px rgba(214, 161, 58, 0.15);
+            0 26px 76px
+              rgba(
+                11,
+                15,
+                16,
+                0.13
+              ),
+            0 10px 26px
+              rgba(
+                214,
+                161,
+                58,
+                0.15
+              );
         }
 
         .recipes-stats span {
           display: block;
           margin-bottom: 8px;
-          color: rgba(23, 29, 31, 0.62);
+          color: rgba(
+            23,
+            29,
+            31,
+            0.62
+          );
           font-size: 12px;
           font-weight: 850;
           letter-spacing: 0.08em;
@@ -1817,7 +3396,11 @@ export default function RecipesPage() {
         .recipes-stats strong {
           display: block;
           color: #171d1f;
-          font-size: clamp(22px, 2.5vw, 34px);
+          font-size: clamp(
+            22px,
+            2.5vw,
+            34px
+          );
           line-height: 1;
           font-weight: 950;
           letter-spacing: -0.05em;
@@ -1825,7 +3408,11 @@ export default function RecipesPage() {
 
         .recipes-form-card,
         .recipes-table-card {
-          padding: clamp(18px, 3vw, 30px);
+          padding: clamp(
+            18px,
+            3vw,
+            30px
+          );
           border-radius: 34px;
           margin-bottom: 18px;
         }
@@ -1839,19 +3426,28 @@ export default function RecipesPage() {
         }
 
         .recipes-section-head h2 {
-          font-size: clamp(32px, 4vw, 62px);
+          font-size: clamp(
+            32px,
+            4vw,
+            62px
+          );
           line-height: 0.94;
         }
 
         .recipes-form-grid {
           display: grid;
-          grid-template-columns: repeat(4, minmax(0, 1fr));
+          grid-template-columns: repeat(
+            4,
+            minmax(0, 1fr)
+          );
           gap: 14px;
         }
 
         .recipe-image-panel {
           display: grid;
-          grid-template-columns: minmax(260px, 0.8fr) minmax(0, 1.2fr);
+          grid-template-columns:
+            minmax(260px, 0.8fr)
+            minmax(0, 1.2fr);
           gap: 18px;
           align-items: center;
           margin-bottom: 18px;
@@ -1864,8 +3460,19 @@ export default function RecipesPage() {
           place-items: center;
           overflow: hidden;
           border-radius: 24px;
-          border: 1px solid rgba(214, 161, 58, 0.18);
-          background: rgba(255, 255, 255, 0.62);
+          border: 1px solid
+            rgba(
+              214,
+              161,
+              58,
+              0.18
+            );
+          background: rgba(
+            255,
+            255,
+            255,
+            0.62
+          );
           transition:
             transform 220ms ease,
             box-shadow 220ms ease,
@@ -1874,8 +3481,19 @@ export default function RecipesPage() {
 
         .recipe-image-preview:hover {
           transform: translateY(-4px);
-          border-color: rgba(214, 161, 58, 0.34);
-          box-shadow: 0 22px 58px rgba(11, 15, 16, 0.12);
+          border-color: rgba(
+            214,
+            161,
+            58,
+            0.34
+          );
+          box-shadow: 0 22px 58px
+            rgba(
+              11,
+              15,
+              16,
+              0.12
+            );
         }
 
         .recipe-image-preview img {
@@ -1886,7 +3504,12 @@ export default function RecipesPage() {
         }
 
         .recipe-image-preview span {
-          color: rgba(23, 29, 31, 0.56);
+          color: rgba(
+            23,
+            29,
+            31,
+            0.56
+          );
           font-weight: 800;
         }
 
@@ -1897,7 +3520,12 @@ export default function RecipesPage() {
 
         .recipe-image-actions p {
           margin: 0;
-          color: rgba(23, 29, 31, 0.62);
+          color: rgba(
+            23,
+            29,
+            31,
+            0.62
+          );
           font-size: 13px;
           font-weight: 700;
         }
@@ -1906,7 +3534,12 @@ export default function RecipesPage() {
         .recipe-upload-label {
           display: grid;
           gap: 8px;
-          color: rgba(23, 29, 31, 0.68);
+          color: rgba(
+            23,
+            29,
+            31,
+            0.68
+          );
           font-size: 12px;
           font-weight: 850;
           letter-spacing: 0.04em;
@@ -1919,8 +3552,19 @@ export default function RecipesPage() {
           justify-content: center;
           padding: 12px 16px;
           border-radius: 18px;
-          border: 1px solid rgba(214, 161, 58, 0.22);
-          background: rgba(255, 255, 255, 0.78);
+          border: 1px solid
+            rgba(
+              214,
+              161,
+              58,
+              0.22
+            );
+          background: rgba(
+            255,
+            255,
+            255,
+            0.78
+          );
           cursor: pointer;
         }
 
@@ -1928,11 +3572,22 @@ export default function RecipesPage() {
         select,
         textarea {
           width: 100%;
-          border: 1px solid rgba(23, 29, 31, 0.14);
+          border: 1px solid
+            rgba(
+              23,
+              29,
+              31,
+              0.14
+            );
           border-radius: 14px;
           padding: 12px;
           color: #171d1f;
-          background: rgba(255, 255, 255, 0.86);
+          background: rgba(
+            255,
+            255,
+            255,
+            0.86
+          );
           font-size: 14px;
           outline: none;
           transition:
@@ -1960,9 +3615,25 @@ export default function RecipesPage() {
         input:focus,
         select:focus,
         textarea:focus {
-          border-color: rgba(214, 161, 58, 0.55);
-          box-shadow: 0 0 0 4px rgba(214, 161, 58, 0.12);
-          background: rgba(255, 255, 255, 0.96);
+          border-color: rgba(
+            214,
+            161,
+            58,
+            0.55
+          );
+          box-shadow: 0 0 0 4px
+            rgba(
+              214,
+              161,
+              58,
+              0.12
+            );
+          background: rgba(
+            255,
+            255,
+            255,
+            0.96
+          );
           transform: translateY(-1px);
         }
 
@@ -1993,8 +3664,19 @@ export default function RecipesPage() {
           gap: 14px;
           margin-top: 16px;
           padding-top: 16px;
-          border-top: 1px solid rgba(214, 161, 58, 0.16);
-          color: rgba(23, 29, 31, 0.62);
+          border-top: 1px solid
+            rgba(
+              214,
+              161,
+              58,
+              0.16
+            );
+          color: rgba(
+            23,
+            29,
+            31,
+            0.62
+          );
           font-size: 12px;
           font-weight: 800;
         }
@@ -2007,7 +3689,8 @@ export default function RecipesPage() {
           flex-wrap: wrap;
         }
 
-        .recipes-pagination__actions strong {
+        .recipes-pagination__actions
+          strong {
           min-width: 94px;
           text-align: center;
           color: #171d1f;
@@ -2015,7 +3698,8 @@ export default function RecipesPage() {
           font-weight: 900;
         }
 
-        .recipes-pagination button:disabled {
+        .recipes-pagination
+          button:disabled {
           opacity: 0.45;
           cursor: not-allowed;
           transform: none;
@@ -2024,7 +3708,10 @@ export default function RecipesPage() {
 
         .material-results {
           display: grid;
-          grid-template-columns: repeat(3, minmax(0, 1fr));
+          grid-template-columns: repeat(
+            3,
+            minmax(0, 1fr)
+          );
           gap: 10px;
           margin-bottom: 18px;
         }
@@ -2032,8 +3719,19 @@ export default function RecipesPage() {
         .material-results button {
           padding: 14px;
           border-radius: 18px;
-          border: 1px solid rgba(214, 161, 58, 0.14);
-          background: rgba(255, 255, 255, 0.72);
+          border: 1px solid
+            rgba(
+              214,
+              161,
+              58,
+              0.14
+            );
+          background: rgba(
+            255,
+            255,
+            255,
+            0.72
+          );
           cursor: pointer;
           text-align: left;
         }
@@ -2048,7 +3746,12 @@ export default function RecipesPage() {
         .material-results span {
           display: block;
           margin-top: 6px;
-          color: rgba(23, 29, 31, 0.58);
+          color: rgba(
+            23,
+            29,
+            31,
+            0.58
+          );
           font-size: 12px;
           line-height: 1.4;
         }
@@ -2066,7 +3769,12 @@ export default function RecipesPage() {
 
         th {
           padding: 8px 12px;
-          color: rgba(23, 29, 31, 0.56);
+          color: rgba(
+            23,
+            29,
+            31,
+            0.56
+          );
           font-size: 11px;
           font-weight: 950;
           letter-spacing: 0.08em;
@@ -2076,23 +3784,59 @@ export default function RecipesPage() {
 
         td {
           padding: 14px 12px;
-          background: rgba(255, 255, 255, 0.72);
-          border-top: 1px solid rgba(214, 161, 58, 0.12);
-          border-bottom: 1px solid rgba(214, 161, 58, 0.12);
-          color: rgba(23, 29, 31, 0.76);
+          background: rgba(
+            255,
+            255,
+            255,
+            0.72
+          );
+          border-top: 1px solid
+            rgba(
+              214,
+              161,
+              58,
+              0.12
+            );
+          border-bottom: 1px solid
+            rgba(
+              214,
+              161,
+              58,
+              0.12
+            );
+          color: rgba(
+            23,
+            29,
+            31,
+            0.76
+          );
           font-size: 13.5px;
           font-weight: 650;
           vertical-align: top;
         }
 
         td:first-child {
-          border-left: 1px solid rgba(214, 161, 58, 0.12);
-          border-radius: 18px 0 0 18px;
+          border-left: 1px solid
+            rgba(
+              214,
+              161,
+              58,
+              0.12
+            );
+          border-radius:
+            18px 0 0 18px;
         }
 
         td:last-child {
-          border-right: 1px solid rgba(214, 161, 58, 0.12);
-          border-radius: 0 18px 18px 0;
+          border-right: 1px solid
+            rgba(
+              214,
+              161,
+              58,
+              0.12
+            );
+          border-radius:
+            0 18px 18px 0;
         }
 
         td strong {
@@ -2105,7 +3849,12 @@ export default function RecipesPage() {
         td span {
           display: block;
           margin-top: 4px;
-          color: rgba(23, 29, 31, 0.52);
+          color: rgba(
+            23,
+            29,
+            31,
+            0.52
+          );
           font-size: 12px;
         }
 
@@ -2127,25 +3876,50 @@ export default function RecipesPage() {
 
         .status-active {
           color: #14532d;
-          background: rgba(34, 197, 94, 0.12);
+          background: rgba(
+            34,
+            197,
+            94,
+            0.12
+          );
         }
 
         .status-draft {
           color: #713f12;
-          background: rgba(245, 158, 11, 0.14);
+          background: rgba(
+            245,
+            158,
+            11,
+            0.14
+          );
         }
 
         .status-archived {
           color: #7f1d1d;
-          background: rgba(239, 68, 68, 0.12);
+          background: rgba(
+            239,
+            68,
+            68,
+            0.12
+          );
         }
 
         .recipes-empty {
           padding: 18px;
           border-radius: 18px;
           text-align: center;
-          color: rgba(23, 29, 31, 0.58);
-          background: rgba(255, 255, 255, 0.72);
+          color: rgba(
+            23,
+            29,
+            31,
+            0.58
+          );
+          background: rgba(
+            255,
+            255,
+            255,
+            0.72
+          );
           font-weight: 700;
         }
 
@@ -2154,29 +3928,90 @@ export default function RecipesPage() {
           right: 24px;
           bottom: 24px;
           z-index: 2147483647;
-          min-width: min(360px, calc(100vw - 48px));
+          min-width: min(
+            360px,
+            calc(100vw - 48px)
+          );
           display: flex;
           align-items: center;
           gap: 14px;
           padding: 16px 18px;
           border-radius: 22px;
-          border: 1px solid rgba(214, 161, 58, 0.32);
+          border: 1px solid
+            rgba(
+              214,
+              161,
+              58,
+              0.32
+            );
           color: #171d1f;
           background:
-            radial-gradient(circle at 16% 0%, rgba(240, 185, 74, 0.26), transparent 42%),
-            rgba(255, 255, 255, 0.94);
+            radial-gradient(
+              circle at 16% 0%,
+              rgba(
+                240,
+                185,
+                74,
+                0.26
+              ),
+              transparent 42%
+            ),
+            rgba(
+              255,
+              255,
+              255,
+              0.94
+            );
           box-shadow:
-            0 28px 90px rgba(11, 15, 16, 0.22),
-            0 0 0 8px rgba(214, 161, 58, 0.08);
+            0 28px 90px
+              rgba(
+                11,
+                15,
+                16,
+                0.22
+              ),
+            0 0 0 8px
+              rgba(
+                214,
+                161,
+                58,
+                0.08
+              );
           backdrop-filter: blur(18px);
-          animation: recipesToastGrandEntrance 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+          animation:
+            recipesToastGrandEntrance
+            420ms
+            cubic-bezier(
+              0.22,
+              1,
+              0.36,
+              1
+            )
+            both;
         }
 
         .recipes-action-toast--danger {
-          border-color: rgba(180, 35, 24, 0.24);
+          border-color: rgba(
+            180,
+            35,
+            24,
+            0.24
+          );
           box-shadow:
-            0 28px 90px rgba(11, 15, 16, 0.22),
-            0 0 0 8px rgba(180, 35, 24, 0.06);
+            0 28px 90px
+              rgba(
+                11,
+                15,
+                16,
+                0.22
+              ),
+            0 0 0 8px
+              rgba(
+                180,
+                35,
+                24,
+                0.06
+              );
         }
 
         .recipes-action-toast__icon {
@@ -2187,16 +4022,34 @@ export default function RecipesPage() {
           flex: 0 0 48px;
           border-radius: 18px;
           color: #171d1f;
-          background: linear-gradient(135deg, #f0b94a, #d6a13a);
+          background: linear-gradient(
+            135deg,
+            #f0b94a,
+            #d6a13a
+          );
           box-shadow:
-            0 14px 30px rgba(214, 161, 58, 0.34),
-            inset 0 1px 0 rgba(255, 255, 255, 0.62);
+            0 14px 30px
+              rgba(
+                214,
+                161,
+                58,
+                0.34
+              ),
+            inset 0 1px 0
+              rgba(
+                255,
+                255,
+                255,
+                0.62
+              );
           font-size: 15px;
           font-weight: 950;
-          animation: recipesToastIconPop 780ms ease both;
+          animation: recipesToastIconPop
+            780ms ease both;
         }
 
-        .recipes-action-toast__copy strong {
+        .recipes-action-toast__copy
+          strong {
           display: block;
           color: #171d1f;
           font-size: 14px;
@@ -2205,29 +4058,53 @@ export default function RecipesPage() {
 
         .recipes-action-toast__copy p {
           margin: 4px 0 0;
-          color: rgba(23, 29, 31, 0.62);
+          color: rgba(
+            23,
+            29,
+            31,
+            0.62
+          );
           font-size: 12px;
           font-weight: 750;
         }
 
         .recipes-action-toast__fireworks {
           position: absolute;
-          inset: 50% auto auto 50%;
+          inset:
+            50% auto auto 50%;
           pointer-events: none;
         }
 
-        .recipes-action-toast__fireworks span {
-          --angle: calc(var(--i) * 20deg);
+        .recipes-action-toast__fireworks
+          span {
+          --angle: calc(
+            var(--i) * 20deg
+          );
           position: absolute;
           left: 0;
           top: 0;
           width: 7px;
           height: 7px;
           border-radius: 999px;
-          background: linear-gradient(135deg, #f0b94a, #fff4c2);
-          box-shadow: 0 0 18px rgba(255, 200, 90, 0.9);
-          transform: rotate(var(--angle)) translateX(0);
-          animation: recipesToastFirework 900ms ease-out both;
+          background: linear-gradient(
+            135deg,
+            #f0b94a,
+            #fff4c2
+          );
+          box-shadow: 0 0 18px
+            rgba(
+              255,
+              200,
+              90,
+              0.9
+            );
+          transform: rotate(
+              var(--angle)
+            )
+            translateX(0);
+          animation:
+            recipesToastFirework
+            900ms ease-out both;
         }
 
         .recipes-click-fireworks {
@@ -2240,76 +4117,134 @@ export default function RecipesPage() {
           pointer-events: none;
         }
 
-        .recipes-click-fireworks span {
-          --angle: calc(var(--i) * 20deg);
+        .recipes-click-fireworks
+          span {
+          --angle: calc(
+            var(--i) * 20deg
+          );
           position: absolute;
           left: 0;
           top: 0;
           width: 8px;
           height: 8px;
           border-radius: 999px;
-          background: linear-gradient(135deg, #f0b94a, #fff4c2);
+          background: linear-gradient(
+            135deg,
+            #f0b94a,
+            #fff4c2
+          );
           box-shadow:
-            0 0 18px rgba(255, 200, 90, 0.95),
-            0 0 34px rgba(214, 161, 58, 0.5);
-          transform: rotate(var(--angle)) translateX(0);
-          animation: recipesClickFirework 880ms ease-out both;
+            0 0 18px
+              rgba(
+                255,
+                200,
+                90,
+                0.95
+              ),
+            0 0 34px
+              rgba(
+                214,
+                161,
+                58,
+                0.5
+              );
+          transform: rotate(
+              var(--angle)
+            )
+            translateX(0);
+          animation:
+            recipesClickFirework
+            880ms ease-out both;
         }
 
         @keyframes recipesPremiumSweep {
           from {
-            transform: translateX(0) rotate(12deg);
+            transform: translateX(0)
+              rotate(12deg);
           }
+
           to {
-            transform: translateX(440%) rotate(12deg);
+            transform: translateX(
+                440%
+              )
+              rotate(12deg);
           }
         }
 
         @keyframes recipesToastGrandEntrance {
           from {
             opacity: 0;
-            transform: translateY(24px) scale(0.92);
+            transform: translateY(
+                24px
+              )
+              scale(0.92);
           }
+
           to {
             opacity: 1;
-            transform: translateY(0) scale(1);
+            transform: translateY(0)
+              scale(1);
           }
         }
 
         @keyframes recipesToastIconPop {
           0% {
-            transform: scale(0.72) rotate(-12deg);
+            transform: scale(0.72)
+              rotate(-12deg);
           }
+
           55% {
-            transform: scale(1.18) rotate(8deg);
+            transform: scale(1.18)
+              rotate(8deg);
           }
+
           100% {
-            transform: scale(1) rotate(0deg);
+            transform: scale(1)
+              rotate(0deg);
           }
         }
 
         @keyframes recipesToastFirework {
           0% {
             opacity: 1;
-            transform: rotate(var(--angle)) translateX(0) scale(1);
+            transform: rotate(
+                var(--angle)
+              )
+              translateX(0)
+              scale(1);
           }
+
           100% {
             opacity: 0;
-            transform: rotate(var(--angle)) translateX(118px) scale(0.15);
+            transform: rotate(
+                var(--angle)
+              )
+              translateX(118px)
+              scale(0.15);
           }
         }
 
         @keyframes recipesClickFirework {
           0% {
             opacity: 1;
-            transform: rotate(var(--angle)) translateX(0) scale(1);
+            transform: rotate(
+                var(--angle)
+              )
+              translateX(0)
+              scale(1);
           }
+
           62% {
             opacity: 1;
           }
+
           100% {
             opacity: 0;
-            transform: rotate(var(--angle)) translateX(96px) scale(0.12);
+            transform: rotate(
+                var(--angle)
+              )
+              translateX(96px)
+              scale(0.12);
           }
         }
 
@@ -2317,7 +4252,10 @@ export default function RecipesPage() {
           .recipes-stats,
           .recipes-form-grid,
           .material-results {
-            grid-template-columns: repeat(2, minmax(0, 1fr));
+            grid-template-columns: repeat(
+              2,
+              minmax(0, 1fr)
+            );
           }
 
           .recipe-image-panel {
@@ -2331,7 +4269,10 @@ export default function RecipesPage() {
 
         @media (max-width: 720px) {
           .recipes-page {
-            width: min(100% - 24px, 1320px);
+            width: min(
+              100% - 24px,
+              1320px
+            );
             padding-top: 96px;
           }
 
@@ -2367,7 +4308,9 @@ export default function RecipesPage() {
           .recipes-action-toast {
             right: 14px;
             bottom: 14px;
-            min-width: calc(100vw - 28px);
+            min-width: calc(
+              100vw - 28px
+            );
           }
         }
       `}</style>
