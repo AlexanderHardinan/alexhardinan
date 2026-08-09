@@ -3,7 +3,6 @@ import {
   collection,
   deleteDoc,
   doc,
-  getDoc,
   onSnapshot,
   setDoc,
   type DocumentData,
@@ -17,42 +16,10 @@ import {
 
 import { db, storage } from './firebase';
 
-export const LEGACY_RAW_STORAGE_KEY =
-  'myrecipebook:raw-materials:v1';
-export const LEGACY_RECIPE_STORAGE_KEY =
-  'myrecipebook:recipes:v1';
-export const LEGACY_COSTING_STORAGE_KEY =
-  'myrecipebook:costing:v1';
-
-const LEGACY_MIGRATION_OWNER_KEY =
-  'myrecipebook:migration-owner:v1';
-
 const ROOT_COLLECTION = 'myrecipebook_users';
 const RAW_COLLECTION = 'raw_materials';
 const RECIPE_COLLECTION = 'recipes';
 const COSTING_COLLECTION = 'costing';
-const META_COLLECTION = 'meta';
-const MIGRATION_DOCUMENT = 'legacy_v1';
-
-export type RecipeBookMigrationCounts = {
-  rawMaterials: number;
-  recipes: number;
-  costingRecords: number;
-};
-
-export type RecipeBookMigrationResult = {
-  status:
-    | 'migrated'
-    | 'already-migrated'
-    | 'no-legacy-data';
-  counts: RecipeBookMigrationCounts;
-};
-
-export type LegacyRecipeBookSnapshot = {
-  rawMaterials: DocumentData[];
-  recipes: DocumentData[];
-  costingRecords: DocumentData[];
-};
 
 function ensureUid(uid: string) {
   const cleanUid = uid.trim();
@@ -98,90 +65,6 @@ function costingCollection(uid: string) {
   return collection(
     userRoot(uid),
     COSTING_COLLECTION,
-  );
-}
-
-function migrationDocument(uid: string) {
-  return doc(
-    userRoot(uid),
-    META_COLLECTION,
-    MIGRATION_DOCUMENT,
-  );
-}
-
-function parseLegacyArray(
-  key: string,
-): DocumentData[] {
-  if (
-    typeof window ===
-    'undefined'
-  ) {
-    return [];
-  }
-
-  const raw =
-    window.localStorage.getItem(
-      key,
-    );
-
-  if (!raw) {
-    return [];
-  }
-
-  try {
-    const parsed =
-      JSON.parse(raw);
-
-    return Array.isArray(
-      parsed,
-    )
-      ? parsed
-      : [];
-  } catch {
-    return [];
-  }
-}
-
-export function getLegacyRecipeBookSnapshot(): LegacyRecipeBookSnapshot {
-  return {
-    rawMaterials:
-      parseLegacyArray(
-        LEGACY_RAW_STORAGE_KEY,
-      ),
-    recipes:
-      parseLegacyArray(
-        LEGACY_RECIPE_STORAGE_KEY,
-      ),
-    costingRecords:
-      parseLegacyArray(
-        LEGACY_COSTING_STORAGE_KEY,
-      ),
-  };
-}
-
-export function hasLegacyRecipeBookData() {
-  const snapshot =
-    getLegacyRecipeBookSnapshot();
-
-  return (
-    snapshot.rawMaterials.length >
-      0 ||
-    snapshot.recipes.length > 0 ||
-    snapshot.costingRecords.length >
-      0
-  );
-}
-
-export function getLegacyMigrationOwner() {
-  if (
-    typeof window ===
-    'undefined'
-  ) {
-    return null;
-  }
-
-  return window.localStorage.getItem(
-    LEGACY_MIGRATION_OWNER_KEY,
   );
 }
 
@@ -497,58 +380,4 @@ export async function deleteCostingRecord(
       recipeId,
     ),
   );
-}
-
-export async function getMigrationCompleted(
-  uid: string,
-) {
-  const cleanUid =
-    ensureUid(uid);
-
-  const snapshot =
-    await getDoc(
-      migrationDocument(
-        cleanUid,
-      ),
-    );
-
-  return snapshot.exists();
-}
-
-/**
- * Compatibility shim for production pages that still import the
- * former legacy migration helper.
- *
- * Legacy browser-to-Firestore migration is retired. This function
- * intentionally performs no localStorage reads, Firestore writes,
- * Storage uploads, document replacements, or migration cleanup.
- *
- * The export remains temporarily so existing pages can be cleaned
- * one at a time without breaking the application build.
- */
-export async function migrateLegacyRecipeBookData(
-  uid: string,
-): Promise<RecipeBookMigrationResult> {
-  ensureUid(uid);
-
-  return {
-    status: 'no-legacy-data',
-    counts: {
-      rawMaterials: 0,
-      recipes: 0,
-      costingRecords: 0,
-    },
-  };
-}
-
-/**
- * Compatibility shim for the retired legacy cleanup helper.
- *
- * Browser recovery data is intentionally preserved. This function
- * performs no localStorage deletion.
- */
-export async function clearLegacyRecipeBookDataAfterVerification(
-  uid: string,
-) {
-  ensureUid(uid);
 }
