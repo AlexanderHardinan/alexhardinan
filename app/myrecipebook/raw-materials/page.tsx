@@ -10,7 +10,6 @@ import { auth } from '../../../lib/firebase';
 import {
   deleteRawMaterial,
   getLegacyMigrationOwner,
-  LEGACY_RAW_STORAGE_KEY,
   migrateLegacyRecipeBookData,
   saveRawMaterial,
   subscribeRawMaterials,
@@ -202,16 +201,6 @@ export default function RawMaterialsPage() {
                 );
 
                 setMaterials(sortedItems);
-
-                if (
-                  getLegacyMigrationOwner() ===
-                  authenticatedUid
-                ) {
-                  window.localStorage.setItem(
-                    LEGACY_RAW_STORAGE_KEY,
-                    JSON.stringify(sortedItems),
-                  );
-                }
               },
               (error) => {
                 console.error(
