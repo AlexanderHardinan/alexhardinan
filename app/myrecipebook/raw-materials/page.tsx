@@ -50,7 +50,7 @@ function uid() {
 }
 
 function money(value: number) {
-  return `₱${value.toLocaleString('en-PH', {
+  return `MKD ${value.toLocaleString('en-PH', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })}`;
@@ -694,7 +694,7 @@ export default function RawMaterialsPage() {
               type="number"
               min={0}
               step="any"
-              value={draft.purchaseQty}
+              value={draft.purchaseQty === 0 ? '' : draft.purchaseQty}
               onChange={(e) => updateDraft('purchaseQty', Number(e.target.value))}
             />
           </label>
@@ -705,7 +705,7 @@ export default function RawMaterialsPage() {
               type="number"
               min={0}
               step="any"
-              value={draft.purchasePrice}
+              value={draft.purchasePrice === 0 ? '' : draft.purchasePrice}
               onChange={(e) => updateDraft('purchasePrice', Number(e.target.value))}
             />
           </label>
@@ -716,7 +716,7 @@ export default function RawMaterialsPage() {
               type="number"
               min={0}
               step="any"
-              value={draft.conversionQty}
+              value={draft.conversionQty === 0 ? '' : draft.conversionQty}
               onChange={(e) => updateDraft('conversionQty', Number(e.target.value))}
             />
           </label>
@@ -1185,6 +1185,17 @@ export default function RawMaterialsPage() {
 
         textarea {
           resize: vertical;
+        }
+
+        input[type='number'] {
+          appearance: textfield;
+          -moz-appearance: textfield;
+        }
+
+        input[type='number']::-webkit-outer-spin-button,
+        input[type='number']::-webkit-inner-spin-button {
+          margin: 0;
+          -webkit-appearance: none;
         }
 
         input:focus,
