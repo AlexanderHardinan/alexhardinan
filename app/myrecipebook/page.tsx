@@ -1,21 +1,12 @@
 // app/myrecipebook/page.tsx
 'use client';
 
-import Image from 'next/image';
 import Link from 'next/link';
 import type { CSSProperties, MouseEvent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
-type Group = {
-  id: string;
-  title: string;
-  image: string;
-  link: string;
-  desc: string;
-};
-
-type ActionToastVariant = 'module' | 'group' | 'action';
+type ActionToastVariant = 'module' | 'action';
 
 type ActionToast = {
   id: number;
@@ -30,49 +21,10 @@ type ClickBurst = {
   y: number;
 };
 
-const STORAGE_KEY = 'myrecipebook:groups:v1';
-
-function uid() {
-  return Math.random().toString(36).slice(2, 10);
-}
-
-const DEFAULT_GROUPS: Group[] = [
-  {
-    id: 'pastry',
-    title: 'Pastry & Bakery',
-    image: '/pastry.png',
-    link: '/myrecipebook/pastry',
-    desc: 'Where artistry meets precision — signature desserts and pastry innovations.',
-  },
-  {
-    id: 'sauces',
-    title: 'Sauces',
-    image: '/sauces.png',
-    link: '/myrecipebook/sauces',
-    desc: 'Emulsions, reductions, and pure culinary craft.',
-  },
-  {
-    id: 'molecular',
-    title: 'Gastronomy & Molecular',
-    image: '/molecular.png',
-    link: '/myrecipebook/molecular',
-    desc: 'Science meets art — modernist techniques, textures, and transformation.',
-  },
-  {
-    id: 'allabout',
-    title: 'All About',
-    image: '/allabout.png',
-    link: '/myrecipebook/allabout',
-    desc: 'Notes, foundations, preparations, and chef utilities.',
-  },
-];
-
 export default function MyRecipeBook() {
   const [password, setPassword] = useState('');
   const [accessGranted, setAccessGranted] = useState(false);
   const [gateStatus, setGateStatus] = useState<'idle' | 'error' | 'unlocking'>('idle');
-  const [groups, setGroups] = useState<Group[]>(DEFAULT_GROUPS);
-  const [groupsReady, setGroupsReady] = useState(false);
   const [actionToast, setActionToast] = useState<ActionToast | null>(null);
   const [clickBurst, setClickBurst] = useState<ClickBurst | null>(null);
   const gateTimerRef = useRef<number | null>(null);
@@ -82,30 +34,6 @@ export default function MyRecipeBook() {
   const router = useRouter();
 
   const correctPassword = 'TH9999';
-
-  useEffect(() => {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) {
-      setGroupsReady(true);
-      return;
-    }
-
-    try {
-      const parsed: Group[] = JSON.parse(raw);
-      if (Array.isArray(parsed)) {
-        setGroups(parsed);
-      }
-    } catch {
-      setGroups(DEFAULT_GROUPS);
-    } finally {
-      setGroupsReady(true);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (!groupsReady) return;
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(groups));
-  }, [groups, groupsReady]);
 
   useEffect(() => {
     return () => {
@@ -164,7 +92,6 @@ export default function MyRecipeBook() {
 
   function getToastMessage(variant: ActionToastVariant) {
     if (variant === 'module') return 'Opening management module...';
-    if (variant === 'group') return 'Opening recipe group...';
     return 'Action confirmed.';
   }
 
@@ -261,7 +188,7 @@ export default function MyRecipeBook() {
             </div>
 
             <div className="recipe-action-toast__icon" aria-hidden="true">
-              {actionToast.variant === 'module' ? '✦' : actionToast.variant === 'group' ? '◆' : '✓'}
+              {actionToast.variant === 'module' ? '✦' : '✓'}
             </div>
 
             <div className="recipe-action-toast__copy">
@@ -295,59 +222,6 @@ export default function MyRecipeBook() {
     }
   }
 
-  function addGroup() {
-    const title = prompt('Group name');
-    if (!title?.trim()) return;
-
-    const desc = prompt('Group description') || 'Recipe group.';
-    const image = prompt('PNG icon path', '/allabout.png') || '/allabout.png';
-    const link =
-      prompt('Group page link', `/myrecipebook/${title.toLowerCase().replaceAll(' ', '-')}`) ||
-      `/myrecipebook/${title.toLowerCase().replaceAll(' ', '-')}`;
-
-    const group: Group = {
-      id: uid(),
-      title: title.trim(),
-      image: image.trim(),
-      link: link.trim(),
-      desc: desc.trim(),
-    };
-
-    setGroups((prev) => [group, ...prev]);
-  }
-
-  function renameGroup(groupId: string) {
-    const group = groups.find((item) => item.id === groupId);
-    if (!group) return;
-
-    const title = prompt('Rename group', group.title);
-    if (!title?.trim()) return;
-
-    setGroups((prev) =>
-      prev.map((item) => (item.id === groupId ? { ...item, title: title.trim() } : item)),
-    );
-  }
-
-  function deleteGroup(groupId: string) {
-    const group = groups.find((item) => item.id === groupId);
-    if (!group) return;
-
-    if (!confirm(`Delete group "${group.title}"?`)) return;
-
-    setGroups((prev) => prev.filter((item) => item.id !== groupId));
-  }
-
-  function editGroupIcon(groupId: string) {
-    const group = groups.find((item) => item.id === groupId);
-    if (!group) return;
-
-    const image = prompt('PNG icon path', group.image);
-    if (!image?.trim()) return;
-
-    setGroups((prev) =>
-      prev.map((item) => (item.id === groupId ? { ...item, image: image.trim() } : item)),
-    );
-  }
   if (!accessGranted) {
     return (
       <main className={`myrecipebook-auth myrecipebook-auth--${gateStatus}`}>
@@ -925,27 +799,11 @@ export default function MyRecipeBook() {
             Manage raw materials, build recipe cards, and finalize recipe costing from one dashboard.
           </p>
 
-          <div className="recipe-hero-actions">
-            <button
-              type="button"
-              className="btn premium-action-control premium-action-control--add"
-              onClick={(event) =>
-                runAnimatedAction(event, 'Add Group', 'action', addGroup, 320)
-              }
-            >
-              Add Group
-            </button>
-          </div>
         </div>
       </section>
 
       <section className="recipe-dashboard-shell" aria-label="My Recipe Book dashboard">
         <div className="recipe-kpi-grid">
-          <article className="recipe-kpi-card">
-            <span>Total Groups</span>
-            <strong>{groups.length}</strong>
-            <p>Organized recipe sections</p>
-          </article>
           <article className="recipe-kpi-card">
             <span>Created By</span>
             <strong>Chef Alex</strong>
@@ -985,80 +843,6 @@ export default function MyRecipeBook() {
           </div>
         </section>
       </section>
-
-      <div className="myrecipebook-grid">
-        {groups.map((group) => (
-          <div key={group.id} className="myrecipebook-card recipe-collection-card">
-            <button
-              type="button"
-              onClick={(event) =>
-                runAnimatedAction(event, group.title, 'group', () => router.push(group.link), 520)
-              }
-              aria-label={`Open ${group.title}`}
-              className="recipe-card-open-button"
-              style={{
-                border: 0,
-                background: 'transparent',
-                padding: 0,
-                width: '100%',
-                cursor: 'pointer',
-                textAlign: 'inherit',
-              }}
-            >
-              <Image
-                src={group.image}
-                alt={group.title}
-                width={600}
-                height={400}
-                className="myrecipebook-card__image"
-              />
-              <div className="myrecipebook-card__body">
-                <h3 className="myrecipebook-card__title">{group.title}</h3>
-                <p className="myrecipebook-card__desc">{group.desc}</p>
-              </div>
-            </button>
-
-            <div className="recipe-card-actions">
-              <button
-                type="button"
-                className="btn-ghost premium-mini-control"
-                onClick={(event) =>
-                  runAnimatedAction(event, 'PNG Icon', 'action', () => editGroupIcon(group.id), 280)
-                }
-              >
-                PNG Icon
-              </button>
-              <button
-                type="button"
-                className="btn-ghost premium-mini-control"
-                onClick={(event) =>
-                  runAnimatedAction(event, 'Rename Group', 'action', () => renameGroup(group.id), 280)
-                }
-              >
-                Rename
-              </button>
-              <button
-                type="button"
-                className="btn-ghost premium-mini-control premium-mini-control--danger"
-                onClick={(event) =>
-                  runAnimatedAction(event, 'Delete Group', 'action', () => deleteGroup(group.id), 280)
-                }
-              >
-                Delete
-              </button>
-            </div>
-          </div>
-        ))}
-
-        {groups.length === 0 && (
-          <div className="myrecipebook-card">
-            <div className="myrecipebook-card__body">
-              <h3 className="myrecipebook-card__title">No groups yet</h3>
-              <p className="myrecipebook-card__desc">Create your first group.</p>
-            </div>
-          </div>
-        )}
-      </div>
 
       {renderActionFeedback()}
       <style jsx global>{`
