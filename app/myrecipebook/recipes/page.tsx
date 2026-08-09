@@ -9,8 +9,6 @@ import { onAuthStateChanged } from 'firebase/auth';
 import { auth } from '../../../lib/firebase';
 import {
   deleteRecipe as deleteRecipeRecord,
-  getLegacyMigrationOwner,
-  migrateLegacyRecipeBookData,
   saveRecipe as saveRecipeRecord,
   subscribeRawMaterials,
   subscribeRecipes,
@@ -353,16 +351,6 @@ export default function RecipesPage() {
 
       void (async () => {
         try {
-          const legacyOwner = getLegacyMigrationOwner();
-
-          if (
-            !legacyOwner ||
-            legacyOwner === authenticatedUid
-          ) {
-            await migrateLegacyRecipeBookData(
-              authenticatedUid,
-            );
-          }
 
           if (
             !active ||
