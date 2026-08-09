@@ -10,7 +10,6 @@ import { auth } from '../../../lib/firebase';
 import {
   deleteRecipe as deleteRecipeRecord,
   getLegacyMigrationOwner,
-  LEGACY_RECIPE_STORAGE_KEY,
   migrateLegacyRecipeBookData,
   saveRecipe as saveRecipeRecord,
   subscribeRawMaterials,
@@ -503,29 +502,6 @@ export default function RecipesPage() {
     [recipes, rawMaterials],
   );
 
-  useEffect(() => {
-    if (
-      !userId ||
-      !materialsLoaded ||
-      !recipesLoaded
-    ) {
-      return;
-    }
-
-    if (getLegacyMigrationOwner() !== userId) {
-      return;
-    }
-
-    window.localStorage.setItem(
-      LEGACY_RECIPE_STORAGE_KEY,
-      JSON.stringify(liveRecipes),
-    );
-  }, [
-    userId,
-    materialsLoaded,
-    recipesLoaded,
-    liveRecipes,
-  ]);
 
   const activeRawMaterials = useMemo(
     () =>
