@@ -88,6 +88,7 @@ type ClickBurst = {
 
 const RAW_STORAGE_KEY = 'myrecipebook:raw-materials:v1';
 const RECIPE_STORAGE_KEY = 'myrecipebook:recipes:v1';
+const RECIPE_PAGE_SIZE = 5;
 
 function uid() {
   return Math.random().toString(36).slice(2, 10);
@@ -264,6 +265,8 @@ export default function RecipesPage() {
   const [draft, setDraft] = useState<Recipe>(emptyRecipe());
   const [editingId, setEditingId] = useState<string | null>(null);
   const [recipeSearch, setRecipeSearch] = useState('');
+  const [isRecipeDatabaseOpen, setIsRecipeDatabaseOpen] = useState(true);
+  const [recipePage, setRecipePage] = useState(1);
   const [materialSearch, setMaterialSearch] = useState('');
   const [loaded, setLoaded] = useState(false);
   const [imageStatus, setImageStatus] = useState('');
@@ -355,6 +358,21 @@ export default function RecipesPage() {
         .includes(q),
     );
   }, [liveRecipes, recipeSearch]);
+
+  const totalRecipePages = Math.max(1, Math.ceil(filteredRecipes.length / RECIPE_PAGE_SIZE));
+
+  const paginatedRecipes = useMemo(() => {
+    const start = (recipePage - 1) * RECIPE_PAGE_SIZE;
+    return filteredRecipes.slice(start, start + RECIPE_PAGE_SIZE);
+  }, [filteredRecipes, recipePage]);
+
+  useEffect(() => {
+    setRecipePage(1);
+  }, [recipeSearch]);
+
+  useEffect(() => {
+    if (recipePage > totalRecipePages) setRecipePage(totalRecipePages);
+  }, [recipePage, totalRecipePages]);
 
   const activeRecipes = useMemo(
     () => liveRecipes.filter((recipe) => recipe.status === 'Active').length,
@@ -1419,106 +1437,156 @@ export default function RecipesPage() {
             <h2>Saved Recipes</h2>
           </div>
 
-          <input
-            className="recipes-search"
-            value={recipeSearch}
-            onChange={(e) => setRecipeSearch(e.target.value)}
-            placeholder="Search recipe, course, cuisine, ingredient..."
-          />
+          <div className="recipes-database-controls">
+            {isRecipeDatabaseOpen && (
+              <input
+                className="recipes-search"
+                value={recipeSearch}
+                onChange={(e) => setRecipeSearch(e.target.value)}
+                placeholder="Search recipe, course, cuisine, ingredient..."
+              />
+            )}
+
+            <button
+              type="button"
+              className="recipes-secondary recipes-ui-control"
+              onClick={() => setIsRecipeDatabaseOpen((prev) => !prev)}
+              aria-expanded={isRecipeDatabaseOpen}
+            >
+              {isRecipeDatabaseOpen ? 'Collapse' : 'Expand'}
+            </button>
+          </div>
         </div>
 
-        <div className="recipes-table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Recipe</th>
-                <th>Course</th>
-                <th>Status</th>
-                <th>Ingredients</th>
-                <th>Image</th>
-                <th>Updated</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {filteredRecipes.map((recipe) => (
-                <tr key={recipe.id}>
-                  <td>
-                    <strong>{recipe.name}</strong>
-                    <span>{recipe.code}</span>
-                  </td>
-                  <td>{recipe.courseCategory}</td>
-                  <td>
-                    <em className={`status-${recipe.status.toLowerCase()}`}>{recipe.status}</em>
-                  </td>
-                  <td>{recipe.ingredients.length}</td>
-                  <td>{recipe.imageDataUrl ? 'Uploaded' : '—'}</td>
-                  <td>{new Date(recipe.updatedAt).toLocaleDateString('en-PH')}</td>
-                  <td>
-                    <div className="recipes-row-actions">
-                      <button
-                        type="button"
-                        className="recipes-ui-control recipes-ui-control--export"
-                        onClick={(event) =>
-                          runAnimatedAction(event, `PDF ${recipe.name}`, 'export', () => exportRecipePdf(recipe), 320)
-                        }
-                      >
-                        PDF
-                      </button>
-                      <button
-                        type="button"
-                        className="recipes-ui-control"
-                        onClick={(event) =>
-                          runAnimatedAction(event, `Edit ${recipe.name}`, 'action', () => editRecipe(recipe), 260)
-                        }
-                      >
-                        Edit
-                      </button>
-                      <button
-                        type="button"
-                        className="recipes-ui-control"
-                        onClick={(event) =>
-                          runAnimatedAction(
-                            event,
-                            `Duplicate ${recipe.name}`,
-                            'action',
-                            () => duplicateRecipe(recipe),
-                            260,
-                          )
-                        }
-                      >
-                        Duplicate
-                      </button>
-                      <button
-                        type="button"
-                        className="recipes-ui-control recipes-ui-control--danger"
-                        onClick={(event) =>
-                          runAnimatedAction(
-                            event,
-                            `Delete ${recipe.name}`,
-                            'danger',
-                            () => deleteRecipe(recipe.id),
-                            260,
-                          )
-                        }
-                      >
-                        Delete
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
+        {isRecipeDatabaseOpen && (
+          <>
+            <div className="recipes-table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Recipe</th>
+                    <th>Course</th>
+                    <th>Status</th>
+                    <th>Ingredients</th>
+                    <th>Image</th>
+                    <th>Updated</th>
+                    <th />
+                  </tr>
+                </thead>
+                <tbody>
+                  {paginatedRecipes.map((recipe) => (
+                    <tr key={recipe.id}>
+                      <td>
+                        <strong>{recipe.name}</strong>
+                        <span>{recipe.code}</span>
+                      </td>
+                      <td>{recipe.courseCategory}</td>
+                      <td>
+                        <em className={`status-${recipe.status.toLowerCase()}`}>{recipe.status}</em>
+                      </td>
+                      <td>{recipe.ingredients.length}</td>
+                      <td>{recipe.imageDataUrl ? 'Uploaded' : '—'}</td>
+                      <td>{new Date(recipe.updatedAt).toLocaleDateString('en-PH')}</td>
+                      <td>
+                        <div className="recipes-row-actions">
+                          <button
+                            type="button"
+                            className="recipes-ui-control recipes-ui-control--export"
+                            onClick={(event) =>
+                              runAnimatedAction(event, `PDF ${recipe.name}`, 'export', () => exportRecipePdf(recipe), 320)
+                            }
+                          >
+                            PDF
+                          </button>
+                          <button
+                            type="button"
+                            className="recipes-ui-control"
+                            onClick={(event) =>
+                              runAnimatedAction(event, `Edit ${recipe.name}`, 'action', () => editRecipe(recipe), 260)
+                            }
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            className="recipes-ui-control"
+                            onClick={(event) =>
+                              runAnimatedAction(
+                                event,
+                                `Duplicate ${recipe.name}`,
+                                'action',
+                                () => duplicateRecipe(recipe),
+                                260,
+                              )
+                            }
+                          >
+                            Duplicate
+                          </button>
+                          <button
+                            type="button"
+                            className="recipes-ui-control recipes-ui-control--danger"
+                            onClick={(event) =>
+                              runAnimatedAction(
+                                event,
+                                `Delete ${recipe.name}`,
+                                'danger',
+                                () => deleteRecipe(recipe.id),
+                                260,
+                              )
+                            }
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
 
-              {filteredRecipes.length === 0 && (
-                <tr>
-                  <td colSpan={7} className="recipes-empty">
-                    No recipes found.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+                  {filteredRecipes.length === 0 && (
+                    <tr>
+                      <td colSpan={7} className="recipes-empty">
+                        No recipes found.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            {filteredRecipes.length > 0 && (
+              <div className="recipes-pagination">
+                <span>
+                  Showing {(recipePage - 1) * RECIPE_PAGE_SIZE + 1}–
+                  {Math.min(recipePage * RECIPE_PAGE_SIZE, filteredRecipes.length)} of {filteredRecipes.length}
+                </span>
+
+                <div className="recipes-pagination__actions">
+                  <button
+                    type="button"
+                    className="recipes-secondary recipes-ui-control"
+                    onClick={() => setRecipePage((prev) => Math.max(1, prev - 1))}
+                    disabled={recipePage === 1}
+                  >
+                    Previous
+                  </button>
+
+                  <strong>
+                    Page {recipePage} of {totalRecipePages}
+                  </strong>
+
+                  <button
+                    type="button"
+                    className="recipes-secondary recipes-ui-control"
+                    onClick={() => setRecipePage((prev) => Math.min(totalRecipePages, prev + 1))}
+                    disabled={recipePage === totalRecipePages}
+                  >
+                    Next
+                  </button>
+                </div>
+              </div>
+            )}
+          </>
+        )}
       </section>
 
       {renderActionFeedback()}
@@ -1910,6 +1978,50 @@ export default function RecipesPage() {
           max-width: 380px;
         }
 
+        .recipes-database-controls {
+          display: flex;
+          align-items: center;
+          justify-content: flex-end;
+          gap: 10px;
+          flex-wrap: wrap;
+        }
+
+        .recipes-pagination {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 14px;
+          margin-top: 16px;
+          padding-top: 16px;
+          border-top: 1px solid rgba(214, 161, 58, 0.16);
+          color: rgba(23, 29, 31, 0.62);
+          font-size: 12px;
+          font-weight: 800;
+        }
+
+        .recipes-pagination__actions {
+          display: flex;
+          align-items: center;
+          justify-content: flex-end;
+          gap: 10px;
+          flex-wrap: wrap;
+        }
+
+        .recipes-pagination__actions strong {
+          min-width: 94px;
+          text-align: center;
+          color: #171d1f;
+          font-size: 12px;
+          font-weight: 900;
+        }
+
+        .recipes-pagination button:disabled {
+          opacity: 0.45;
+          cursor: not-allowed;
+          transform: none;
+          box-shadow: none;
+        }
+
         .material-results {
           display: grid;
           grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -2236,6 +2348,16 @@ export default function RecipesPage() {
 
           .recipes-span-2 {
             grid-column: auto;
+          }
+
+          .recipes-database-controls,
+          .recipes-pagination {
+            display: grid;
+            align-items: stretch;
+          }
+
+          .recipes-pagination__actions {
+            justify-content: flex-start;
           }
 
           .recipes-search {
