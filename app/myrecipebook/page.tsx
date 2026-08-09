@@ -5,6 +5,15 @@ import Link from 'next/link';
 import type { CSSProperties, MouseEvent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import {
+  GoogleAuthProvider,
+  onAuthStateChanged,
+  signInWithPopup,
+  signOut,
+} from 'firebase/auth';
+import type { User } from 'firebase/auth';
+
+import { auth } from '../../lib/firebase';
 
 type ActionToastVariant = 'module' | 'action';
 
@@ -25,15 +34,40 @@ export default function MyRecipeBook() {
   const [password, setPassword] = useState('');
   const [accessGranted, setAccessGranted] = useState(false);
   const [gateStatus, setGateStatus] = useState<'idle' | 'error' | 'unlocking'>('idle');
+  const [authUser, setAuthUser] = useState<User | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [authBusy, setAuthBusy] = useState(false);
+  const [authError, setAuthError] = useState('');
   const [actionToast, setActionToast] = useState<ActionToast | null>(null);
   const [clickBurst, setClickBurst] = useState<ClickBurst | null>(null);
   const gateTimerRef = useRef<number | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const burstTimerRef = useRef<number | null>(null);
   const actionTimerRef = useRef<number | null>(null);
+  const activeUserIdRef = useRef<string | null>(null);
   const router = useRouter();
 
   const correctPassword = 'TH9999';
+
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
+      const nextUserId = user?.uid ?? null;
+
+      if (activeUserIdRef.current !== nextUserId) {
+        setAccessGranted(false);
+        setPassword('');
+        setGateStatus('idle');
+      }
+
+      activeUserIdRef.current = nextUserId;
+      setAuthUser(user);
+      setAuthReady(true);
+      setAuthBusy(false);
+      setAuthError('');
+    });
+
+    return unsubscribe;
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -201,7 +235,57 @@ export default function MyRecipeBook() {
     );
   }
 
+  async function handleGoogleSignIn() {
+    if (authBusy) return;
+
+    setAuthBusy(true);
+    setAuthError('');
+
+    const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' });
+
+    try {
+      await signInWithPopup(auth, provider);
+    } catch (error) {
+      const errorCode =
+        typeof error === 'object' && error !== null && 'code' in error
+          ? String((error as { code?: unknown }).code || '')
+          : '';
+
+      if (errorCode === 'auth/popup-closed-by-user') {
+        setAuthError('Google sign-in was cancelled.');
+      } else if (errorCode === 'auth/popup-blocked') {
+        setAuthError('Your browser blocked the Google sign-in popup. Please allow popups and try again.');
+      } else if (errorCode === 'auth/operation-not-allowed') {
+        setAuthError('Google sign-in is not enabled yet in Firebase Authentication.');
+      } else {
+        setAuthError('Unable to sign in with Google. Please try again.');
+      }
+
+      setAuthBusy(false);
+    }
+  }
+
+  async function handleGoogleSignOut() {
+    if (authBusy) return;
+
+    setAuthBusy(true);
+    setAuthError('');
+
+    try {
+      await signOut(auth);
+    } catch {
+      setAuthError('Unable to sign out. Please try again.');
+      setAuthBusy(false);
+    }
+  }
+
   function handleAccess() {
+    if (!authReady || !authUser) {
+      setAuthError('Sign in with Google before unlocking My Recipe Book.');
+      return;
+    }
+
     if (gateTimerRef.current) {
       window.clearTimeout(gateTimerRef.current);
     }
@@ -238,24 +322,70 @@ export default function MyRecipeBook() {
           <p className="recipe-vault-eyebrow">Golden Recipe Vault</p>
           <h1 className="title myrecipebook-auth__title">My Recipe Book</h1>
           <p className="recipe-vault-subtitle">
-            Protected culinary system. Enter your access password to open the dashboard.
+            Protected culinary system. Sign in with Google, then enter your access password to open the dashboard.
           </p>
+
+          <div className="recipe-vault-account">
+            {!authReady ? (
+              <div className="recipe-vault-account__status">
+                Checking Google account...
+              </div>
+            ) : authUser ? (
+              <>
+                <div className="recipe-vault-account__identity">
+                  <span>Signed in as</span>
+                  <strong>{authUser.displayName || 'Google User'}</strong>
+                  <small>{authUser.email || authUser.uid}</small>
+                </div>
+
+                <button
+                  type="button"
+                  className="recipe-vault-account__button recipe-vault-account__button--secondary"
+                  onClick={handleGoogleSignOut}
+                  disabled={authBusy || gateStatus === 'unlocking'}
+                >
+                  {authBusy ? 'Switching...' : 'Switch Google Account'}
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                className="recipe-vault-account__button"
+                onClick={handleGoogleSignIn}
+                disabled={authBusy}
+              >
+                {authBusy ? 'Opening Google...' : 'Continue with Google'}
+              </button>
+            )}
+          </div>
+
+          {authError && (
+            <p className="recipe-vault-message recipe-vault-message--error">
+              {authError}
+            </p>
+          )}
 
           <input
             type="password"
-            placeholder="Enter Password"
+            placeholder={authUser ? 'Enter Password' : 'Sign in with Google first'}
             value={password}
             onChange={(e) => {
               setPassword(e.target.value);
               if (gateStatus === 'error') setGateStatus('idle');
+              if (authError) setAuthError('');
             }}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' && gateStatus !== 'unlocking') {
+              if (
+                e.key === 'Enter' &&
+                gateStatus !== 'unlocking' &&
+                authReady &&
+                authUser
+              ) {
                 handleAccess();
               }
             }}
             className="myrecipebook-auth__input"
-            disabled={gateStatus === 'unlocking'}
+            disabled={!authReady || !authUser || authBusy || gateStatus === 'unlocking'}
             aria-invalid={gateStatus === 'error'}
           />
 
@@ -275,7 +405,7 @@ export default function MyRecipeBook() {
             type="button"
             onClick={handleAccess}
             className="btn myrecipebook-auth__btn recipe-animated-control recipe-animated-control--unlock"
-            disabled={gateStatus === 'unlocking'}
+            disabled={!authReady || !authUser || authBusy || gateStatus === 'unlocking'}
           >
             <span className="recipe-live-badge recipe-live-badge--unlock" aria-hidden="true">🔓</span>
             <span>{gateStatus === 'unlocking' ? 'Unlocking...' : 'Unlock My Recipe Book'}</span>
@@ -447,6 +577,85 @@ export default function MyRecipeBook() {
             font-size: 14px;
             line-height: 1.6;
             font-weight: 650;
+          }
+
+          .recipe-vault-account {
+            width: 100%;
+            position: relative;
+            z-index: 1;
+            display: grid;
+            gap: 10px;
+            margin-bottom: 14px;
+          }
+
+          .recipe-vault-account__status,
+          .recipe-vault-account__identity {
+            width: 100%;
+            padding: 12px 14px;
+            border-radius: 16px;
+            border: 1px solid rgba(214, 161, 58, 0.22);
+            background: rgba(255, 255, 255, 0.72);
+            color: rgba(23, 29, 31, 0.66);
+            font-size: 12px;
+            font-weight: 750;
+          }
+
+          .recipe-vault-account__identity {
+            display: grid;
+            gap: 3px;
+          }
+
+          .recipe-vault-account__identity span {
+            color: rgba(23, 29, 31, 0.5);
+            font-size: 10px;
+            font-weight: 900;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+          }
+
+          .recipe-vault-account__identity strong {
+            color: #171d1f;
+            font-size: 14px;
+            font-weight: 950;
+          }
+
+          .recipe-vault-account__identity small {
+            color: rgba(23, 29, 31, 0.6);
+            font-size: 11px;
+            font-weight: 700;
+            overflow-wrap: anywhere;
+          }
+
+          .recipe-vault-account__button {
+            width: 100%;
+            min-height: 48px;
+            border: 1px solid rgba(214, 161, 58, 0.28);
+            border-radius: 16px;
+            color: #171d1f;
+            background: linear-gradient(135deg, #f0b94a, #d6a13a);
+            box-shadow: 0 12px 28px rgba(214, 161, 58, 0.2);
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 950;
+            transition:
+              transform 160ms ease,
+              box-shadow 160ms ease,
+              opacity 160ms ease;
+          }
+
+          .recipe-vault-account__button--secondary {
+            background: rgba(255, 255, 255, 0.86);
+            box-shadow: none;
+          }
+
+          .recipe-vault-account__button:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 16px 34px rgba(214, 161, 58, 0.26);
+          }
+
+          .recipe-vault-account__button:disabled {
+            cursor: wait;
+            opacity: 0.64;
           }
 
           .myrecipebook-auth__input {
