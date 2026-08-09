@@ -26,6 +26,7 @@ type RawMaterial = {
   baseUom: 'gm' | 'ml' | 'pc';
   unitCost: number;
   status: 'Active' | 'Inactive';
+  updatedAt: number;
 };
 
 type RecipeIngredient = {
