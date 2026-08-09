@@ -4,6 +4,16 @@ import Link from 'next/link';
 import type { CSSProperties, MouseEvent } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { onAuthStateChanged } from 'firebase/auth';
+
+import { auth } from '../../../lib/firebase';
+import {
+  getLegacyMigrationOwner,
+  migrateLegacyRecipeBookData,
+  subscribeCostingRecords,
+  subscribeRawMaterials,
+  subscribeRecipes,
+} from '../../../lib/myrecipebook-data';
 
 type RawMaterial = {
   id: string;
@@ -62,10 +72,6 @@ type ClickBurst = {
   y: number;
 };
 
-const RAW_STORAGE_KEY = 'myrecipebook:raw-materials:v1';
-const RECIPE_STORAGE_KEY = 'myrecipebook:recipes:v1';
-const COSTING_STORAGE_KEY = 'myrecipebook:costing:v1';
-
 function money(value: number) {
   return `₱${value.toLocaleString('en-PH', {
     minimumFractionDigits: 2,
@@ -81,7 +87,10 @@ function percent(value: number) {
 }
 
 function recipeTotalCost(recipe: Recipe) {
-  return recipe.ingredients.reduce((sum, item) => sum + (Number(item.lineCost) || 0), 0);
+  return recipe.ingredients.reduce(
+    (sum, item) => sum + (Number(item.lineCost) || 0),
+    0,
+  );
 }
 
 function recipePortionCost(recipe: Recipe) {
@@ -92,6 +101,13 @@ export default function RecipeDashboardPage() {
   const [rawMaterials, setRawMaterials] = useState<RawMaterial[]>([]);
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [costingRecords, setCostingRecords] = useState<CostingRecord[]>([]);
+
+  const [userId, setUserId] = useState<string | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [materialsLoaded, setMaterialsLoaded] = useState(false);
+  const [recipesLoaded, setRecipesLoaded] = useState(false);
+  const [costingLoaded, setCostingLoaded] = useState(false);
+
   const [search, setSearch] = useState('');
   const [actionToast, setActionToast] = useState<ActionToast | null>(null);
   const [clickBurst, setClickBurst] = useState<ClickBurst | null>(null);
@@ -99,36 +115,193 @@ export default function RecipeDashboardPage() {
   const toastTimerRef = useRef<number | null>(null);
   const burstTimerRef = useRef<number | null>(null);
   const actionTimerRef = useRef<number | null>(null);
+
   const router = useRouter();
 
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem(RAW_STORAGE_KEY);
-      if (raw) setRawMaterials(JSON.parse(raw));
-    } catch {
+    let unsubscribeMaterials: (() => void) | null = null;
+    let unsubscribeRecipes: (() => void) | null = null;
+    let unsubscribeCosting: (() => void) | null = null;
+
+    let active = true;
+
+    const unsubscribeAuth = onAuthStateChanged(auth, (user) => {
+      if (unsubscribeMaterials) {
+        unsubscribeMaterials();
+        unsubscribeMaterials = null;
+      }
+
+      if (unsubscribeRecipes) {
+        unsubscribeRecipes();
+        unsubscribeRecipes = null;
+      }
+
+      if (unsubscribeCosting) {
+        unsubscribeCosting();
+        unsubscribeCosting = null;
+      }
+
       setRawMaterials([]);
-    }
-
-    try {
-      const raw = localStorage.getItem(RECIPE_STORAGE_KEY);
-      if (raw) setRecipes(JSON.parse(raw));
-    } catch {
       setRecipes([]);
-    }
-
-    try {
-      const raw = localStorage.getItem(COSTING_STORAGE_KEY);
-      if (raw) setCostingRecords(JSON.parse(raw));
-    } catch {
       setCostingRecords([]);
-    }
-  }, []);
+
+      setUserId(user?.uid ?? null);
+      setAuthReady(true);
+
+      setMaterialsLoaded(false);
+      setRecipesLoaded(false);
+      setCostingLoaded(false);
+
+      setSearch('');
+
+      if (!user) {
+        router.replace('/myrecipebook');
+        return;
+      }
+
+      const authenticatedUid = user.uid;
+
+      void (async () => {
+        try {
+          const legacyOwner = getLegacyMigrationOwner();
+
+          if (!legacyOwner || legacyOwner === authenticatedUid) {
+            await migrateLegacyRecipeBookData(authenticatedUid);
+          }
+
+          if (!active || auth.currentUser?.uid !== authenticatedUid) {
+            return;
+          }
+
+          unsubscribeMaterials = subscribeRawMaterials<RawMaterial>(
+            authenticatedUid,
+            (items) => {
+              if (!active || auth.currentUser?.uid !== authenticatedUid) {
+                return;
+              }
+
+              const sortedItems = [...items].sort(
+                (a, b) =>
+                  (Number(b.updatedAt) || 0) -
+                  (Number(a.updatedAt) || 0),
+              );
+
+              setRawMaterials(sortedItems);
+              setMaterialsLoaded(true);
+            },
+            (error) => {
+              console.error(
+                'Dashboard Raw Materials realtime subscription failed:',
+                error,
+              );
+
+              if (active && auth.currentUser?.uid === authenticatedUid) {
+                alert(
+                  'Unable to load your Raw Materials from Firebase. Please check your connection and Firebase permissions.',
+                );
+              }
+            },
+          );
+
+          unsubscribeRecipes = subscribeRecipes<Recipe>(
+            authenticatedUid,
+            (items) => {
+              if (!active || auth.currentUser?.uid !== authenticatedUid) {
+                return;
+              }
+
+              const sortedItems = [...items].sort(
+                (a, b) =>
+                  (Number(b.updatedAt) || 0) -
+                  (Number(a.updatedAt) || 0),
+              );
+
+              setRecipes(sortedItems);
+              setRecipesLoaded(true);
+            },
+            (error) => {
+              console.error(
+                'Dashboard Recipes realtime subscription failed:',
+                error,
+              );
+
+              if (active && auth.currentUser?.uid === authenticatedUid) {
+                alert(
+                  'Unable to load your Recipes from Firebase. Please check your connection and Firebase permissions.',
+                );
+              }
+            },
+          );
+
+          unsubscribeCosting = subscribeCostingRecords<CostingRecord>(
+            authenticatedUid,
+            (items) => {
+              if (!active || auth.currentUser?.uid !== authenticatedUid) {
+                return;
+              }
+
+              setCostingRecords(items);
+              setCostingLoaded(true);
+            },
+            (error) => {
+              console.error(
+                'Dashboard Recipe Costing realtime subscription failed:',
+                error,
+              );
+
+              if (active && auth.currentUser?.uid === authenticatedUid) {
+                alert(
+                  'Unable to load your Recipe Costing records from Firebase. Please check your connection and Firebase permissions.',
+                );
+              }
+            },
+          );
+        } catch (error) {
+          console.error('Recipe Book migration failed:', error);
+
+          if (active && auth.currentUser?.uid === authenticatedUid) {
+            alert(
+              'Unable to prepare your existing Recipe Book data for this account. Your browser data has not been deleted or changed.',
+            );
+
+            router.replace('/myrecipebook');
+          }
+        }
+      })();
+    });
+
+    return () => {
+      active = false;
+
+      if (unsubscribeMaterials) {
+        unsubscribeMaterials();
+      }
+
+      if (unsubscribeRecipes) {
+        unsubscribeRecipes();
+      }
+
+      if (unsubscribeCosting) {
+        unsubscribeCosting();
+      }
+
+      unsubscribeAuth();
+    };
+  }, [router]);
 
   useEffect(() => {
     return () => {
-      if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
-      if (burstTimerRef.current) window.clearTimeout(burstTimerRef.current);
-      if (actionTimerRef.current) window.clearTimeout(actionTimerRef.current);
+      if (toastTimerRef.current) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+
+      if (burstTimerRef.current) {
+        window.clearTimeout(burstTimerRef.current);
+      }
+
+      if (actionTimerRef.current) {
+        window.clearTimeout(actionTimerRef.current);
+      }
     };
   }, []);
 
@@ -143,57 +316,119 @@ export default function RecipeDashboardPage() {
   );
 
   const totalRecipeValue = useMemo(
-    () => recipes.reduce((sum, recipe) => sum + recipeTotalCost(recipe), 0),
+    () =>
+      recipes.reduce(
+        (sum, recipe) => sum + recipeTotalCost(recipe),
+        0,
+      ),
     [recipes],
   );
 
   const totalRawValue = useMemo(
-    () => rawMaterials.reduce((sum, item) => sum + (Number(item.purchasePrice) || 0), 0),
+    () =>
+      rawMaterials.reduce(
+        (sum, item) => sum + (Number(item.purchasePrice) || 0),
+        0,
+      ),
     [rawMaterials],
   );
 
   const averagePortionCost = useMemo(() => {
     if (!recipes.length) return 0;
-    return recipes.reduce((sum, recipe) => sum + recipePortionCost(recipe), 0) / recipes.length;
+
+    return (
+      recipes.reduce(
+        (sum, recipe) => sum + recipePortionCost(recipe),
+        0,
+      ) / recipes.length
+    );
   }, [recipes]);
 
   const averageFoodCost = useMemo(() => {
     const values = recipes
       .map((recipe) => {
-        const costing = costingRecords.find((item) => item.recipeId === recipe.id);
-        const portionCost = recipePortionCost(recipe);
-        const suggested = portionCost + portionCost * ((costing?.markupPercent ?? 30) / 100);
-        const sellingPrice = (costing?.manualSellingPrice ?? 0) > 0 ? costing!.manualSellingPrice : suggested;
+        const costing = costingRecords.find(
+          (item) => item.recipeId === recipe.id,
+        );
 
-        return sellingPrice > 0 ? (portionCost / sellingPrice) * 100 : 0;
+        const portionCost = recipePortionCost(recipe);
+
+        const suggested =
+          portionCost +
+          portionCost * ((costing?.markupPercent ?? 30) / 100);
+
+        const sellingPrice =
+          (costing?.manualSellingPrice ?? 0) > 0
+            ? costing!.manualSellingPrice
+            : suggested;
+
+        return sellingPrice > 0
+          ? (portionCost / sellingPrice) * 100
+          : 0;
       })
-      .filter((value) => Number.isFinite(value) && value > 0);
+      .filter(
+        (value) =>
+          Number.isFinite(value) && value > 0,
+      );
 
     if (!values.length) return 0;
-    return values.reduce((sum, value) => sum + value, 0) / values.length;
+
+    return (
+      values.reduce(
+        (sum, value) => sum + value,
+        0,
+      ) / values.length
+    );
   }, [recipes, costingRecords]);
 
   const averageMargin = useMemo(() => {
     const values = recipes
       .map((recipe) => {
-        const costing = costingRecords.find((item) => item.recipeId === recipe.id);
-        const portionCost = recipePortionCost(recipe);
-        const suggested = portionCost + portionCost * ((costing?.markupPercent ?? 30) / 100);
-        const sellingPrice = (costing?.manualSellingPrice ?? 0) > 0 ? costing!.manualSellingPrice : suggested;
-        const profit = sellingPrice - portionCost;
+        const costing = costingRecords.find(
+          (item) => item.recipeId === recipe.id,
+        );
 
-        return sellingPrice > 0 ? (profit / sellingPrice) * 100 : 0;
+        const portionCost = recipePortionCost(recipe);
+
+        const suggested =
+          portionCost +
+          portionCost * ((costing?.markupPercent ?? 30) / 100);
+
+        const sellingPrice =
+          (costing?.manualSellingPrice ?? 0) > 0
+            ? costing!.manualSellingPrice
+            : suggested;
+
+        const profit =
+          sellingPrice - portionCost;
+
+        return sellingPrice > 0
+          ? (profit / sellingPrice) * 100
+          : 0;
       })
-      .filter((value) => Number.isFinite(value) && value > 0);
+      .filter(
+        (value) =>
+          Number.isFinite(value) && value > 0,
+      );
 
     if (!values.length) return 0;
-    return values.reduce((sum, value) => sum + value, 0) / values.length;
+
+    return (
+      values.reduce(
+        (sum, value) => sum + value,
+        0,
+      ) / values.length
+    );
   }, [recipes, costingRecords]);
 
   const mostExpensiveRecipes = useMemo(
     () =>
       [...recipes]
-        .sort((a, b) => recipeTotalCost(b) - recipeTotalCost(a))
+        .sort(
+          (a, b) =>
+            recipeTotalCost(b) -
+            recipeTotalCost(a),
+        )
         .slice(0, 5),
     [recipes],
   );
@@ -202,66 +437,134 @@ export default function RecipeDashboardPage() {
     () =>
       recipes
         .map((recipe) => {
-          const costing = costingRecords.find((item) => item.recipeId === recipe.id);
-          const portionCost = recipePortionCost(recipe);
-          const suggested = portionCost + portionCost * ((costing?.markupPercent ?? 30) / 100);
-          const sellingPrice = (costing?.manualSellingPrice ?? 0) > 0 ? costing!.manualSellingPrice : suggested;
-          const profit = sellingPrice - portionCost;
-          const margin = sellingPrice > 0 ? (profit / sellingPrice) * 100 : 0;
+          const costing =
+            costingRecords.find(
+              (item) =>
+                item.recipeId ===
+                recipe.id,
+            );
 
-          return { recipe, margin };
+          const portionCost =
+            recipePortionCost(recipe);
+
+          const suggested =
+            portionCost +
+            portionCost *
+              ((costing?.markupPercent ??
+                30) /
+                100);
+
+          const sellingPrice =
+            (costing?.manualSellingPrice ??
+              0) > 0
+              ? costing!
+                  .manualSellingPrice
+              : suggested;
+
+          const profit =
+            sellingPrice -
+            portionCost;
+
+          const margin =
+            sellingPrice > 0
+              ? (profit /
+                  sellingPrice) *
+                100
+              : 0;
+
+          return {
+            recipe,
+            margin,
+          };
         })
-        .filter((item) => item.margin > 0 && item.margin < 35)
+        .filter(
+          (item) =>
+            item.margin > 0 &&
+            item.margin < 35,
+        )
         .slice(0, 6),
     [recipes, costingRecords],
   );
 
   const recentRecipes = useMemo(
-    () => [...recipes].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 6),
+    () =>
+      [...recipes]
+        .sort(
+          (a, b) =>
+            b.updatedAt -
+            a.updatedAt,
+        )
+        .slice(0, 6),
     [recipes],
   );
 
   const filteredResults = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q =
+      search.trim().toLowerCase();
+
     if (!q) return [];
 
     const recipeMatches = recipes
       .filter((recipe) =>
-        [recipe.name, recipe.code, recipe.cuisine, recipe.status]
+        [
+          recipe.name,
+          recipe.code,
+          recipe.cuisine,
+          recipe.status,
+        ]
           .join(' ')
           .toLowerCase()
           .includes(q),
       )
       .slice(0, 5);
 
-    const materialMatches = rawMaterials
-      .filter((item) =>
-        [item.name, item.code, item.supplier, item.brand]
-          .join(' ')
-          .toLowerCase()
-          .includes(q),
-      )
-      .slice(0, 5);
+    const materialMatches =
+      rawMaterials
+        .filter((item) =>
+          [
+            item.name,
+            item.code,
+            item.supplier,
+            item.brand,
+          ]
+            .join(' ')
+            .toLowerCase()
+            .includes(q),
+        )
+        .slice(0, 5);
 
     return [
-      ...recipeMatches.map((item) => ({
-        type: 'Recipe',
-        title: item.name,
-        meta: item.cuisine,
-      })),
-      ...materialMatches.map((item) => ({
-        type: 'Raw Material',
-        title: item.name,
-        meta: item.supplier,
-      })),
+      ...recipeMatches.map(
+        (item) => ({
+          type: 'Recipe',
+          title: item.name,
+          meta: item.cuisine,
+        }),
+      ),
+
+      ...materialMatches.map(
+        (item) => ({
+          type: 'Raw Material',
+          title: item.name,
+          meta: item.supplier,
+        }),
+      ),
     ];
-  }, [search, recipes, rawMaterials]);
+  }, [
+    search,
+    recipes,
+    rawMaterials,
+  ]);
 
   const moduleLinks: {
     label: string;
     href: string;
     text: string;
-    motion: 'gear' | 'chef' | 'money' | 'dashboard';
+    motion:
+      | 'gear'
+      | 'chef'
+      | 'money'
+      | 'dashboard';
     icon: string;
   }[] = [
     {
@@ -294,18 +597,35 @@ export default function RecipeDashboardPage() {
     },
   ];
 
-  function getPointerPosition(event: MouseEvent<HTMLElement>) {
-    const rect = event.currentTarget.getBoundingClientRect();
+  function getPointerPosition(
+    event: MouseEvent<HTMLElement>,
+  ) {
+    const rect =
+      event.currentTarget.getBoundingClientRect();
 
     return {
-      x: event.clientX || rect.left + rect.width / 2,
-      y: event.clientY || rect.top + rect.height / 2,
+      x:
+        event.clientX ||
+        rect.left +
+          rect.width / 2,
+      y:
+        event.clientY ||
+        rect.top +
+          rect.height / 2,
     };
   }
 
-  function getToastMessage(variant: ActionToastVariant) {
-    if (variant === 'navigation') return 'Opening linked recipe module...';
-    if (variant === 'module') return 'Opening management panel...';
+  function getToastMessage(
+    variant: ActionToastVariant,
+  ) {
+    if (variant === 'navigation') {
+      return 'Opening linked recipe module...';
+    }
+
+    if (variant === 'module') {
+      return 'Opening management panel...';
+    }
+
     return 'Staying inside the unlocked dashboard.';
   }
 
@@ -314,27 +634,56 @@ export default function RecipeDashboardPage() {
     label: string,
     variant: ActionToastVariant = 'module',
   ) {
-    const { x, y } = getPointerPosition(event);
+    const { x, y } =
+      getPointerPosition(event);
+
     const id = Date.now();
 
-    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
-    if (burstTimerRef.current) window.clearTimeout(burstTimerRef.current);
+    if (toastTimerRef.current) {
+      window.clearTimeout(
+        toastTimerRef.current,
+      );
+    }
 
-    setClickBurst({ id, x, y });
+    if (burstTimerRef.current) {
+      window.clearTimeout(
+        burstTimerRef.current,
+      );
+    }
+
+    setClickBurst({
+      id,
+      x,
+      y,
+    });
+
     setActionToast({
       id,
       label,
       variant,
-      message: getToastMessage(variant),
+      message:
+        getToastMessage(variant),
     });
 
-    burstTimerRef.current = window.setTimeout(() => {
-      setClickBurst((current) => (current?.id === id ? null : current));
-    }, 980);
+    burstTimerRef.current =
+      window.setTimeout(() => {
+        setClickBurst(
+          (current) =>
+            current?.id === id
+              ? null
+              : current,
+        );
+      }, 980);
 
-    toastTimerRef.current = window.setTimeout(() => {
-      setActionToast((current) => (current?.id === id ? null : current));
-    }, 1550);
+    toastTimerRef.current =
+      window.setTimeout(() => {
+        setActionToast(
+          (current) =>
+            current?.id === id
+              ? null
+              : current,
+        );
+      }, 1550);
   }
 
   function runAnimatedNavigation(
@@ -344,13 +693,23 @@ export default function RecipeDashboardPage() {
     variant: ActionToastVariant = 'navigation',
   ) {
     event.preventDefault();
-    triggerClickFeedback(event, label, variant);
 
-    if (actionTimerRef.current) window.clearTimeout(actionTimerRef.current);
+    triggerClickFeedback(
+      event,
+      label,
+      variant,
+    );
 
-    actionTimerRef.current = window.setTimeout(() => {
-      router.push(href);
-    }, 520);
+    if (actionTimerRef.current) {
+      window.clearTimeout(
+        actionTimerRef.current,
+      );
+    }
+
+    actionTimerRef.current =
+      window.setTimeout(() => {
+        router.push(href);
+      }, 520);
   }
 
   function renderActionFeedback() {
@@ -368,12 +727,20 @@ export default function RecipeDashboardPage() {
             }
             aria-hidden="true"
           >
-            {Array.from({ length: 20 }).map((_, index) => (
-              <span
-                key={`${clickBurst.id}-${index}`}
-                style={{ '--i': index } as CSSProperties}
-              />
-            ))}
+            {Array.from({
+              length: 20,
+            }).map(
+              (_, index) => (
+                <span
+                  key={`${clickBurst.id}-${index}`}
+                  style={
+                    {
+                      '--i': index,
+                    } as CSSProperties
+                  }
+                />
+              ),
+            )}
           </div>
         )}
 
@@ -383,26 +750,48 @@ export default function RecipeDashboardPage() {
             className={`dash-action-toast dash-action-toast--${actionToast.variant}`}
             role="status"
           >
-            <div className="dash-action-toast__fireworks" aria-hidden="true">
-              {Array.from({ length: 18 }).map((_, index) => (
-                <span
-                  key={`${actionToast.id}-toast-${index}`}
-                  style={{ '--i': index } as CSSProperties}
-                />
-              ))}
+            <div
+              className="dash-action-toast__fireworks"
+              aria-hidden="true"
+            >
+              {Array.from({
+                length: 18,
+              }).map(
+                (_, index) => (
+                  <span
+                    key={`${actionToast.id}-toast-${index}`}
+                    style={
+                      {
+                        '--i':
+                          index,
+                      } as CSSProperties
+                    }
+                  />
+                ),
+              )}
             </div>
 
-            <div className="dash-action-toast__icon" aria-hidden="true">
-              {actionToast.variant === 'dashboard'
+            <div
+              className="dash-action-toast__icon"
+              aria-hidden="true"
+            >
+              {actionToast.variant ===
+              'dashboard'
                 ? '⌂'
-                : actionToast.variant === 'navigation'
+                : actionToast.variant ===
+                    'navigation'
                   ? '→'
                   : '✦'}
             </div>
 
             <div className="dash-action-toast__copy">
-              <strong>{actionToast.label}</strong>
-              <p>{actionToast.message}</p>
+              <strong>
+                {actionToast.label}
+              </strong>
+
+              <p>
+                {actionToast.message}
+              </p>
             </div>
           </div>
         )}
@@ -410,12 +799,26 @@ export default function RecipeDashboardPage() {
     );
   }
 
+  if (
+    !authReady ||
+    !userId ||
+    !materialsLoaded ||
+    !recipesLoaded ||
+    !costingLoaded
+  ) {
+    return null;
+  }
+
   return (
     <main className="dashboard-page">
       <section className="dashboard-hero">
         <div>
-          <p className="dash-eyebrow">Recipe System</p>
+          <p className="dash-eyebrow">
+            Recipe System
+          </p>
+
           <h1>Dashboard</h1>
+
           <p>
             Commercial recipe control center for raw materials, recipe cards,
             costing, and reports.
@@ -435,11 +838,21 @@ export default function RecipeDashboardPage() {
               )
             }
           >
-            <span className="dash-ui-button__icon" aria-hidden="true">
+            <span
+              className="dash-ui-button__icon"
+              aria-hidden="true"
+            >
               ⌂
             </span>
-            <span className="dash-ui-button__text">Dashboard</span>
-            <span className="dash-ui-button__arrow" aria-hidden="true">
+
+            <span className="dash-ui-button__text">
+              Dashboard
+            </span>
+
+            <span
+              className="dash-ui-button__arrow"
+              aria-hidden="true"
+            >
               ←
             </span>
           </Link>
@@ -456,11 +869,21 @@ export default function RecipeDashboardPage() {
               )
             }
           >
-            <span className="dash-ui-button__icon" aria-hidden="true">
+            <span
+              className="dash-ui-button__icon"
+              aria-hidden="true"
+            >
               ⚙
             </span>
-            <span className="dash-ui-button__text">Add Raw Material</span>
-            <span className="dash-ui-button__arrow" aria-hidden="true">
+
+            <span className="dash-ui-button__text">
+              Add Raw Material
+            </span>
+
+            <span
+              className="dash-ui-button__arrow"
+              aria-hidden="true"
+            >
               →
             </span>
           </Link>
@@ -477,11 +900,21 @@ export default function RecipeDashboardPage() {
               )
             }
           >
-            <span className="dash-ui-button__icon" aria-hidden="true">
+            <span
+              className="dash-ui-button__icon"
+              aria-hidden="true"
+            >
               👨‍🍳
             </span>
-            <span className="dash-ui-button__text">Add Recipe</span>
-            <span className="dash-ui-button__arrow" aria-hidden="true">
+
+            <span className="dash-ui-button__text">
+              Add Recipe
+            </span>
+
+            <span
+              className="dash-ui-button__arrow"
+              aria-hidden="true"
+            >
               →
             </span>
           </Link>
@@ -491,187 +924,398 @@ export default function RecipeDashboardPage() {
       <section className="dash-search-panel">
         <input
           value={search}
-          onChange={(e) => setSearch(e.target.value)}
+          onChange={(e) =>
+            setSearch(e.target.value)
+          }
           placeholder="Search recipes, products, suppliers..."
         />
 
-        {filteredResults.length > 0 && (
+        {filteredResults.length >
+          0 && (
           <div className="dash-search-results">
-            {filteredResults.map((item, index) => (
-              <article key={`${item.type}-${item.title}-${index}`}>
-                <span>{item.type}</span>
-                <strong>{item.title}</strong>
-                <p>{item.meta || '—'}</p>
-              </article>
-            ))}
+            {filteredResults.map(
+              (item, index) => (
+                <article
+                  key={`${item.type}-${item.title}-${index}`}
+                >
+                  <span>
+                    {item.type}
+                  </span>
+
+                  <strong>
+                    {item.title}
+                  </strong>
+
+                  <p>
+                    {item.meta ||
+                      '—'}
+                  </p>
+                </article>
+              ),
+            )}
           </div>
         )}
       </section>
 
       <section className="dash-kpis">
         <article>
-          <span>Raw Materials</span>
-          <strong>{rawMaterials.length}</strong>
-          <p>{activeRawMaterials.length} active</p>
+          <span>
+            Raw Materials
+          </span>
+
+          <strong>
+            {rawMaterials.length}
+          </strong>
+
+          <p>
+            {
+              activeRawMaterials.length
+            }{' '}
+            active
+          </p>
         </article>
 
         <article>
-          <span>Total Recipes</span>
-          <strong>{recipes.length}</strong>
-          <p>{activeRecipes.length} active</p>
+          <span>
+            Total Recipes
+          </span>
+
+          <strong>
+            {recipes.length}
+          </strong>
+
+          <p>
+            {activeRecipes.length}{' '}
+            active
+          </p>
         </article>
 
         <article>
-          <span>Total Raw Value</span>
-          <strong>{money(totalRawValue)}</strong>
+          <span>
+            Total Raw Value
+          </span>
+
+          <strong>
+            {money(totalRawValue)}
+          </strong>
+
           <p>purchase value</p>
         </article>
 
         <article>
-          <span>Total Recipe Value</span>
-          <strong>{money(totalRecipeValue)}</strong>
+          <span>
+            Total Recipe Value
+          </span>
+
+          <strong>
+            {money(
+              totalRecipeValue,
+            )}
+          </strong>
+
           <p>ingredient cost</p>
         </article>
 
         <article>
-          <span>Average Portion Cost</span>
-          <strong>{money(averagePortionCost)}</strong>
+          <span>
+            Average Portion Cost
+          </span>
+
+          <strong>
+            {money(
+              averagePortionCost,
+            )}
+          </strong>
+
           <p>recipe average</p>
         </article>
 
         <article>
-          <span>Average Cost %</span>
-          <strong>{percent(averageFoodCost)}</strong>
+          <span>
+            Average Cost %
+          </span>
+
+          <strong>
+            {percent(
+              averageFoodCost,
+            )}
+          </strong>
+
           <p>selling analysis</p>
         </article>
 
         <article>
-          <span>Average Margin</span>
-          <strong>{percent(averageMargin)}</strong>
+          <span>
+            Average Margin
+          </span>
+
+          <strong>
+            {percent(
+              averageMargin,
+            )}
+          </strong>
+
           <p>gross margin</p>
         </article>
 
         <article>
-          <span>Costing Records</span>
-          <strong>{costingRecords.length}</strong>
+          <span>
+            Costing Records
+          </span>
+
+          <strong>
+            {costingRecords.length}
+          </strong>
+
           <p>saved records</p>
         </article>
       </section>
 
       <section className="module-grid">
-        {moduleLinks.map((item, index) => (
-          <Link
-            key={item.href}
-            href={item.href}
-            className={`module-card module-card--${item.motion}`}
-            onClick={(event) =>
-              runAnimatedNavigation(
-                event,
-                item.href,
-                item.label,
-                item.href === '/myrecipebook/dashboard'
-                  ? 'dashboard'
-                  : 'module',
-              )
-            }
-          >
-            <span
-              className={`module-live-icon module-live-icon--${item.motion}`}
-              aria-hidden="true"
+        {moduleLinks.map(
+          (item, index) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={`module-card module-card--${item.motion}`}
+              onClick={(event) =>
+                runAnimatedNavigation(
+                  event,
+                  item.href,
+                  item.label,
+                  item.href ===
+                    '/myrecipebook/dashboard'
+                    ? 'dashboard'
+                    : 'module',
+                )
+              }
             >
-              {item.icon}
-            </span>
+              <span
+                className={`module-live-icon module-live-icon--${item.motion}`}
+                aria-hidden="true"
+              >
+                {item.icon}
+              </span>
 
-            <span className="module-card__index">
-              {String(index + 1).padStart(2, '0')}
-            </span>
-            <h2>{item.label}</h2>
-            <p>{item.text}</p>
+              <span className="module-card__index">
+                {String(
+                  index + 1,
+                ).padStart(
+                  2,
+                  '0',
+                )}
+              </span>
 
-            <span className="module-motion-footer" aria-hidden="true">
-              <span>Open</span>
-              <strong>→</strong>
-            </span>
-          </Link>
-        ))}
+              <h2>
+                {item.label}
+              </h2>
+
+              <p>
+                {item.text}
+              </p>
+
+              <span
+                className="module-motion-footer"
+                aria-hidden="true"
+              >
+                <span>
+                  Open
+                </span>
+
+                <strong>
+                  →
+                </strong>
+              </span>
+            </Link>
+          ),
+        )}
       </section>
 
       <section className="dash-board-grid">
         <article className="dash-panel">
           <div className="dash-panel-head">
-            <p className="dash-eyebrow">Cost Risk</p>
-            <h2>Low Margin Recipes</h2>
+            <p className="dash-eyebrow">
+              Cost Risk
+            </p>
+
+            <h2>
+              Low Margin Recipes
+            </h2>
           </div>
 
           <div className="dash-list">
-            {lowMarginRecipes.map((item) => (
-              <div key={item.recipe.id}>
-                <strong>{item.recipe.name}</strong>
-                <span>{percent(item.margin)}</span>
-              </div>
-            ))}
+            {lowMarginRecipes.map(
+              (item) => (
+                <div
+                  key={
+                    item.recipe.id
+                  }
+                >
+                  <strong>
+                    {
+                      item.recipe
+                        .name
+                    }
+                  </strong>
 
-            {lowMarginRecipes.length === 0 && (
-              <p className="dash-empty">No low margin recipes found.</p>
+                  <span>
+                    {percent(
+                      item.margin,
+                    )}
+                  </span>
+                </div>
+              ),
+            )}
+
+            {lowMarginRecipes.length ===
+              0 && (
+              <p className="dash-empty">
+                No low margin recipes found.
+              </p>
             )}
           </div>
         </article>
 
         <article className="dash-panel">
           <div className="dash-panel-head">
-            <p className="dash-eyebrow">Recipe Cost</p>
-            <h2>Most Expensive</h2>
+            <p className="dash-eyebrow">
+              Recipe Cost
+            </p>
+
+            <h2>
+              Most Expensive
+            </h2>
           </div>
 
           <div className="dash-list">
-            {mostExpensiveRecipes.map((recipe) => (
-              <div key={recipe.id}>
-                <strong>{recipe.name}</strong>
-                <span>{money(recipeTotalCost(recipe))}</span>
-              </div>
-            ))}
+            {mostExpensiveRecipes.map(
+              (recipe) => (
+                <div
+                  key={recipe.id}
+                >
+                  <strong>
+                    {recipe.name}
+                  </strong>
 
-            {mostExpensiveRecipes.length === 0 && (
-              <p className="dash-empty">No recipes available.</p>
+                  <span>
+                    {money(
+                      recipeTotalCost(
+                        recipe,
+                      ),
+                    )}
+                  </span>
+                </div>
+              ),
+            )}
+
+            {mostExpensiveRecipes.length ===
+              0 && (
+              <p className="dash-empty">
+                No recipes available.
+              </p>
             )}
           </div>
         </article>
 
         <article className="dash-panel dash-panel--wide">
           <div className="dash-panel-head">
-            <p className="dash-eyebrow">Recent</p>
-            <h2>Recent Recipes</h2>
+            <p className="dash-eyebrow">
+              Recent
+            </p>
+
+            <h2>
+              Recent Recipes
+            </h2>
           </div>
 
           <div className="dash-table-wrap">
             <table>
               <thead>
                 <tr>
-                  <th>Recipe</th>
-                  <th>Status</th>
-                  <th>Ingredients</th>
-                  <th>Total Cost</th>
-                  <th>Cost / Portion</th>
+                  <th>
+                    Recipe
+                  </th>
+
+                  <th>
+                    Status
+                  </th>
+
+                  <th>
+                    Ingredients
+                  </th>
+
+                  <th>
+                    Total Cost
+                  </th>
+
+                  <th>
+                    Cost / Portion
+                  </th>
                 </tr>
               </thead>
 
               <tbody>
-                {recentRecipes.map((recipe) => (
-                  <tr key={recipe.id}>
-                    <td>
-                      <strong>{recipe.name}</strong>
-                      <span>{recipe.code}</span>
-                    </td>
-                    <td>{recipe.status}</td>
-                    <td>{recipe.ingredients.length}</td>
-                    <td>{money(recipeTotalCost(recipe))}</td>
-                    <td>{money(recipePortionCost(recipe))}</td>
-                  </tr>
-                ))}
+                {recentRecipes.map(
+                  (recipe) => (
+                    <tr
+                      key={
+                        recipe.id
+                      }
+                    >
+                      <td>
+                        <strong>
+                          {
+                            recipe.name
+                          }
+                        </strong>
 
-                {recentRecipes.length === 0 && (
+                        <span>
+                          {
+                            recipe.code
+                          }
+                        </span>
+                      </td>
+
+                      <td>
+                        {
+                          recipe.status
+                        }
+                      </td>
+
+                      <td>
+                        {
+                          recipe
+                            .ingredients
+                            .length
+                        }
+                      </td>
+
+                      <td>
+                        {money(
+                          recipeTotalCost(
+                            recipe,
+                          ),
+                        )}
+                      </td>
+
+                      <td>
+                        {money(
+                          recipePortionCost(
+                            recipe,
+                          ),
+                        )}
+                      </td>
+                    </tr>
+                  ),
+                )}
+
+                {recentRecipes.length ===
+                  0 && (
                   <tr>
-                    <td colSpan={5} className="dash-empty-cell">
+                    <td
+                      colSpan={5}
+                      className="dash-empty-cell"
+                    >
                       No recent recipes found.
                     </td>
                   </tr>
