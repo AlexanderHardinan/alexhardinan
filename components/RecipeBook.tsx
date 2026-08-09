@@ -214,57 +214,6 @@ export default function RecipeBook({
     reader.readAsDataURL(file);
   }
 
-  function addCategory() {
-    const name = prompt('Category name');
-    if (!name?.trim()) return;
-
-    const id = uid();
-    const next: RecipeCategory = {
-      id,
-      name: name.trim(),
-      icon: '',
-      groups: [],
-    };
-
-    setCategories((prev) => [next, ...prev]);
-    setActiveCategoryId(id);
-    setActiveGroupId(null);
-  }
-
-  function renameCategory(categoryId: string) {
-    const current = categories.find((c) => c.id === categoryId);
-    if (!current) return;
-
-    const name = prompt('Rename category', current.name);
-    if (!name?.trim()) return;
-
-    setCategories((prev) =>
-      prev.map((c) => (c.id === categoryId ? { ...c, name: name.trim() } : c)),
-    );
-  }
-
-  function deleteCategory(categoryId: string) {
-    const current = categories.find((c) => c.id === categoryId);
-    if (!current) return;
-
-    if (!confirm(`Delete category "${current.name}"? This will remove its groups from this view.`)) return;
-
-    setCategories((prev) => prev.filter((c) => c.id !== categoryId));
-    setActiveCategoryId(null);
-    setActiveGroupId(null);
-  }
-
-  function updateCategoryIcon(categoryId: string, e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    readPng(file, (icon) => {
-      setCategories((prev) =>
-        prev.map((c) => (c.id === categoryId ? { ...c, icon } : c)),
-      );
-    });
-  }
-
   function addGroup(categoryId: string) {
     const category = categories.find((c) => c.id === categoryId);
     if (!category) return;
@@ -426,63 +375,10 @@ export default function RecipeBook({
         {subtitle && <p className="subtitle">{subtitle}</p>}
       </section>
 
-      {!activeCategory ? (
+      {!activeCategory ? null : !activeGroup ? (
         <section style={{ display: 'grid', gap: 16 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'center' }}>
-            <h2 style={{ margin: 0 }}>Recipe Categories</h2>
-            <button className="btn" onClick={addCategory}>
-              Add Category
-            </button>
-          </div>
-
-          <div className="categoryGrid">
-            {categories.map((cat) => (
-              <article key={cat.id} className="marketCard">
-                <button
-                  className="marketOpen"
-                  type="button"
-                  onClick={() => {
-                    setActiveCategoryId(cat.id);
-                    setActiveGroupId(null);
-                  }}
-                >
-                  <div className="marketIcon">
-                    {cat.icon ? <img src={cat.icon} alt="" /> : <span>📁</span>}
-                  </div>
-                  <h3>{cat.name}</h3>
-                  <p>{cat.groups.length} Groups</p>
-                </button>
-
-                <div className="marketActions">
-                  <label className="btn-ghost">
-                    PNG Icon
-                    <input
-                      type="file"
-                      accept="image/png"
-                      onChange={(e) => updateCategoryIcon(cat.id, e)}
-                      style={{ display: 'none' }}
-                    />
-                  </label>
-                  <button className="btn-ghost" onClick={() => renameCategory(cat.id)}>
-                    Rename
-                  </button>
-                  <button className="btn-ghost" onClick={() => deleteCategory(cat.id)}>
-                    Delete
-                  </button>
-                </div>
-              </article>
-            ))}
-          </div>
-        </section>
-      ) : !activeGroup ? (
-        <section style={{ display: 'grid', gap: 16 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'center' }}>
-            <div>
-              <button className="btn-ghost" onClick={() => setActiveCategoryId(null)}>
-                ← Categories
-              </button>
-              <h2 style={{ margin: '10px 0 0' }}>{activeCategory.name}</h2>
-            </div>
+            <h2 style={{ margin: 0 }}>Recipe Groups</h2>
             <button className="btn" onClick={() => addGroup(activeCategory.id)}>
               Add Group
             </button>
@@ -528,7 +424,7 @@ export default function RecipeBook({
                 ← Groups
               </button>
               <h2 style={{ margin: '10px 0 0' }}>
-                {activeCategory.name} / {activeGroup.name}
+                {activeGroup.name}
               </h2>
             </div>
           </section>
