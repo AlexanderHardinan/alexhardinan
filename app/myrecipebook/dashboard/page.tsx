@@ -9,7 +9,6 @@ type RawMaterial = {
   id: string;
   code: string;
   name: string;
-  category: string;
   brand: string;
   supplier: string;
   purchasePrice: number;
@@ -23,7 +22,6 @@ type RecipeIngredient = {
   id: string;
   rawMaterialId: string;
   name: string;
-  category: string;
   baseUom: 'gm' | 'ml' | 'pc';
   unitCost: number;
   qtyUsed: number;
@@ -34,7 +32,6 @@ type Recipe = {
   id: string;
   code: string;
   name: string;
-  courseCategory: string;
   cuisine: string;
   portionYield: number;
   createdBy: string;
@@ -230,7 +227,7 @@ export default function RecipeDashboardPage() {
 
     const recipeMatches = recipes
       .filter((recipe) =>
-        [recipe.name, recipe.code, recipe.courseCategory, recipe.cuisine, recipe.status]
+        [recipe.name, recipe.code, recipe.cuisine, recipe.status]
           .join(' ')
           .toLowerCase()
           .includes(q),
@@ -239,7 +236,7 @@ export default function RecipeDashboardPage() {
 
     const materialMatches = rawMaterials
       .filter((item) =>
-        [item.name, item.code, item.category, item.supplier, item.brand]
+        [item.name, item.code, item.supplier, item.brand]
           .join(' ')
           .toLowerCase()
           .includes(q),
@@ -247,8 +244,16 @@ export default function RecipeDashboardPage() {
       .slice(0, 5);
 
     return [
-      ...recipeMatches.map((item) => ({ type: 'Recipe', title: item.name, meta: item.courseCategory })),
-      ...materialMatches.map((item) => ({ type: 'Raw Material', title: item.name, meta: item.category })),
+      ...recipeMatches.map((item) => ({
+        type: 'Recipe',
+        title: item.name,
+        meta: item.cuisine,
+      })),
+      ...materialMatches.map((item) => ({
+        type: 'Raw Material',
+        title: item.name,
+        meta: item.supplier,
+      })),
     ];
   }, [search, recipes, rawMaterials]);
 
@@ -364,7 +369,10 @@ export default function RecipeDashboardPage() {
             aria-hidden="true"
           >
             {Array.from({ length: 20 }).map((_, index) => (
-              <span key={`${clickBurst.id}-${index}`} style={{ '--i': index } as CSSProperties} />
+              <span
+                key={`${clickBurst.id}-${index}`}
+                style={{ '--i': index } as CSSProperties}
+              />
             ))}
           </div>
         )}
@@ -385,7 +393,11 @@ export default function RecipeDashboardPage() {
             </div>
 
             <div className="dash-action-toast__icon" aria-hidden="true">
-              {actionToast.variant === 'dashboard' ? '⌂' : actionToast.variant === 'navigation' ? '→' : '✦'}
+              {actionToast.variant === 'dashboard'
+                ? '⌂'
+                : actionToast.variant === 'navigation'
+                  ? '→'
+                  : '✦'}
             </div>
 
             <div className="dash-action-toast__copy">
@@ -404,7 +416,10 @@ export default function RecipeDashboardPage() {
         <div>
           <p className="dash-eyebrow">Recipe System</p>
           <h1>Dashboard</h1>
-          <p>Commercial recipe control center for raw materials, recipe cards, costing, and reports.</p>
+          <p>
+            Commercial recipe control center for raw materials, recipe cards,
+            costing, and reports.
+          </p>
         </div>
 
         <div className="dashboard-actions">
@@ -412,36 +427,63 @@ export default function RecipeDashboardPage() {
             href="/myrecipebook/dashboard"
             className="dash-link dash-ui-button dash-ui-button--dashboard"
             onClick={(event) =>
-              runAnimatedNavigation(event, '/myrecipebook/dashboard', 'Dashboard', 'dashboard')
+              runAnimatedNavigation(
+                event,
+                '/myrecipebook/dashboard',
+                'Dashboard',
+                'dashboard',
+              )
             }
           >
-            <span className="dash-ui-button__icon" aria-hidden="true">⌂</span>
+            <span className="dash-ui-button__icon" aria-hidden="true">
+              ⌂
+            </span>
             <span className="dash-ui-button__text">Dashboard</span>
-            <span className="dash-ui-button__arrow" aria-hidden="true">←</span>
+            <span className="dash-ui-button__arrow" aria-hidden="true">
+              ←
+            </span>
           </Link>
 
           <Link
             href="/myrecipebook/raw-materials"
             className="dash-primary dash-ui-button dash-ui-button--gear"
             onClick={(event) =>
-              runAnimatedNavigation(event, '/myrecipebook/raw-materials', 'Raw Materials', 'navigation')
+              runAnimatedNavigation(
+                event,
+                '/myrecipebook/raw-materials',
+                'Raw Materials',
+                'navigation',
+              )
             }
           >
-            <span className="dash-ui-button__icon" aria-hidden="true">⚙</span>
+            <span className="dash-ui-button__icon" aria-hidden="true">
+              ⚙
+            </span>
             <span className="dash-ui-button__text">Add Raw Material</span>
-            <span className="dash-ui-button__arrow" aria-hidden="true">→</span>
+            <span className="dash-ui-button__arrow" aria-hidden="true">
+              →
+            </span>
           </Link>
 
           <Link
             href="/myrecipebook/recipes"
             className="dash-primary dash-ui-button dash-ui-button--chef"
             onClick={(event) =>
-              runAnimatedNavigation(event, '/myrecipebook/recipes', 'Recipe Cards', 'navigation')
+              runAnimatedNavigation(
+                event,
+                '/myrecipebook/recipes',
+                'Recipe Cards',
+                'navigation',
+              )
             }
           >
-            <span className="dash-ui-button__icon" aria-hidden="true">👨‍🍳</span>
+            <span className="dash-ui-button__icon" aria-hidden="true">
+              👨‍🍳
+            </span>
             <span className="dash-ui-button__text">Add Recipe</span>
-            <span className="dash-ui-button__arrow" aria-hidden="true">→</span>
+            <span className="dash-ui-button__arrow" aria-hidden="true">
+              →
+            </span>
           </Link>
         </div>
       </section>
@@ -450,7 +492,7 @@ export default function RecipeDashboardPage() {
         <input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search recipes, products, suppliers, categories..."
+          placeholder="Search recipes, products, suppliers..."
         />
 
         {filteredResults.length > 0 && (
@@ -527,15 +569,22 @@ export default function RecipeDashboardPage() {
                 event,
                 item.href,
                 item.label,
-                item.href === '/myrecipebook/dashboard' ? 'dashboard' : 'module',
+                item.href === '/myrecipebook/dashboard'
+                  ? 'dashboard'
+                  : 'module',
               )
             }
           >
-            <span className={`module-live-icon module-live-icon--${item.motion}`} aria-hidden="true">
+            <span
+              className={`module-live-icon module-live-icon--${item.motion}`}
+              aria-hidden="true"
+            >
               {item.icon}
             </span>
 
-            <span className="module-card__index">{String(index + 1).padStart(2, '0')}</span>
+            <span className="module-card__index">
+              {String(index + 1).padStart(2, '0')}
+            </span>
             <h2>{item.label}</h2>
             <p>{item.text}</p>
 
@@ -562,7 +611,9 @@ export default function RecipeDashboardPage() {
               </div>
             ))}
 
-            {lowMarginRecipes.length === 0 && <p className="dash-empty">No low margin recipes found.</p>}
+            {lowMarginRecipes.length === 0 && (
+              <p className="dash-empty">No low margin recipes found.</p>
+            )}
           </div>
         </article>
 
@@ -580,7 +631,9 @@ export default function RecipeDashboardPage() {
               </div>
             ))}
 
-            {mostExpensiveRecipes.length === 0 && <p className="dash-empty">No recipes available.</p>}
+            {mostExpensiveRecipes.length === 0 && (
+              <p className="dash-empty">No recipes available.</p>
+            )}
           </div>
         </article>
 
@@ -595,13 +648,13 @@ export default function RecipeDashboardPage() {
               <thead>
                 <tr>
                   <th>Recipe</th>
-                  <th>Course</th>
                   <th>Status</th>
                   <th>Ingredients</th>
                   <th>Total Cost</th>
                   <th>Cost / Portion</th>
                 </tr>
               </thead>
+
               <tbody>
                 {recentRecipes.map((recipe) => (
                   <tr key={recipe.id}>
@@ -609,7 +662,6 @@ export default function RecipeDashboardPage() {
                       <strong>{recipe.name}</strong>
                       <span>{recipe.code}</span>
                     </td>
-                    <td>{recipe.courseCategory || '—'}</td>
                     <td>{recipe.status}</td>
                     <td>{recipe.ingredients.length}</td>
                     <td>{money(recipeTotalCost(recipe))}</td>
@@ -619,7 +671,7 @@ export default function RecipeDashboardPage() {
 
                 {recentRecipes.length === 0 && (
                   <tr>
-                    <td colSpan={6} className="dash-empty-cell">
+                    <td colSpan={5} className="dash-empty-cell">
                       No recent recipes found.
                     </td>
                   </tr>
@@ -660,8 +712,16 @@ export default function RecipeDashboardPage() {
           padding: clamp(28px, 5vw, 56px);
           border-radius: 34px;
           background:
-            radial-gradient(circle at 14% 12%, rgba(240, 185, 74, 0.18), transparent 34%),
-            radial-gradient(circle at 84% 24%, rgba(255, 200, 90, 0.14), transparent 30%),
+            radial-gradient(
+              circle at 14% 12%,
+              rgba(240, 185, 74, 0.18),
+              transparent 34%
+            ),
+            radial-gradient(
+              circle at 84% 24%,
+              rgba(255, 200, 90, 0.14),
+              transparent 30%
+            ),
             rgba(255, 255, 255, 0.78);
         }
 
@@ -766,8 +826,16 @@ export default function RecipeDashboardPage() {
           z-index: 0;
           opacity: 0;
           background:
-            radial-gradient(circle at 18% 10%, rgba(240, 185, 74, 0.22), transparent 30%),
-            radial-gradient(circle at 88% 14%, rgba(255, 255, 255, 0.42), transparent 32%);
+            radial-gradient(
+              circle at 18% 10%,
+              rgba(240, 185, 74, 0.22),
+              transparent 30%
+            ),
+            radial-gradient(
+              circle at 88% 14%,
+              rgba(255, 255, 255, 0.42),
+              transparent 32%
+            );
           transition: opacity 220ms ease;
           pointer-events: none;
         }
@@ -813,8 +881,16 @@ export default function RecipeDashboardPage() {
           flex: 0 0 42px;
           border-radius: 999px;
           background:
-            radial-gradient(circle at 30% 20%, rgba(255, 255, 255, 0.92), transparent 44%),
-            linear-gradient(135deg, rgba(240, 185, 74, 0.95), rgba(214, 161, 58, 0.88));
+            radial-gradient(
+              circle at 30% 20%,
+              rgba(255, 255, 255, 0.92),
+              transparent 44%
+            ),
+            linear-gradient(
+              135deg,
+              rgba(240, 185, 74, 0.95),
+              rgba(214, 161, 58, 0.88)
+            );
           border: 1px solid rgba(155, 106, 32, 0.24);
           box-shadow:
             0 12px 26px rgba(155, 106, 32, 0.26),
@@ -1002,8 +1078,16 @@ export default function RecipeDashboardPage() {
           place-items: center;
           border-radius: 26px;
           background:
-            radial-gradient(circle at 30% 20%, rgba(255, 255, 255, 0.92), transparent 45%),
-            linear-gradient(135deg, rgba(240, 185, 74, 0.96), rgba(214, 161, 58, 0.88));
+            radial-gradient(
+              circle at 30% 20%,
+              rgba(255, 255, 255, 0.92),
+              transparent 45%
+            ),
+            linear-gradient(
+              135deg,
+              rgba(240, 185, 74, 0.96),
+              rgba(214, 161, 58, 0.88)
+            );
           border: 1px solid rgba(155, 106, 32, 0.26);
           box-shadow:
             0 18px 38px rgba(155, 106, 32, 0.25),
@@ -1252,13 +1336,18 @@ export default function RecipeDashboardPage() {
           border: 1px solid rgba(214, 161, 58, 0.32);
           color: #171d1f;
           background:
-            radial-gradient(circle at 16% 0%, rgba(240, 185, 74, 0.26), transparent 42%),
+            radial-gradient(
+              circle at 16% 0%,
+              rgba(240, 185, 74, 0.26),
+              transparent 42%
+            ),
             rgba(255, 255, 255, 0.94);
           box-shadow:
             0 28px 90px rgba(11, 15, 16, 0.22),
             0 0 0 8px rgba(214, 161, 58, 0.08);
           backdrop-filter: blur(18px);
-          animation: dashToastGrandEntrance 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+          animation: dashToastGrandEntrance 420ms
+            cubic-bezier(0.22, 1, 0.36, 1) both;
         }
 
         .dash-action-toast__icon {
@@ -1342,6 +1431,7 @@ export default function RecipeDashboardPage() {
           from {
             transform: translateX(0) rotate(12deg);
           }
+
           to {
             transform: translateX(440%) rotate(12deg);
           }
@@ -1358,6 +1448,7 @@ export default function RecipeDashboardPage() {
           100% {
             transform: translateY(-8px) rotate(-6deg) scale(1.12);
           }
+
           50% {
             transform: translateY(-12px) rotate(4deg) scale(1.16);
           }
@@ -1368,6 +1459,7 @@ export default function RecipeDashboardPage() {
           100% {
             transform: translateY(-8px) scale(1.12);
           }
+
           50% {
             transform: translateY(-12px) scale(1.2);
             box-shadow:
@@ -1381,6 +1473,7 @@ export default function RecipeDashboardPage() {
           100% {
             transform: translateY(-8px) scale(1.12);
           }
+
           50% {
             transform: translateY(-12px) scale(1.18);
           }
@@ -1391,6 +1484,7 @@ export default function RecipeDashboardPage() {
             opacity: 0;
             transform: translateY(24px) scale(0.92);
           }
+
           to {
             opacity: 1;
             transform: translateY(0) scale(1);
@@ -1401,9 +1495,11 @@ export default function RecipeDashboardPage() {
           0% {
             transform: scale(0.72) rotate(-12deg);
           }
+
           55% {
             transform: scale(1.18) rotate(8deg);
           }
+
           100% {
             transform: scale(1) rotate(0deg);
           }
@@ -1414,6 +1510,7 @@ export default function RecipeDashboardPage() {
             opacity: 1;
             transform: rotate(var(--angle)) translateX(0) scale(1);
           }
+
           100% {
             opacity: 0;
             transform: rotate(var(--angle)) translateX(118px) scale(0.15);
@@ -1425,9 +1522,11 @@ export default function RecipeDashboardPage() {
             opacity: 1;
             transform: rotate(var(--angle)) translateX(0) scale(1);
           }
+
           62% {
             opacity: 1;
           }
+
           100% {
             opacity: 0;
             transform: rotate(var(--angle)) translateX(96px) scale(0.12);
