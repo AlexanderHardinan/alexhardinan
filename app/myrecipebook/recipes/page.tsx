@@ -1292,6 +1292,7 @@ export default function RecipesPage() {
                   <td>{item.category}</td>
                   <td>
                     <input
+                      className="recipes-ingredient-number-input"
                       type="number"
                       min={0}
                       step="any"
@@ -1301,6 +1302,7 @@ export default function RecipesPage() {
                   </td>
                   <td>
                     <input
+                      className="recipes-ingredient-number-input"
                       type="number"
                       min={0}
                       step="any"
@@ -1874,6 +1876,17 @@ export default function RecipesPage() {
 
         textarea {
           resize: vertical;
+        }
+
+        .recipes-ingredient-number-input {
+          appearance: textfield;
+          -moz-appearance: textfield;
+        }
+
+        .recipes-ingredient-number-input::-webkit-outer-spin-button,
+        .recipes-ingredient-number-input::-webkit-inner-spin-button {
+          margin: 0;
+          -webkit-appearance: none;
         }
 
         input:focus,
