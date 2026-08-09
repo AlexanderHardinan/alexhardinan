@@ -8,8 +8,6 @@ import { onAuthStateChanged } from "firebase/auth";
 
 import { auth } from "../../../lib/firebase";
 import {
-  getLegacyMigrationOwner,
-  migrateLegacyRecipeBookData,
   saveCostingRecord,
   subscribeCostingRecords,
   subscribeRawMaterials,
@@ -305,18 +303,6 @@ export default function RecipeCostingPage() {
 
         void (async () => {
           try {
-            const legacyOwner =
-              getLegacyMigrationOwner();
-
-            if (
-              !legacyOwner ||
-              legacyOwner === authenticatedUid
-            ) {
-              await migrateLegacyRecipeBookData(
-                authenticatedUid,
-              );
-            }
-
             if (
               !active ||
               auth.currentUser?.uid !==
