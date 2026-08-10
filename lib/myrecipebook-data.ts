@@ -110,9 +110,28 @@ export function subscribeRecipes<T>(
     error: Error,
   ) => void,
 ): Unsubscribe {
+  const cleanUid = ensureUid(uid);
+
   return onSnapshot(
-    recipesCollection(uid),
+    recipesCollection(cleanUid),
+    {
+      includeMetadataChanges: true,
+    },
     (snapshot) => {
+      /*
+       * Do not publish an old local Firestore cache as the
+       * authoritative Recipe Database.
+       *
+       * Dashboard, Recipes, and Recipe Costing must all receive
+       * the actual server-backed recipe collection first.
+       *
+       * Once connected, Firestore continues pushing changes
+       * here in realtime.
+       */
+      if (snapshot.metadata.fromCache) {
+        return;
+      }
+
       onData(
         documentArrayFromSnapshot<T>(
           snapshot,
