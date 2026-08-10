@@ -102,7 +102,7 @@ type ClickBurst = {
 };
 
 function money(value: number) {
-  return `₱${value.toLocaleString("en-PH", {
+  return `MKD ${value.toLocaleString("en-PH", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })}`;
