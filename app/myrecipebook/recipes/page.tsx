@@ -95,6 +95,17 @@ type ClickBurst = {
   y: number;
 };
 
+type ProtectedRecipeAction =
+  | 'edit'
+  | 'duplicate'
+  | 'delete';
+
+type ProtectedActionRequest = {
+  action: ProtectedRecipeAction;
+  recipeId: string;
+  recipeName: string;
+};
+
 const RECIPE_PAGE_SIZE = 5;
 
 function uid() {
@@ -306,11 +317,27 @@ export default function RecipesPage() {
   const [clickBurst, setClickBurst] =
     useState<ClickBurst | null>(null);
 
+  const [viewingRecipe, setViewingRecipe] =
+    useState<Recipe | null>(null);
+
+  const [protectedAction, setProtectedAction] =
+    useState<ProtectedActionRequest | null>(null);
+
+  const [actionPassword, setActionPassword] =
+    useState('');
+
+  const [actionPasswordError, setActionPasswordError] =
+    useState(false);
+
+  const [protectedActionBusy, setProtectedActionBusy] =
+    useState(false);
+
   const toastTimerRef = useRef<number | null>(null);
   const burstTimerRef = useRef<number | null>(null);
   const actionTimerRef = useRef<number | null>(null);
 
   const router = useRouter();
+  const correctPassword = 'TH9999';
 
   useEffect(() => {
     let unsubscribeMaterials: (() => void) | null = null;
@@ -341,6 +368,11 @@ export default function RecipesPage() {
       setRecipePage(1);
       setMaterialSearch('');
       setImageStatus('');
+      setViewingRecipe(null);
+      setProtectedAction(null);
+      setActionPassword('');
+      setActionPasswordError(false);
+      setProtectedActionBusy(false);
 
       if (!user) {
         router.replace('/myrecipebook');
@@ -1093,6 +1125,102 @@ export default function RecipesPage() {
     }
   }
 
+  function viewRecipe(
+    recipe: Recipe,
+  ) {
+    setViewingRecipe(
+      syncRecipeCosts(
+        recipe,
+        rawMaterials,
+      ),
+    );
+  }
+
+  function closeRecipeView() {
+    setViewingRecipe(null);
+  }
+
+  function requestProtectedAction(
+    action: ProtectedRecipeAction,
+    recipe: Recipe,
+  ) {
+    setProtectedAction({
+      action,
+      recipeId: recipe.id,
+      recipeName: recipe.name,
+    });
+    setActionPassword('');
+    setActionPasswordError(false);
+    setProtectedActionBusy(false);
+  }
+
+  function closeProtectedAction() {
+    if (protectedActionBusy) return;
+
+    setProtectedAction(null);
+    setActionPassword('');
+    setActionPasswordError(false);
+  }
+
+  async function confirmProtectedAction() {
+    if (
+      !protectedAction ||
+      protectedActionBusy
+    ) {
+      return;
+    }
+
+    if (
+      actionPassword.trim() !==
+      correctPassword
+    ) {
+      setActionPasswordError(true);
+      setActionPassword('');
+      return;
+    }
+
+    const recipe =
+      liveRecipes.find(
+        (item) =>
+          item.id ===
+          protectedAction.recipeId,
+      ) ?? null;
+
+    if (!recipe) {
+      alert(
+        'This recipe is no longer available. The protected action was cancelled.',
+      );
+      closeProtectedAction();
+      return;
+    }
+
+    const requestedAction =
+      protectedAction.action;
+
+    if (requestedAction === 'edit') {
+      setProtectedAction(null);
+      setActionPassword('');
+      setActionPasswordError(false);
+      editRecipe(recipe);
+      return;
+    }
+
+    setProtectedActionBusy(true);
+
+    try {
+      if (requestedAction === 'duplicate') {
+        await duplicateRecipe(recipe);
+      } else {
+        await deleteRecipe(recipe.id);
+      }
+    } finally {
+      setProtectedActionBusy(false);
+      setProtectedAction(null);
+      setActionPassword('');
+      setActionPasswordError(false);
+    }
+  }
+
   function editRecipe(
     recipe: Recipe,
   ) {
@@ -1732,6 +1860,401 @@ export default function RecipesPage() {
     printWindow.document.open();
     printWindow.document.write(html);
     printWindow.document.close();
+  }
+
+  function renderRecipeView() {
+    if (!viewingRecipe) return null;
+
+    const recipe =
+      liveRecipes.find(
+        (item) => item.id === viewingRecipe.id,
+      ) ?? viewingRecipe;
+
+    return (
+      <div
+        className="recipes-modal-backdrop"
+        role="presentation"
+        onMouseDown={(event) => {
+          if (event.target === event.currentTarget) {
+            closeRecipeView();
+          }
+        }}
+      >
+        <section
+          className="recipes-view-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="recipe-view-title"
+        >
+          <div className="recipes-modal-head">
+            <div>
+              <p className="recipes-eyebrow">
+                Read-Only Recipe View
+              </p>
+
+              <h2 id="recipe-view-title">
+                {recipe.name || 'Recipe'}
+              </h2>
+
+              <p className="recipes-modal-subtitle">
+                {recipe.code} · {recipe.status}
+              </p>
+            </div>
+
+            <button
+              type="button"
+              className="recipes-modal-close recipes-ui-control"
+              onClick={closeRecipeView}
+              aria-label="Close recipe view"
+            >
+              Close
+            </button>
+          </div>
+
+          {recipe.imageDataUrl ? (
+            <div className="recipes-view-image">
+              <img
+                src={recipe.imageDataUrl}
+                alt={
+                  recipe.name ||
+                  'Recipe image'
+                }
+              />
+            </div>
+          ) : null}
+
+          <div className="recipes-view-grid">
+            <div>
+              <span>Course Category</span>
+              <strong>
+                {recipe.courseCategory || '—'}
+              </strong>
+            </div>
+
+            <div>
+              <span>Cuisine</span>
+              <strong>
+                {recipe.cuisine || '—'}
+              </strong>
+            </div>
+
+            <div>
+              <span>Prep Time</span>
+              <strong>
+                {recipe.prepTime || '—'}
+              </strong>
+            </div>
+
+            <div>
+              <span>Cook Time</span>
+              <strong>
+                {recipe.cookTime || '—'}
+              </strong>
+            </div>
+
+            <div>
+              <span>Batch Yield</span>
+              <strong>
+                {recipe.batchYield || '—'}
+              </strong>
+            </div>
+
+            <div>
+              <span>Portion Yield</span>
+              <strong>
+                {recipe.portionYield || 0}
+              </strong>
+            </div>
+
+            <div>
+              <span>Serving Size</span>
+              <strong>
+                {recipe.servingSize || '—'}
+              </strong>
+            </div>
+
+            <div>
+              <span>Shelf Life</span>
+              <strong>
+                {recipe.shelfLife || '—'}
+              </strong>
+            </div>
+
+            <div>
+              <span>Calories</span>
+              <strong>
+                {recipe.calories || '—'}
+              </strong>
+            </div>
+
+            <div>
+              <span>Allergens</span>
+              <strong>
+                {recipe.allergens || '—'}
+              </strong>
+            </div>
+
+            <div>
+              <span>Plate / Glass</span>
+              <strong>
+                {recipe.plateGlass || '—'}
+              </strong>
+            </div>
+
+            <div>
+              <span>Level</span>
+              <strong>
+                {recipe.level || '—'}
+              </strong>
+            </div>
+
+            <div>
+              <span>Created Date</span>
+              <strong>
+                {recipe.createdDate || '—'}
+              </strong>
+            </div>
+
+            <div>
+              <span>Created By</span>
+              <strong>
+                {recipe.createdBy || 'Chef Alex'}
+              </strong>
+            </div>
+          </div>
+
+          <div className="recipes-view-section">
+            <h3>Chef Note</h3>
+            <p>{recipe.chefNote || '—'}</p>
+          </div>
+
+          <div className="recipes-view-section">
+            <h3>Equipment Needed</h3>
+            <p>
+              {recipe.equipmentNeeded || '—'}
+            </p>
+          </div>
+
+          <div className="recipes-view-section">
+            <h3>Ingredients</h3>
+
+            <div className="recipes-view-table-wrap">
+              <table className="recipes-view-table">
+                <thead>
+                  <tr>
+                    <th>Ingredient</th>
+                    <th>Category</th>
+                    <th>Qty Used</th>
+                    <th>Waste %</th>
+                    <th>Total Qty</th>
+                  </tr>
+                </thead>
+
+                <tbody>
+                  {recipe.ingredients.map(
+                    (ingredient) => (
+                      <tr key={ingredient.id}>
+                        <td>
+                          <strong>
+                            {ingredient.name}
+                          </strong>
+                          <span>
+                            {ingredient.code}
+                          </span>
+                        </td>
+                        <td>
+                          {ingredient.category ||
+                            '—'}
+                        </td>
+                        <td>
+                          {ingredient.qtyUsed}{' '}
+                          {ingredient.baseUom}
+                        </td>
+                        <td>
+                          {ingredient.wastePercent ||
+                            0}
+                          %
+                        </td>
+                        <td>
+                          {effectiveQty(
+                            ingredient.qtyUsed,
+                            ingredient.wastePercent,
+                          ).toLocaleString(
+                            'en-PH',
+                            {
+                              maximumFractionDigits: 3,
+                            },
+                          )}{' '}
+                          {ingredient.baseUom}
+                        </td>
+                      </tr>
+                    ),
+                  )}
+
+                  {recipe.ingredients.length ===
+                    0 && (
+                    <tr>
+                      <td
+                        colSpan={5}
+                        className="recipes-empty"
+                      >
+                        No ingredients added.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div className="recipes-view-section">
+            <h3>Preparation</h3>
+            <p>
+              {recipe.preparation || '—'}
+            </p>
+          </div>
+
+          <div className="recipes-view-section">
+            <h3>Cooking Procedure</h3>
+            <p>
+              {recipe.cookingProcedure || '—'}
+            </p>
+          </div>
+
+          <div className="recipes-view-section">
+            <h3>Plating</h3>
+            <p>{recipe.plating || '—'}</p>
+          </div>
+
+          <div className="recipes-view-section">
+            <h3>Service Notes</h3>
+            <p>
+              {recipe.serviceNotes || '—'}
+            </p>
+          </div>
+        </section>
+      </div>
+    );
+  }
+
+  function renderProtectedActionDialog() {
+    if (!protectedAction) return null;
+
+    const actionLabel =
+      protectedAction.action === 'edit'
+        ? 'Edit'
+        : protectedAction.action ===
+            'duplicate'
+          ? 'Duplicate'
+          : 'Delete';
+
+    return (
+      <div
+        className="recipes-modal-backdrop recipes-modal-backdrop--guard"
+        role="presentation"
+        onMouseDown={(event) => {
+          if (
+            event.target === event.currentTarget &&
+            !protectedActionBusy
+          ) {
+            closeProtectedAction();
+          }
+        }}
+      >
+        <section
+          className="recipes-guard-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="recipe-guard-title"
+        >
+          <div
+            className="recipes-guard-lock"
+            aria-hidden="true"
+          >
+            <span />
+          </div>
+
+          <p className="recipes-eyebrow">
+            Protected Recipe Action
+          </p>
+
+          <h2 id="recipe-guard-title">
+            Password Required
+          </h2>
+
+          <p className="recipes-guard-copy">
+            Enter your My Recipe Book password to{' '}
+            <strong>
+              {actionLabel.toLowerCase()}
+            </strong>{' '}
+            “{protectedAction.recipeName}”.
+          </p>
+
+          <input
+            type="password"
+            className="recipes-guard-input"
+            value={actionPassword}
+            onChange={(event) => {
+              setActionPassword(
+                event.target.value,
+              );
+
+              if (actionPasswordError) {
+                setActionPasswordError(false);
+              }
+            }}
+            onKeyDown={(event) => {
+              if (
+                event.key === 'Enter' &&
+                !protectedActionBusy
+              ) {
+                void confirmProtectedAction();
+              }
+            }}
+            placeholder="Enter Password"
+            autoFocus
+            disabled={protectedActionBusy}
+            aria-invalid={actionPasswordError}
+          />
+
+          {actionPasswordError && (
+            <p className="recipes-guard-error">
+              Incorrect password. Action cancelled
+              until the correct password is entered.
+            </p>
+          )}
+
+          <div className="recipes-guard-actions">
+            <button
+              type="button"
+              className="recipes-secondary recipes-ui-control"
+              onClick={closeProtectedAction}
+              disabled={protectedActionBusy}
+            >
+              Cancel
+            </button>
+
+            <button
+              type="button"
+              className={
+                protectedAction.action ===
+                'delete'
+                  ? 'recipes-primary recipes-ui-control recipes-ui-control--danger'
+                  : 'recipes-primary recipes-ui-control recipes-ui-control--primary'
+              }
+              onClick={() =>
+                void confirmProtectedAction()
+              }
+              disabled={protectedActionBusy}
+            >
+              {protectedActionBusy
+                ? 'Checking...'
+                : `Unlock ${actionLabel}`}
+            </button>
+          </div>
+        </section>
+      </div>
+    );
   }
 
   function renderActionFeedback() {
@@ -2774,6 +3297,27 @@ export default function RecipesPage() {
                           <div className="recipes-row-actions">
                             <button
                               type="button"
+                              className="recipes-ui-control"
+                              onClick={(
+                                event,
+                              ) =>
+                                runAnimatedAction(
+                                  event,
+                                  `View ${recipe.name}`,
+                                  'action',
+                                  () =>
+                                    viewRecipe(
+                                      recipe,
+                                    ),
+                                  220,
+                                )
+                              }
+                            >
+                              View
+                            </button>
+
+                            <button
+                              type="button"
                               className="recipes-ui-control recipes-ui-control--export"
                               onClick={(
                                 event,
@@ -2804,10 +3348,11 @@ export default function RecipesPage() {
                                   `Edit ${recipe.name}`,
                                   'action',
                                   () =>
-                                    editRecipe(
+                                    requestProtectedAction(
+                                      'edit',
                                       recipe,
                                     ),
-                                  260,
+                                  220,
                                 )
                               }
                             >
@@ -2825,10 +3370,11 @@ export default function RecipesPage() {
                                   `Duplicate ${recipe.name}`,
                                   'action',
                                   () =>
-                                    duplicateRecipe(
+                                    requestProtectedAction(
+                                      'duplicate',
                                       recipe,
                                     ),
-                                  260,
+                                  220,
                                 )
                               }
                             >
@@ -2846,10 +3392,11 @@ export default function RecipesPage() {
                                   `Delete ${recipe.name}`,
                                   'danger',
                                   () =>
-                                    deleteRecipe(
-                                      recipe.id,
+                                    requestProtectedAction(
+                                      'delete',
+                                      recipe,
                                     ),
-                                  260,
+                                  220,
                                 )
                               }
                             >
@@ -2947,6 +3494,8 @@ export default function RecipesPage() {
         )}
       </section>
 
+      {renderRecipeView()}
+      {renderProtectedActionDialog()}
       {renderActionFeedback()}
 
       <style jsx global>{`
@@ -3887,6 +4436,424 @@ export default function RecipesPage() {
           font-weight: 700;
         }
 
+        .recipes-modal-backdrop {
+          position: fixed;
+          inset: 0;
+          z-index: 2147483644;
+          display: grid;
+          place-items: center;
+          padding: 24px;
+          background: rgba(
+            10,
+            13,
+            14,
+            0.54
+          );
+          backdrop-filter: blur(12px);
+          animation: recipesModalFadeIn
+            180ms ease both;
+        }
+
+        .recipes-view-modal,
+        .recipes-guard-modal {
+          width: min(
+            980px,
+            calc(100vw - 48px)
+          );
+          max-height: calc(
+            100vh - 48px
+          );
+          overflow-y: auto;
+          border-radius: 30px;
+          border: 1px solid
+            rgba(214, 161, 58, 0.28);
+          background:
+            radial-gradient(
+              circle at 12% 0%,
+              rgba(
+                240,
+                185,
+                74,
+                0.15
+              ),
+              transparent 34%
+            ),
+            rgba(
+              255,
+              255,
+              255,
+              0.98
+            );
+          box-shadow: 0 36px 110px
+            rgba(0, 0, 0, 0.3);
+          animation: recipesModalEnter
+            240ms
+            cubic-bezier(
+              0.22,
+              1,
+              0.36,
+              1
+            )
+            both;
+        }
+
+        .recipes-view-modal {
+          padding: clamp(
+            20px,
+            3vw,
+            34px
+          );
+        }
+
+        .recipes-modal-head {
+          display: flex;
+          justify-content: space-between;
+          align-items: flex-start;
+          gap: 18px;
+          margin-bottom: 20px;
+        }
+
+        .recipes-modal-head h2,
+        .recipes-guard-modal h2 {
+          margin: 0;
+          color: #171d1f;
+          font-size: clamp(
+            30px,
+            4vw,
+            54px
+          );
+          line-height: 0.96;
+          letter-spacing: -0.06em;
+        }
+
+        .recipes-modal-subtitle {
+          margin: 10px 0 0;
+          color: rgba(
+            23,
+            29,
+            31,
+            0.6
+          );
+          font-size: 13px;
+          font-weight: 800;
+        }
+
+        .recipes-modal-close {
+          flex: 0 0 auto;
+          min-height: 42px;
+          padding: 0 16px;
+          border-radius: 999px;
+          border: 1px solid
+            rgba(214, 161, 58, 0.22);
+          color: #171d1f;
+          background: rgba(
+            255,
+            255,
+            255,
+            0.86
+          );
+          cursor: pointer;
+          font-size: 13px;
+          font-weight: 900;
+        }
+
+        .recipes-view-image {
+          width: 100%;
+          aspect-ratio: 1200 / 630;
+          overflow: hidden;
+          margin-bottom: 18px;
+          border-radius: 22px;
+          border: 1px solid
+            rgba(214, 161, 58, 0.18);
+          background: #f5f1e8;
+        }
+
+        .recipes-view-image img {
+          width: 100%;
+          height: 100%;
+          display: block;
+          object-fit: cover;
+        }
+
+        .recipes-view-grid {
+          display: grid;
+          grid-template-columns: repeat(
+            3,
+            minmax(0, 1fr)
+          );
+          gap: 10px;
+          margin-bottom: 18px;
+        }
+
+        .recipes-view-grid > div {
+          min-height: 84px;
+          padding: 14px;
+          border-radius: 16px;
+          border: 1px solid
+            rgba(214, 161, 58, 0.14);
+          background: rgba(
+            255,
+            255,
+            255,
+            0.82
+          );
+        }
+
+        .recipes-view-grid span {
+          display: block;
+          margin-bottom: 7px;
+          color: rgba(
+            23,
+            29,
+            31,
+            0.5
+          );
+          font-size: 10px;
+          font-weight: 950;
+          letter-spacing: 0.08em;
+          text-transform: uppercase;
+        }
+
+        .recipes-view-grid strong {
+          color: #171d1f;
+          font-size: 14px;
+          line-height: 1.45;
+          font-weight: 900;
+        }
+
+        .recipes-view-section {
+          margin-top: 14px;
+          padding: 16px;
+          border-radius: 18px;
+          border: 1px solid
+            rgba(214, 161, 58, 0.14);
+          background: rgba(
+            255,
+            255,
+            255,
+            0.78
+          );
+        }
+
+        .recipes-view-section h3 {
+          margin: 0 0 10px;
+          color: #171d1f;
+          font-size: 17px;
+          font-weight: 950;
+          letter-spacing: -0.03em;
+        }
+
+        .recipes-view-section p {
+          margin: 0;
+          color: rgba(
+            23,
+            29,
+            31,
+            0.72
+          );
+          white-space: pre-wrap;
+          font-size: 13px;
+          line-height: 1.65;
+          font-weight: 650;
+        }
+
+        .recipes-view-table-wrap {
+          overflow-x: auto;
+        }
+
+        .recipes-view-table {
+          min-width: 720px;
+          margin: 0;
+        }
+
+        .recipes-view-table td,
+        .recipes-view-table th {
+          font-size: 12px;
+        }
+
+        .recipes-guard-modal {
+          width: min(
+            440px,
+            calc(100vw - 48px)
+          );
+          padding: clamp(
+            24px,
+            4vw,
+            34px
+          );
+          text-align: center;
+          overflow: hidden;
+        }
+
+        .recipes-guard-lock {
+          width: 64px;
+          height: 64px;
+          position: relative;
+          display: grid;
+          place-items: end center;
+          margin: 0 auto 18px;
+        }
+
+        .recipes-guard-lock::before {
+          content: '';
+          position: absolute;
+          top: 2px;
+          left: 50%;
+          width: 34px;
+          height: 30px;
+          border: 6px solid #d6a13a;
+          border-bottom: 0;
+          border-radius: 20px 20px 0 0;
+          transform: translateX(-50%);
+        }
+
+        .recipes-guard-lock span {
+          width: 52px;
+          height: 40px;
+          position: relative;
+          display: block;
+          border-radius: 14px;
+          background: linear-gradient(
+            135deg,
+            #f0b94a,
+            #d6a13a
+          );
+          box-shadow: 0 14px 30px
+            rgba(214, 161, 58, 0.28);
+        }
+
+        .recipes-guard-lock span::before {
+          content: '';
+          position: absolute;
+          left: 50%;
+          top: 10px;
+          width: 8px;
+          height: 16px;
+          border-radius: 999px;
+          background: rgba(
+            23,
+            29,
+            31,
+            0.78
+          );
+          transform: translateX(-50%);
+        }
+
+        .recipes-guard-copy {
+          margin: 14px auto 18px;
+          color: rgba(
+            23,
+            29,
+            31,
+            0.66
+          );
+          font-size: 13px;
+          line-height: 1.6;
+          font-weight: 700;
+        }
+
+        .recipes-guard-copy strong {
+          color: #171d1f;
+          font-weight: 950;
+        }
+
+        .recipes-guard-input {
+          width: 100%;
+          min-height: 52px;
+          padding: 0 16px;
+          border-radius: 16px;
+          border: 1px solid
+            rgba(214, 161, 58, 0.3);
+          background: rgba(
+            255,
+            255,
+            255,
+            0.94
+          );
+          color: #171d1f;
+          font-size: 15px;
+          font-weight: 800;
+          text-align: center;
+          outline: none;
+        }
+
+        .recipes-guard-input:focus {
+          border-color: rgba(
+            214,
+            161,
+            58,
+            0.72
+          );
+          box-shadow: 0 0 0 4px
+            rgba(214, 161, 58, 0.12);
+        }
+
+        .recipes-guard-input[aria-invalid='true'] {
+          border-color: rgba(
+            180,
+            35,
+            24,
+            0.55
+          );
+          box-shadow: 0 0 0 4px
+            rgba(180, 35, 24, 0.08);
+        }
+
+        .recipes-guard-error {
+          margin: 10px 0 0;
+          color: #b42318;
+          font-size: 12px;
+          line-height: 1.45;
+          font-weight: 850;
+        }
+
+        .recipes-guard-actions {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 10px;
+          margin-top: 18px;
+        }
+
+        .recipes-guard-actions button {
+          min-height: 46px;
+          padding: 0 16px;
+          border-radius: 999px;
+          border: 1px solid
+            rgba(214, 161, 58, 0.22);
+          cursor: pointer;
+          font-size: 13px;
+          font-weight: 900;
+        }
+
+        .recipes-guard-actions button:disabled {
+          cursor: wait;
+          opacity: 0.62;
+        }
+
+        @keyframes recipesModalFadeIn {
+          from {
+            opacity: 0;
+          }
+
+          to {
+            opacity: 1;
+          }
+        }
+
+        @keyframes recipesModalEnter {
+          from {
+            opacity: 0;
+            transform: translateY(16px)
+              scale(0.97);
+          }
+
+          to {
+            opacity: 1;
+            transform: translateY(0)
+              scale(1);
+          }
+        }
+
         .recipes-action-toast {
           position: fixed;
           right: 24px;
@@ -4267,6 +5234,33 @@ export default function RecipesPage() {
 
           .recipes-search {
             max-width: none;
+          }
+
+          .recipes-modal-backdrop {
+            padding: 12px;
+          }
+
+          .recipes-view-modal,
+          .recipes-guard-modal {
+            width: calc(100vw - 24px);
+            max-height: calc(100vh - 24px);
+            border-radius: 24px;
+          }
+
+          .recipes-modal-head {
+            display: grid;
+          }
+
+          .recipes-modal-close {
+            width: 100%;
+          }
+
+          .recipes-view-grid {
+            grid-template-columns: 1fr;
+          }
+
+          .recipes-guard-actions {
+            grid-template-columns: 1fr;
           }
 
           .recipes-action-toast {
