@@ -48,6 +48,7 @@ type RawMaterial = {
 type ActionToastVariant =
   | 'navigation'
   | 'export'
+  | 'csv'
   | 'save'
   | 'action'
   | 'danger';
@@ -97,6 +98,15 @@ function escapeHtml(input: string) {
     .replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;')
     .replaceAll("'", '&#039;');
+}
+
+function escapeCsvValue(value: unknown) {
+  const text =
+    value === null || value === undefined
+      ? ''
+      : String(value);
+
+  return `"${text.replaceAll('"', '""')}"`;
 }
 
 function emptyMaterial(): RawMaterial {
@@ -352,6 +362,10 @@ export default function RawMaterialsPage() {
 
     if (variant === 'export') {
       return 'Preparing your PDF report...';
+    }
+
+    if (variant === 'csv') {
+      return 'Preparing your CSV export...';
     }
 
     if (variant === 'save') {
@@ -865,6 +879,70 @@ export default function RawMaterialsPage() {
     printWindow.document.close();
   }
 
+  function exportCsv() {
+    const headers: Array<keyof RawMaterial> = [
+      'id',
+      'code',
+      'name',
+      'category',
+      'brand',
+      'supplier',
+      'supplierContact',
+      'sku',
+      'purchaseUom',
+      'purchaseQty',
+      'purchasePrice',
+      'conversionQty',
+      'baseUom',
+      'unitCost',
+      'status',
+      'notes',
+      'updatedAt',
+    ];
+
+    const rows = materials.map((item) =>
+      headers
+        .map((field) =>
+          escapeCsvValue(item[field]),
+        )
+        .join(','),
+    );
+
+    const csv = [
+      headers
+        .map((field) =>
+          escapeCsvValue(field),
+        )
+        .join(','),
+      ...rows,
+    ].join('\r\n');
+
+    const blob = new Blob(
+      [`\uFEFF${csv}`],
+      {
+        type: 'text/csv;charset=utf-8;',
+      },
+    );
+
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    const dateStamp = new Date()
+      .toISOString()
+      .slice(0, 10);
+
+    link.href = url;
+    link.download =
+      `raw-materials-${dateStamp}.csv`;
+
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+
+    window.setTimeout(() => {
+      URL.revokeObjectURL(url);
+    }, 0);
+  }
+
   function renderActionFeedback() {
     return (
       <>
@@ -930,12 +1008,15 @@ export default function RawMaterialsPage() {
                     'export'
                   ? 'PDF'
                   : actionToast.variant ===
-                      'save'
-                    ? '✓'
+                      'csv'
+                    ? 'CSV'
                     : actionToast.variant ===
-                        'danger'
-                      ? '!'
-                      : '✦'}
+                        'save'
+                      ? '✓'
+                      : actionToast.variant ===
+                          'danger'
+                        ? '!'
+                        : '✦'}
             </div>
 
             <div className="raw-action-toast__copy">
@@ -1002,6 +1083,22 @@ export default function RawMaterialsPage() {
             }
           >
             Export PDF
+          </button>
+
+          <button
+            type="button"
+            className="raw-link raw-interactive-control raw-interactive-control--export"
+            onClick={(event) =>
+              runAnimatedAction(
+                event,
+                'Export CSV',
+                'csv',
+                exportCsv,
+                360,
+              )
+            }
+          >
+            Export CSV
           </button>
 
           <button
