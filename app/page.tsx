@@ -30,6 +30,16 @@ const journeyCountries = [
     coordinates: [36.565, 28.3835] as [number, number],
     note: 'Tabuk, Saudi Arabia',
   },
+  {
+    name: 'Philippines',
+    coordinates: [122.0, 12.8797] as [number, number],
+    note: 'Philippines',
+  },
+  {
+    name: 'Europe',
+    coordinates: [15.2551, 54.526] as [number, number],
+    note: 'Europe',
+  },
 ];
 
 type RunnerState = {
@@ -365,8 +375,8 @@ export default function Page() {
                     <p className="journey-kicker">Editorial Map</p>
                     <h3 className="journey-title">Culinary Path Across Borders</h3>
                     <p className="journey-text">
-                      From Tabuk to Pattaya, this visual piece reflects movement, discipline, inspiration,
-                      and the destinations that shaped a refined hospitality journey.
+                      Across the Philippines, Saudi Arabia, Thailand, and Europe, this visual piece reflects
+                      movement, discipline, inspiration, and the destinations that shaped a refined hospitality journey.
                     </p>
 
                     <div className="journey-list">
