@@ -333,6 +333,22 @@ export default function Page() {
                       }}
                       className="journey-map"
                     >
+                      <defs>
+                        <linearGradient id="journeyPinBody" x1="0%" y1="0%" x2="100%" y2="100%">
+                          <stop offset="0%" stopColor="#fff7d4" />
+                          <stop offset="30%" stopColor="#f0b94a" />
+                          <stop offset="68%" stopColor="#d6a13a" />
+                          <stop offset="100%" stopColor="#8a5a10" />
+                        </linearGradient>
+
+                        <radialGradient id="journeyPinCore" cx="32%" cy="24%" r="78%">
+                          <stop offset="0%" stopColor="#ffffff" />
+                          <stop offset="30%" stopColor="#fff1b8" />
+                          <stop offset="72%" stopColor="#f0b94a" />
+                          <stop offset="100%" stopColor="#b7791f" />
+                        </radialGradient>
+                      </defs>
+
                       <Geographies geography={geoUrl}>
                         {({ geographies }) =>
                           geographies.map((geo) => {
@@ -358,11 +374,56 @@ export default function Page() {
 
                       {journeyCountries.map((country, index) => (
                         <Marker key={country.name} coordinates={country.coordinates}>
-                          <g className="journey-marker" style={{ animationDelay: `${index * 0.25}s` }}>
-                            <circle r={22} className="journey-marker-aura" />
-                            <circle r={13} className="journey-marker-pulse" />
-                            <circle r={5.5} className="journey-marker-dot" />
-                            <text textAnchor="middle" y={-21} className="journey-marker-label">
+                          <g className="journey-marker" style={{ animationDelay: `${index * 0.32}s` }}>
+                            <ellipse
+                              cx={0}
+                              cy={6}
+                              rx={18}
+                              ry={6}
+                              className="journey-marker-shadow"
+                            />
+
+                            <circle
+                              cx={0}
+                              cy={-32}
+                              r={36}
+                              className="journey-marker-aura"
+                            />
+
+                            <circle
+                              cx={0}
+                              cy={-32}
+                              r={22}
+                              className="journey-marker-pulse"
+                            />
+
+                            <g className="journey-marker-pin">
+                              <path
+                                d="M 0 3 C -5 -4 -20 -19 -20 -34 C -20 -46 -11 -55 0 -55 C 11 -55 20 -46 20 -34 C 20 -19 5 -4 0 3 Z"
+                                className="journey-marker-pin-body"
+                              />
+
+                              <circle
+                                cx={0}
+                                cy={-34}
+                                r={10.5}
+                                className="journey-marker-pin-core"
+                              />
+
+                              <ellipse
+                                cx={-4}
+                                cy={-39}
+                                rx={4.2}
+                                ry={6.2}
+                                className="journey-marker-pin-shine"
+                              />
+                            </g>
+
+                            <text
+                              textAnchor="middle"
+                              y={-68}
+                              className="journey-marker-label"
+                            >
                               {country.name}
                             </text>
                           </g>
@@ -1050,38 +1111,78 @@ export default function Page() {
         }
 
         :global(.journey-marker) {
-          animation: journeyMarkerFloat 3.8s ease-in-out infinite;
+          transform-box: fill-box;
+          transform-origin: center bottom;
+          animation: journeyMarkerFloat 3.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+        }
+
+        :global(.journey-marker-shadow) {
+          fill: rgba(23, 29, 31, 0.26);
+          transform-box: fill-box;
+          transform-origin: center;
+          filter: blur(1.4px);
+          animation: journeyMarkerShadow 3.4s ease-in-out infinite;
         }
 
         :global(.journey-marker-aura) {
-          fill: rgba(255, 200, 90, 0.09);
-          stroke: rgba(214, 161, 58, 0.28);
-          stroke-width: 1;
-          animation: journeyAura 3s ease-in-out infinite;
+          fill: rgba(255, 200, 90, 0.08);
+          stroke: rgba(214, 161, 58, 0.42);
+          stroke-width: 1.4;
+          transform-box: fill-box;
+          transform-origin: center;
+          animation: journeyAura 2.8s ease-in-out infinite;
+          filter: drop-shadow(0 0 14px rgba(255, 200, 90, 0.46));
         }
 
         :global(.journey-marker-pulse) {
-          fill: rgba(240, 185, 74, 0.25);
+          fill: rgba(240, 185, 74, 0.3);
+          stroke: rgba(255, 255, 255, 0.5);
+          stroke-width: 1;
           transform-box: fill-box;
           transform-origin: center;
-          animation: journeyPulse 2.2s ease-in-out infinite;
+          animation: journeyPulse 2.05s cubic-bezier(0.22, 1, 0.36, 1) infinite;
         }
 
-        :global(.journey-marker-dot) {
-          fill: #d6a13a;
-          stroke: #fff;
-          stroke-width: 1.5;
-          filter: drop-shadow(0 0 10px rgba(255, 200, 90, 0.92));
+        :global(.journey-marker-pin) {
+          transform-box: fill-box;
+          transform-origin: center bottom;
+          animation: journeyPinDepth 3.4s ease-in-out infinite;
+          filter:
+            drop-shadow(0 8px 5px rgba(85, 52, 13, 0.3))
+            drop-shadow(0 15px 12px rgba(214, 161, 58, 0.28));
+        }
+
+        :global(.journey-marker-pin-body) {
+          fill: url(#journeyPinBody);
+          stroke: rgba(118, 73, 12, 0.82);
+          stroke-width: 1.6;
+          stroke-linejoin: round;
+        }
+
+        :global(.journey-marker-pin-core) {
+          fill: url(#journeyPinCore);
+          stroke: rgba(255, 255, 255, 0.96);
+          stroke-width: 2.2;
+          filter: drop-shadow(0 2px 4px rgba(109, 67, 12, 0.28));
+        }
+
+        :global(.journey-marker-pin-shine) {
+          fill: rgba(255, 255, 255, 0.82);
+          opacity: 0.9;
+          transform: rotate(-24deg);
+          transform-box: fill-box;
+          transform-origin: center;
         }
 
         :global(.journey-marker-label) {
           fill: #171d1f;
-          font-size: 12px;
-          font-weight: 800;
+          font-size: 13px;
+          font-weight: 900;
           paint-order: stroke;
-          stroke: rgba(255, 255, 255, 0.9);
-          stroke-width: 4px;
+          stroke: rgba(255, 255, 255, 0.96);
+          stroke-width: 5px;
           stroke-linejoin: round;
+          filter: drop-shadow(0 3px 4px rgba(23, 29, 31, 0.16));
         }
 
         .journey-copy {
@@ -1162,13 +1263,16 @@ export default function Page() {
         }
 
         @keyframes journeyPulse {
-          0%,
-          100% {
-            transform: scale(0.72);
-            opacity: 0.55;
+          0% {
+            transform: scale(0.62);
+            opacity: 0.82;
           }
-          50% {
-            transform: scale(1.95);
+          52% {
+            transform: scale(2.05);
+            opacity: 0;
+          }
+          100% {
+            transform: scale(2.05);
             opacity: 0;
           }
         }
@@ -1176,12 +1280,52 @@ export default function Page() {
         @keyframes journeyAura {
           0%,
           100% {
-            transform: scale(0.92);
-            opacity: 0.58;
+            transform: scale(0.88);
+            opacity: 0.7;
+          }
+          45% {
+            transform: scale(1.22);
+            opacity: 0.26;
+          }
+          68% {
+            transform: scale(1.05);
+            opacity: 0.48;
+          }
+        }
+
+        @keyframes journeyMarkerShadow {
+          0%,
+          100% {
+            transform: scaleX(1);
+            opacity: 0.34;
+          }
+          18% {
+            transform: scaleX(0.68);
+            opacity: 0.16;
           }
           50% {
-            transform: scale(1.18);
-            opacity: 0.24;
+            transform: scaleX(0.78);
+            opacity: 0.2;
+          }
+          72% {
+            transform: scaleX(0.9);
+            opacity: 0.27;
+          }
+        }
+
+        @keyframes journeyPinDepth {
+          0%,
+          100% {
+            transform: translateY(0) rotate(-1deg) scale(1);
+          }
+          18% {
+            transform: translateY(-3px) rotate(1.5deg) scale(1.04);
+          }
+          50% {
+            transform: translateY(-2px) rotate(-1.2deg) scale(1.02);
+          }
+          72% {
+            transform: translateY(-1px) rotate(0.8deg) scale(1.01);
           }
         }
 
@@ -1194,10 +1338,22 @@ export default function Page() {
         @keyframes journeyMarkerFloat {
           0%,
           100% {
-            transform: translateY(0);
+            transform: translateY(0) scale(1) rotate(0deg);
+          }
+          10% {
+            transform: translateY(-3px) scale(1.04) rotate(-0.6deg);
+          }
+          18% {
+            transform: translateY(-11px) scale(1.14) rotate(0.8deg);
+          }
+          28% {
+            transform: translateY(-5px) scale(1.04) rotate(-0.4deg);
           }
           50% {
-            transform: translateY(-4px);
+            transform: translateY(-8px) scale(1.09) rotate(0.5deg);
+          }
+          72% {
+            transform: translateY(-3px) scale(1.03) rotate(-0.3deg);
           }
         }
 
@@ -1265,7 +1421,12 @@ export default function Page() {
           .runner-person,
           .runner-arm,
           .runner-leg,
-          .runner-trail {
+          .runner-trail,
+          :global(.journey-marker),
+          :global(.journey-marker-shadow),
+          :global(.journey-marker-aura),
+          :global(.journey-marker-pulse),
+          :global(.journey-marker-pin) {
             animation: none !important;
             transition: none !important;
           }
