@@ -68,6 +68,18 @@ type ClickBurst = {
 
 const PAGE_SIZE = 10;
 
+const STAFF_RECIPE_VIEWER_EMAIL =
+  'forza.system101@gmail.com';
+
+function isStaffRecipeViewerEmail(
+  email: string | null | undefined,
+) {
+  return (
+    email?.trim().toLowerCase() ===
+    STAFF_RECIPE_VIEWER_EMAIL
+  );
+}
+
 function uid() {
   return Math.random().toString(36).slice(2, 10);
 }
@@ -161,15 +173,23 @@ export default function RawMaterialsPage() {
       }
 
       setMaterials([]);
-      setUserId(user?.uid ?? null);
       setAuthReady(true);
 
       if (!user) {
+        setUserId(null);
         router.replace('/myrecipebook');
         return;
       }
 
+      if (isStaffRecipeViewerEmail(user.email)) {
+        setUserId(null);
+        router.replace('/myrecipebook/recipes');
+        return;
+      }
+
       const authenticatedUid = user.uid;
+
+      setUserId(authenticatedUid);
 
       void (async () => {
         try {

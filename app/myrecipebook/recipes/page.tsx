@@ -8,10 +8,13 @@ import { onAuthStateChanged } from 'firebase/auth';
 
 import { auth } from '../../../lib/firebase';
 import {
+  MY_RECIPE_BOOK_OWNER_UID,
   deleteRecipe as deleteRecipeRecord,
   saveRecipe as saveRecipeRecord,
   subscribeRawMaterials,
   subscribeRecipes,
+  subscribeStaffRecipes,
+  syncStaffRecipesFromOwner,
 } from '../../../lib/myrecipebook-data';
 
 type BaseUom = 'gm' | 'ml' | 'pc';
@@ -106,7 +109,23 @@ type ProtectedActionRequest = {
   recipeName: string;
 };
 
+type StaffRecipeIngredient = Pick<
+  RecipeIngredient,
+  | 'id'
+  | 'code'
+  | 'name'
+  | 'category'
+  | 'baseUom'
+  | 'qtyUsed'
+  | 'wastePercent'
+>;
+
+type StaffRecipe = Omit<Recipe, 'ingredients'> & {
+  ingredients: StaffRecipeIngredient[];
+};
+
 const RECIPE_PAGE_SIZE = 5;
+const STAFF_VIEWER_EMAIL = 'forza.system101@gmail.com';
 
 function uid() {
   return Math.random().toString(36).slice(2, 10);
@@ -127,6 +146,52 @@ function escapeHtml(input: string) {
     .replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;')
     .replaceAll("'", '&#039;');
+}
+
+function normalizeStaffRecipe(recipe: StaffRecipe): Recipe {
+  return {
+    id: recipe.id,
+    code: recipe.code,
+    name: recipe.name,
+    imageDataUrl: recipe.imageDataUrl || '',
+    courseCategory: recipe.courseCategory,
+    chefNote: recipe.chefNote,
+    prepTime: recipe.prepTime,
+    cookTime: recipe.cookTime,
+    batchYield: recipe.batchYield,
+    portionYield: Number(recipe.portionYield) || 0,
+    servingSize: recipe.servingSize,
+    cuisine: recipe.cuisine,
+    shelfLife: recipe.shelfLife,
+    calories: recipe.calories,
+    allergens: recipe.allergens,
+    plateGlass: recipe.plateGlass,
+    createdDate: recipe.createdDate,
+    createdBy: recipe.createdBy,
+    level: recipe.level,
+    equipmentNeeded: recipe.equipmentNeeded,
+    status: recipe.status,
+    ingredients: Array.isArray(recipe.ingredients)
+      ? recipe.ingredients.map((ingredient) => ({
+          id: ingredient.id,
+          rawMaterialId: '',
+          code: ingredient.code,
+          name: ingredient.name,
+          category: ingredient.category,
+          supplier: '',
+          baseUom: ingredient.baseUom,
+          unitCost: 0,
+          qtyUsed: Number(ingredient.qtyUsed) || 0,
+          wastePercent: Number(ingredient.wastePercent) || 0,
+          lineCost: 0,
+        }))
+      : [],
+    preparation: recipe.preparation,
+    cookingProcedure: recipe.cookingProcedure,
+    plating: recipe.plating,
+    serviceNotes: recipe.serviceNotes,
+    updatedAt: Number(recipe.updatedAt) || 0,
+  };
 }
 
 function effectiveQty(qtyUsed: number, wastePercent: number) {
@@ -297,6 +362,7 @@ export default function RecipesPage() {
   const [recipes, setRecipes] = useState<Recipe[]>([]);
 
   const [userId, setUserId] = useState<string | null>(null);
+  const [isStaffViewer, setIsStaffViewer] = useState(false);
   const [authReady, setAuthReady] = useState(false);
   const [materialsLoaded, setMaterialsLoaded] = useState(false);
   const [recipesLoaded, setRecipesLoaded] = useState(false);
@@ -355,9 +421,14 @@ export default function RecipesPage() {
         unsubscribeRecipes = null;
       }
 
+      const staffViewer =
+        user?.email?.trim().toLowerCase() ===
+        STAFF_VIEWER_EMAIL;
+
       setRawMaterials([]);
       setRecipes([]);
       setUserId(user?.uid ?? null);
+      setIsStaffViewer(staffViewer);
       setAuthReady(true);
       setMaterialsLoaded(false);
       setRecipesLoaded(false);
@@ -383,11 +454,59 @@ export default function RecipesPage() {
 
       void (async () => {
         try {
-
           if (
             !active ||
             auth.currentUser?.uid !== authenticatedUid
           ) {
+            return;
+          }
+
+          if (staffViewer) {
+            /*
+             * Staff never subscribes to Raw Materials.
+             * The sanitized staff_recipes collection already contains
+             * only the recipe fields required for read-only viewing.
+             */
+            setMaterialsLoaded(true);
+
+            unsubscribeRecipes = subscribeStaffRecipes<StaffRecipe>(
+              MY_RECIPE_BOOK_OWNER_UID,
+              (items) => {
+                if (
+                  !active ||
+                  auth.currentUser?.uid !== authenticatedUid
+                ) {
+                  return;
+                }
+
+                const sortedItems = items
+                  .map(normalizeStaffRecipe)
+                  .sort(
+                    (a, b) =>
+                      (Number(b.updatedAt) || 0) -
+                      (Number(a.updatedAt) || 0),
+                  );
+
+                setRecipes(sortedItems);
+                setRecipesLoaded(true);
+              },
+              (error) => {
+                console.error(
+                  'Staff Recipes realtime subscription failed:',
+                  error,
+                );
+
+                if (
+                  active &&
+                  auth.currentUser?.uid === authenticatedUid
+                ) {
+                  alert(
+                    'Unable to load the staff Recipe Library. Please check your connection and Firebase permissions.',
+                  );
+                }
+              },
+            );
+
             return;
           }
 
@@ -463,9 +582,26 @@ export default function RecipesPage() {
               }
             },
           );
+
+          /*
+           * Only the established Recipe Book owner backfills the
+           * sanitized staff_recipes collection for recipes that
+           * already existed before Staff Viewer was introduced.
+           * This runs independently and cannot block owner Recipes.
+           */
+          if (authenticatedUid === MY_RECIPE_BOOK_OWNER_UID) {
+            void syncStaffRecipesFromOwner(authenticatedUid).catch(
+              (error) => {
+                console.error(
+                  'Unable to synchronize Staff Recipe Viewer records:',
+                  error,
+                );
+              },
+            );
+          }
         } catch (error) {
           console.error(
-            'Recipe Book migration failed:',
+            'Recipe Book data preparation failed:',
             error,
           );
 
@@ -757,6 +893,7 @@ export default function RecipesPage() {
   async function handleImageUpload(
     event: ChangeEvent<HTMLInputElement>,
   ) {
+    if (isStaffViewer) return;
     const file = event.target.files?.[0];
 
     if (!file) return;
@@ -804,6 +941,7 @@ export default function RecipesPage() {
   }
 
   function removeRecipeImage() {
+    if (isStaffViewer) return;
     setDraft((prev) => ({
       ...prev,
       imageDataUrl: '',
@@ -814,6 +952,7 @@ export default function RecipesPage() {
   function addIngredient(
     material: RawMaterial,
   ) {
+    if (isStaffViewer) return;
     const alreadyAdded =
       draft.ingredients.some(
         (item) =>
@@ -858,6 +997,7 @@ export default function RecipesPage() {
     ingredientId: string,
     qtyUsed: number,
   ) {
+    if (isStaffViewer) return;
     setDraft((prev) => ({
       ...prev,
       ingredients: prev.ingredients.map(
@@ -922,6 +1062,7 @@ export default function RecipesPage() {
     ingredientId: string,
     wastePercent: number,
   ) {
+    if (isStaffViewer) return;
     setDraft((prev) => ({
       ...prev,
       ingredients: prev.ingredients.map(
@@ -984,6 +1125,7 @@ export default function RecipesPage() {
   function removeIngredient(
     ingredientId: string,
   ) {
+    if (isStaffViewer) return;
     setDraft((prev) => ({
       ...prev,
       ingredients:
@@ -1003,6 +1145,7 @@ export default function RecipesPage() {
   }
 
   async function saveRecipe() {
+    if (isStaffViewer) return;
     if (!userId) {
       alert(
         'Please sign in to your Google account before saving a Recipe.',
@@ -1144,6 +1287,7 @@ export default function RecipesPage() {
     action: ProtectedRecipeAction,
     recipe: Recipe,
   ) {
+    if (isStaffViewer) return;
     setProtectedAction({
       action,
       recipeId: recipe.id,
@@ -1224,6 +1368,7 @@ export default function RecipesPage() {
   function editRecipe(
     recipe: Recipe,
   ) {
+    if (isStaffViewer) return;
     setDraft(
       syncRecipeCosts(
         recipe,
@@ -1243,6 +1388,7 @@ export default function RecipesPage() {
   async function duplicateRecipe(
     recipe: Recipe,
   ) {
+    if (isStaffViewer) return;
     if (!userId) {
       alert(
         'Please sign in to your Google account before duplicating a Recipe.',
@@ -1286,6 +1432,7 @@ export default function RecipesPage() {
   async function deleteRecipe(
     recipeId: string,
   ) {
+    if (isStaffViewer) return;
     if (!userId) {
       alert(
         'Please sign in to your Google account before deleting a Recipe.',
@@ -2359,18 +2506,26 @@ export default function RecipesPage() {
       <section className="recipes-hero">
         <div>
           <p className="recipes-eyebrow">
-            Recipe System
+            {isStaffViewer
+              ? 'Staff Recipe Viewer'
+              : 'Recipe System'}
           </p>
 
-          <h1>Recipe Cards</h1>
+          <h1>
+            {isStaffViewer
+              ? 'Recipe Library'
+              : 'Recipe Cards'}
+          </h1>
 
           <p>
-            Recipe documentation with masterlist-linked ingredients,
-            waste allowance, image upload, and PDF export.
+            {isStaffViewer
+              ? 'Read-only recipe access for kitchen staff. Open a saved recipe to view its approved culinary information.'
+              : 'Recipe documentation with masterlist-linked ingredients, waste allowance, image upload, and PDF export.'}
           </p>
         </div>
 
-        <div className="recipes-hero-actions">
+        {!isStaffViewer && (
+          <div className="recipes-hero-actions">
           <Link
             href="/myrecipebook/dashboard"
             className="recipes-link recipes-ui-control recipes-ui-control--dashboard"
@@ -2433,10 +2588,13 @@ export default function RecipesPage() {
           >
             New Recipe
           </button>
-        </div>
+          </div>
+        )}
       </section>
 
-      <section className="recipes-stats">
+      {!isStaffViewer && (
+        <>
+        <section className="recipes-stats">
         <article>
           <span>
             Total Recipes
@@ -3181,6 +3339,8 @@ export default function RecipesPage() {
           </button>
         </div>
       </section>
+        </>
+      )}
 
       <section className="recipes-table-card">
         <div className="recipes-section-head">
@@ -3316,6 +3476,8 @@ export default function RecipesPage() {
                               View
                             </button>
 
+                            {!isStaffViewer && (
+                              <>
                             <button
                               type="button"
                               className="recipes-ui-control recipes-ui-control--export"
@@ -3402,6 +3564,8 @@ export default function RecipesPage() {
                             >
                               Delete
                             </button>
+                              </>
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -3495,7 +3659,7 @@ export default function RecipesPage() {
       </section>
 
       {renderRecipeView()}
-      {renderProtectedActionDialog()}
+      {!isStaffViewer && renderProtectedActionDialog()}
       {renderActionFeedback()}
 
       <style jsx global>{`

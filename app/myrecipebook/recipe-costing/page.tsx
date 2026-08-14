@@ -101,6 +101,18 @@ type ClickBurst = {
   y: number;
 };
 
+const STAFF_RECIPE_VIEWER_EMAIL =
+  "forza.system101@gmail.com";
+
+function isStaffRecipeViewerEmail(
+  email: string | null | undefined,
+) {
+  return (
+    email?.trim().toLowerCase() ===
+    STAFF_RECIPE_VIEWER_EMAIL
+  );
+}
+
 function money(value: number) {
   return `MKD ${value.toLocaleString("en-PH", {
     minimumFractionDigits: 2,
@@ -284,7 +296,6 @@ export default function RecipeCostingPage() {
         setRecipes([]);
         setCostingRecords([]);
 
-        setUserId(user?.uid ?? null);
         setAuthReady(true);
 
         setMaterialsLoaded(false);
@@ -295,11 +306,20 @@ export default function RecipeCostingPage() {
         setStatusFilter("All");
 
         if (!user) {
+          setUserId(null);
           router.replace("/myrecipebook");
           return;
         }
 
+        if (isStaffRecipeViewerEmail(user.email)) {
+          setUserId(null);
+          router.replace("/myrecipebook/recipes");
+          return;
+        }
+
         const authenticatedUid = user.uid;
+
+        setUserId(authenticatedUid);
 
         void (async () => {
           try {

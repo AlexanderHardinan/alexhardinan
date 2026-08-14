@@ -30,6 +30,18 @@ type ClickBurst = {
   y: number;
 };
 
+const STAFF_RECIPE_VIEWER_EMAIL =
+  'forza.system101@gmail.com';
+
+function isStaffRecipeViewerEmail(
+  email: string | null | undefined,
+) {
+  return (
+    email?.trim().toLowerCase() ===
+    STAFF_RECIPE_VIEWER_EMAIL
+  );
+}
+
 export default function MyRecipeBook() {
   const [password, setPassword] = useState('');
   const [accessGranted, setAccessGranted] = useState(false);
@@ -52,6 +64,8 @@ export default function MyRecipeBook() {
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (user) => {
       const nextUserId = user?.uid ?? null;
+      const nextIsStaffRecipeViewer =
+        isStaffRecipeViewerEmail(user?.email);
 
       if (activeUserIdRef.current !== nextUserId) {
         setAccessGranted(false);
@@ -64,10 +78,17 @@ export default function MyRecipeBook() {
       setAuthReady(true);
       setAuthBusy(false);
       setAuthError('');
+
+      if (user && nextIsStaffRecipeViewer) {
+        setAccessGranted(false);
+        setPassword('');
+        setGateStatus('idle');
+        router.replace('/myrecipebook/recipes');
+      }
     });
 
     return unsubscribe;
-  }, []);
+  }, [router]);
 
   useEffect(() => {
     return () => {
@@ -115,6 +136,17 @@ export default function MyRecipeBook() {
       icon: '₱',
     },
   ];
+
+  const isStaffRecipeViewer =
+    isStaffRecipeViewerEmail(authUser?.email);
+
+  const visibleRecipeSystemModules =
+    isStaffRecipeViewer
+      ? recipeSystemModules.filter(
+          (module) =>
+            module.id === 'recipe-cards',
+        )
+      : recipeSystemModules;
 
   function getPointerPosition(event: MouseEvent<HTMLElement>) {
     const rect = event.currentTarget.getBoundingClientRect();
@@ -179,6 +211,15 @@ export default function MyRecipeBook() {
     label: string,
   ) {
     event.preventDefault();
+
+    if (
+      isStaffRecipeViewer &&
+      href !== '/myrecipebook/recipes'
+    ) {
+      router.replace('/myrecipebook/recipes');
+      return;
+    }
+
     runAnimatedAction(event, label, 'module', () => router.push(href), 520);
   }
 
@@ -286,6 +327,13 @@ export default function MyRecipeBook() {
       return;
     }
 
+    if (isStaffRecipeViewerEmail(authUser.email)) {
+      setPassword('');
+      setGateStatus('idle');
+      router.replace('/myrecipebook/recipes');
+      return;
+    }
+
     if (gateTimerRef.current) {
       window.clearTimeout(gateTimerRef.current);
     }
@@ -322,7 +370,9 @@ export default function MyRecipeBook() {
           <p className="recipe-vault-eyebrow">Golden Recipe Vault</p>
           <h1 className="title myrecipebook-auth__title">My Recipe Book</h1>
           <p className="recipe-vault-subtitle">
-            Protected culinary system. Sign in with Google, then enter your access password to open the dashboard.
+            {isStaffRecipeViewer
+              ? 'Staff Recipe Viewer detected. Opening your read-only recipe library.'
+              : 'Protected culinary system. Sign in with Google, then enter your access password to open the dashboard.'}
           </p>
 
           <div className="recipe-vault-account">
@@ -365,52 +415,60 @@ export default function MyRecipeBook() {
             </p>
           )}
 
-          <input
-            type="password"
-            placeholder={authUser ? 'Enter Password' : 'Sign in with Google first'}
-            value={password}
-            onChange={(e) => {
-              setPassword(e.target.value);
-              if (gateStatus === 'error') setGateStatus('idle');
-              if (authError) setAuthError('');
-            }}
-            onKeyDown={(e) => {
-              if (
-                e.key === 'Enter' &&
-                gateStatus !== 'unlocking' &&
-                authReady &&
-                authUser
-              ) {
-                handleAccess();
-              }
-            }}
-            className="myrecipebook-auth__input"
-            disabled={!authReady || !authUser || authBusy || gateStatus === 'unlocking'}
-            aria-invalid={gateStatus === 'error'}
-          />
-
-          {gateStatus === 'error' && (
-            <p className="recipe-vault-message recipe-vault-message--error">
-              Incorrect password. Please try again.
-            </p>
-          )}
-
-          {gateStatus === 'unlocking' && (
+          {isStaffRecipeViewer ? (
             <p className="recipe-vault-message recipe-vault-message--success">
-              Access granted. Opening your recipe vault.
+              Staff access confirmed. Redirecting to read-only Recipe Cards...
             </p>
-          )}
+          ) : (
+            <>
+              <input
+                type="password"
+                placeholder={authUser ? 'Enter Password' : 'Sign in with Google first'}
+                value={password}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  if (gateStatus === 'error') setGateStatus('idle');
+                  if (authError) setAuthError('');
+                }}
+                onKeyDown={(e) => {
+                  if (
+                    e.key === 'Enter' &&
+                    gateStatus !== 'unlocking' &&
+                    authReady &&
+                    authUser
+                  ) {
+                    handleAccess();
+                  }
+                }}
+                className="myrecipebook-auth__input"
+                disabled={!authReady || !authUser || authBusy || gateStatus === 'unlocking'}
+                aria-invalid={gateStatus === 'error'}
+              />
 
-          <button
-            type="button"
-            onClick={handleAccess}
-            className="btn myrecipebook-auth__btn recipe-animated-control recipe-animated-control--unlock"
-            disabled={!authReady || !authUser || authBusy || gateStatus === 'unlocking'}
-          >
-            <span className="recipe-live-badge recipe-live-badge--unlock" aria-hidden="true">🔓</span>
-            <span>{gateStatus === 'unlocking' ? 'Unlocking...' : 'Unlock My Recipe Book'}</span>
-            <span className="recipe-live-arrow" aria-hidden="true">→</span>
-          </button>
+              {gateStatus === 'error' && (
+                <p className="recipe-vault-message recipe-vault-message--error">
+                  Incorrect password. Please try again.
+                </p>
+              )}
+
+              {gateStatus === 'unlocking' && (
+                <p className="recipe-vault-message recipe-vault-message--success">
+                  Access granted. Opening your recipe vault.
+                </p>
+              )}
+
+              <button
+                type="button"
+                onClick={handleAccess}
+                className="btn myrecipebook-auth__btn recipe-animated-control recipe-animated-control--unlock"
+                disabled={!authReady || !authUser || authBusy || gateStatus === 'unlocking'}
+              >
+                <span className="recipe-live-badge recipe-live-badge--unlock" aria-hidden="true">🔓</span>
+                <span>{gateStatus === 'unlocking' ? 'Unlocking...' : 'Unlock My Recipe Book'}</span>
+                <span className="recipe-live-arrow" aria-hidden="true">→</span>
+              </button>
+            </>
+          )}
         </div>
 
         <style jsx global>{`
@@ -1002,10 +1060,20 @@ export default function MyRecipeBook() {
     <main className="myrecipebook-page myrecipebook-page--revealed">
       <section className="myrecipebook-hero myrecipebook-hero-upgrade">
         <div className="recipe-hero-panel">
-          <p className="recipe-eyebrow">Recipe System Dashboard</p>
-          <h1 className="title">My Recipe Book Dashboard</h1>
+          <p className="recipe-eyebrow">
+            {isStaffRecipeViewer
+              ? 'Staff Recipe Viewer'
+              : 'Recipe System Dashboard'}
+          </p>
+          <h1 className="title">
+            {isStaffRecipeViewer
+              ? 'Read-Only Recipe Library'
+              : 'My Recipe Book Dashboard'}
+          </h1>
           <p className="subtitle">
-            Manage raw materials, build recipe cards, and finalize recipe costing from one dashboard.
+            {isStaffRecipeViewer
+              ? 'View approved recipe cards in read-only staff mode.'
+              : 'Manage raw materials, build recipe cards, and finalize recipe costing from one dashboard.'}
           </p>
 
         </div>
@@ -1014,23 +1082,47 @@ export default function MyRecipeBook() {
       <section className="recipe-dashboard-shell" aria-label="My Recipe Book dashboard">
         <div className="recipe-kpi-grid">
           <article className="recipe-kpi-card">
-            <span>Created By</span>
-            <strong>Chef Alex</strong>
-            <p>System owner</p>
+            <span>
+              {isStaffRecipeViewer
+                ? 'Access Level'
+                : 'Created By'}
+            </span>
+            <strong>
+              {isStaffRecipeViewer
+                ? 'Staff'
+                : 'Chef Alex'}
+            </strong>
+            <p>
+              {isStaffRecipeViewer
+                ? 'Recipe viewing only'
+                : 'System owner'}
+            </p>
           </article>
         </div>
 
         <section className="recipe-modules-panel" aria-label="Recipe system modules">
           <div className="recipe-panel-head">
             <div>
-              <p className="recipe-eyebrow">Control Center</p>
-              <h2>Management Panels</h2>
-              <p>Choose one panel to manage the complete flow from masterlist to recipe card to recipe costing.</p>
+              <p className="recipe-eyebrow">
+                {isStaffRecipeViewer
+                  ? 'Staff Access'
+                  : 'Control Center'}
+              </p>
+              <h2>
+                {isStaffRecipeViewer
+                  ? 'Available Module'
+                  : 'Management Panels'}
+              </h2>
+              <p>
+                {isStaffRecipeViewer
+                  ? 'Open the read-only Recipe Cards library.'
+                  : 'Choose one panel to manage the complete flow from masterlist to recipe card to recipe costing.'}
+              </p>
             </div>
           </div>
 
           <div className="recipe-module-grid">
-            {recipeSystemModules.map((module) => (
+            {visibleRecipeSystemModules.map((module) => (
               <Link
                 key={module.id}
                 href={module.href}
