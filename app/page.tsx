@@ -36,6 +36,21 @@ const journeyCountries = [
     note: 'Philippines',
   },
   {
+    name: 'Malaysia',
+    coordinates: [101.6869, 3.139] as [number, number],
+    note: 'Kuala Lumpur, Malaysia',
+  },
+  {
+    name: 'Singapore',
+    coordinates: [103.8198, 1.3521] as [number, number],
+    note: 'Singapore',
+  },
+  {
+    name: 'France',
+    coordinates: [2.2137, 46.2276] as [number, number],
+    note: 'France',
+  },
+  {
     name: 'Europe',
     coordinates: [15.2551, 54.526] as [number, number],
     note: 'Europe',
@@ -191,8 +206,14 @@ export default function Page() {
 
               <div className="panel-hero__content">
                 <div className="panel-hero__text">
-                  <p className="panel-kicker">Executive Chef • Operations Leader • Full-Stack Developer</p>
-                  <h1 className="panel-title">Alexander Hardinan</h1>
+                  <p className="panel-kicker">
+                    Executive Chef • Operations Leader • Full-Stack Developer
+                  </p>
+
+                  <h1 className="panel-title">
+                    Alexander Hardinan
+                  </h1>
+
                   <p className="panel-subtitle">
                     • Founder of Gastronomist International • Founder of GSupport
                     • Founder of Track Me Solutions • Business Operator
@@ -206,6 +227,7 @@ export default function Page() {
                     >
                       About
                     </a>
+
                     <a
                       className="btn btn--ghost"
                       href="#gallery"
@@ -213,12 +235,16 @@ export default function Page() {
                     >
                       Gallery
                     </a>
+
                     <a
                       className="btn btn--ghost"
                       href="/blog"
                       onClick={(event) => handleRouteClick(event, '/blog')}
                     >
-                      <span className="btn-label">Culinary Journal</span>
+                      <span className="btn-label">
+                        Culinary Journal
+                      </span>
+
                       <span className="btn-arrow" aria-hidden="true">
                         →
                       </span>
@@ -241,9 +267,16 @@ export default function Page() {
               </div>
             </section>
 
-            <section className="panel fade-up" id="about" aria-label="About Panel">
+            <section
+              className="panel fade-up"
+              id="about"
+              aria-label="About Panel"
+            >
               <div className="panel-head">
-                <h2 className="panel-h2">About Chef Alex</h2>
+                <h2 className="panel-h2">
+                  About Chef Alex
+                </h2>
+
                 <p className="panel-lead">
                   Executive Chef | Operations Leader | Fine Dining & Luxury Hospitality | Founder of
                   Gastronomist International | Independent Full-Stack Developer
@@ -253,32 +286,45 @@ export default function Page() {
               <div className="panel-body">
                 <div className="panel-split">
                   <div className="panel-copy fade-right">
-                    <h3 className="panel-h3">As a Chef</h3>
+                    <h3 className="panel-h3">
+                      As a Chef
+                    </h3>
+
                     <p>
                       Chef Alex is a visionary culinary leader recognized for precision, creativity, and a deep
                       respect for heritage. His philosophy centers on transforming seasonal, humble ingredients
                       into refined, luxurious creations—each dish telling a story through technique and flavor.
                     </p>
+
                     <p>
                       With a strong record in culinary management, Chef Alex successfully led three major brands
                       in Tabuk, Saudi Arabia, earning regional acclaim for his distinctive approach to fine dining.
                       He managed a brigade of 39 chefs, overseeing operations from concept to execution with excellence.
                     </p>
+
                     <p>
                       Chef Alex is also experienced in launching new establishments, collaborating with Michelin-starred
                       chefs and world-renowned sommeliers. His work reflects an international standard of luxury dining.
                     </p>
+
                     <p>
                       Currently, he leads <strong>The Globe’s Heritage by Chef Alex</strong> in Pattaya, Thailand,
                       elevating the city’s gastronomic reputation to rival Bangkok. Learn more at{' '}
-                      <a href="https://www.theglobeasia.com" target="_blank" rel="noreferrer">
+                      <a
+                        href="https://www.theglobeasia.com"
+                        target="_blank"
+                        rel="noreferrer"
+                      >
                         www.theglobeasia.com
                       </a>
                       .
                     </p>
+
                     <p>
                       Featured in MSN News among the{' '}
-                      <strong>Top 5 Food Experts Who Are Changing the Way We Eat.</strong>{' '}
+                      <strong>
+                        Top 5 Food Experts Who Are Changing the Way We Eat.
+                      </strong>{' '}
                       <a
                         href="https://www.msn.com/en-us/health/nutrition/top-5-food-experts-who-are-changing-the-way-we-eat/ar-AA1NDetW"
                         target="_blank"
@@ -287,6 +333,7 @@ export default function Page() {
                         Read the article here.
                       </a>
                     </p>
+
                     <p>
                       His aspiration is clear — to earn a Michelin Star as a testament to his team’s dedication and
                       those who believe in his craft.
@@ -302,7 +349,10 @@ export default function Page() {
                       className="panel-image"
                     />
 
-                    <div className="panel-gap" aria-hidden="true" />
+                    <div
+                      className="panel-gap"
+                      aria-hidden="true"
+                    />
 
                     <PerformanceWidget />
                   </div>
@@ -310,9 +360,15 @@ export default function Page() {
               </div>
             </section>
 
-            <section className="panel fade-up journey-panel" aria-label="Global Culinary Journey">
+            <section
+              className="panel fade-up journey-panel"
+              aria-label="Global Culinary Journey"
+            >
               <div className="panel-head">
-                <h2 className="panel-h2">Global Culinary Journey</h2>
+                <h2 className="panel-h2">
+                  Global Culinary Journey
+                </h2>
+
                 <p className="panel-lead">
                   A refined visual journey across places that shaped my culinary path, leadership experience,
                   and creative direction.
@@ -321,9 +377,19 @@ export default function Page() {
 
               <div className="panel-body">
                 <div className="journey-shell">
-                  <div className="journey-map-card fade-right" aria-label="Animated culinary geo map">
-                    <div className="journey-orbit journey-orbit--one" aria-hidden="true" />
-                    <div className="journey-orbit journey-orbit--two" aria-hidden="true" />
+                  <div
+                    className="journey-map-card fade-right"
+                    aria-label="Animated culinary geo map"
+                  >
+                    <div
+                      className="journey-orbit journey-orbit--one"
+                      aria-hidden="true"
+                    />
+
+                    <div
+                      className="journey-orbit journey-orbit--two"
+                      aria-hidden="true"
+                    />
 
                     <ComposableMap
                       projection="geoMercator"
@@ -334,32 +400,78 @@ export default function Page() {
                       className="journey-map"
                     >
                       <defs>
-                        <linearGradient id="journeyPinBody" x1="0%" y1="0%" x2="100%" y2="100%">
-                          <stop offset="0%" stopColor="#fff7d4" />
-                          <stop offset="30%" stopColor="#f0b94a" />
-                          <stop offset="68%" stopColor="#d6a13a" />
-                          <stop offset="100%" stopColor="#8a5a10" />
+                        <linearGradient
+                          id="journeyPinBody"
+                          x1="0%"
+                          y1="0%"
+                          x2="100%"
+                          y2="100%"
+                        >
+                          <stop
+                            offset="0%"
+                            stopColor="#fff7d4"
+                          />
+                          <stop
+                            offset="30%"
+                            stopColor="#f0b94a"
+                          />
+                          <stop
+                            offset="68%"
+                            stopColor="#d6a13a"
+                          />
+                          <stop
+                            offset="100%"
+                            stopColor="#8a5a10"
+                          />
                         </linearGradient>
 
-                        <radialGradient id="journeyPinCore" cx="32%" cy="24%" r="78%">
-                          <stop offset="0%" stopColor="#ffffff" />
-                          <stop offset="30%" stopColor="#fff1b8" />
-                          <stop offset="72%" stopColor="#f0b94a" />
-                          <stop offset="100%" stopColor="#b7791f" />
+                        <radialGradient
+                          id="journeyPinCore"
+                          cx="32%"
+                          cy="24%"
+                          r="78%"
+                        >
+                          <stop
+                            offset="0%"
+                            stopColor="#ffffff"
+                          />
+                          <stop
+                            offset="30%"
+                            stopColor="#fff1b8"
+                          />
+                          <stop
+                            offset="72%"
+                            stopColor="#f0b94a"
+                          />
+                          <stop
+                            offset="100%"
+                            stopColor="#b7791f"
+                          />
                         </radialGradient>
                       </defs>
 
                       <Geographies geography={geoUrl}>
                         {({ geographies }) =>
                           geographies.map((geo) => {
-                            const geoName = String(geo.properties.name || '');
-                            const isHighlighted = journeyCountries.some((item) => item.name === geoName);
+                            const geoName = String(
+                              geo.properties.name || ''
+                            );
+
+                            const isHighlighted =
+                              journeyCountries.some(
+                                (item) =>
+                                  item.name === geoName
+                              );
 
                             return (
                               <Geography
                                 key={geo.rsmKey}
                                 geography={geo}
-                                className={isHighlighted ? 'journey-country is-highlighted' : 'journey-country'}
+                                className={
+                                  isHighlighted
+                                    ? 'journey-country is-highlighted'
+                                    : 'journey-country'
+                                }
                               />
                             );
                           })
@@ -372,94 +484,130 @@ export default function Page() {
                         className="journey-line"
                       />
 
-                      {journeyCountries.map((country, index) => (
-                        <Marker key={country.name} coordinates={country.coordinates}>
-                          <g className="journey-marker" style={{ animationDelay: `${index * 0.32}s` }}>
-                            <ellipse
-                              cx={0}
-                              cy={6}
-                              rx={18}
-                              ry={6}
-                              className="journey-marker-shadow"
-                            />
-
-                            <circle
-                              cx={0}
-                              cy={-32}
-                              r={36}
-                              className="journey-marker-aura"
-                            />
-
-                            <circle
-                              cx={0}
-                              cy={-32}
-                              r={22}
-                              className="journey-marker-pulse"
-                            />
-
-                            <g className="journey-marker-pin">
-                              <path
-                                d="M 0 3 C -5 -4 -20 -19 -20 -34 C -20 -46 -11 -55 0 -55 C 11 -55 20 -46 20 -34 C 20 -19 5 -4 0 3 Z"
-                                className="journey-marker-pin-body"
+                      {journeyCountries.map(
+                        (country, index) => (
+                          <Marker
+                            key={country.name}
+                            coordinates={country.coordinates}
+                          >
+                            <g
+                              className="journey-marker"
+                              style={{
+                                animationDelay: `${index * 0.32}s`,
+                              }}
+                            >
+                              <ellipse
+                                cx={0}
+                                cy={6}
+                                rx={18}
+                                ry={6}
+                                className="journey-marker-shadow"
                               />
 
                               <circle
                                 cx={0}
-                                cy={-34}
-                                r={10.5}
-                                className="journey-marker-pin-core"
+                                cy={-32}
+                                r={36}
+                                className="journey-marker-aura"
                               />
 
-                              <ellipse
-                                cx={-4}
-                                cy={-39}
-                                rx={4.2}
-                                ry={6.2}
-                                className="journey-marker-pin-shine"
+                              <circle
+                                cx={0}
+                                cy={-32}
+                                r={22}
+                                className="journey-marker-pulse"
                               />
+
+                              <g className="journey-marker-pin">
+                                <path
+                                  d="M 0 3 C -5 -4 -20 -19 -20 -34 C -20 -46 -11 -55 0 -55 C 11 -55 20 -46 20 -34 C 20 -19 5 -4 0 3 Z"
+                                  className="journey-marker-pin-body"
+                                />
+
+                                <circle
+                                  cx={0}
+                                  cy={-34}
+                                  r={10.5}
+                                  className="journey-marker-pin-core"
+                                />
+
+                                <ellipse
+                                  cx={-4}
+                                  cy={-39}
+                                  rx={4.2}
+                                  ry={6.2}
+                                  className="journey-marker-pin-shine"
+                                />
+                              </g>
+
+                              <text
+                                textAnchor="middle"
+                                y={-68}
+                                className="journey-marker-label"
+                              >
+                                {country.name}
+                              </text>
                             </g>
-
-                            <text
-                              textAnchor="middle"
-                              y={-68}
-                              className="journey-marker-label"
-                            >
-                              {country.name}
-                            </text>
-                          </g>
-                        </Marker>
-                      ))}
+                          </Marker>
+                        )
+                      )}
                     </ComposableMap>
                   </div>
 
                   <div className="journey-copy fade-left">
-                    <p className="journey-kicker">Editorial Map</p>
-                    <h3 className="journey-title">Culinary Path Across Borders</h3>
+                    <p className="journey-kicker">
+                      Editorial Map
+                    </p>
+
+                    <h3 className="journey-title">
+                      Culinary Path Across Borders
+                    </h3>
+
                     <p className="journey-text">
-                      Across the Philippines, Saudi Arabia, Thailand, and Europe, this visual piece reflects
-                      movement, discipline, inspiration, and the destinations that shaped a refined hospitality journey.
+                      Across the Philippines, Saudi Arabia, Thailand, Malaysia, Singapore, France, and Europe,
+                      this visual piece reflects movement, discipline, inspiration, and the destinations that shaped
+                      a refined hospitality journey.
                     </p>
 
                     <div className="journey-list">
-                      {journeyCountries.map((country) => (
-                        <div className="journey-item" key={country.name}>
-                          <span className="journey-dot" />
-                          <div>
-                            <strong>{country.name}</strong>
-                            <small>{country.note}</small>
+                      {journeyCountries.map(
+                        (country) => (
+                          <div
+                            className="journey-item"
+                            key={country.name}
+                          >
+                            <span className="journey-dot" />
+
+                            <div>
+                              <strong>
+                                {country.name}
+                              </strong>
+
+                              <small>
+                                {country.note}
+                              </small>
+                            </div>
                           </div>
-                        </div>
-                      ))}
+                        )
+                      )}
                     </div>
                   </div>
                 </div>
               </div>
             </section>
 
-            <section className="panel fade-up" aria-label="Cinematic Feature Panel">
+            <section
+              className="panel fade-up"
+              aria-label="Cinematic Feature Panel"
+            >
               <div className="panel-head">
-                <h2 className="panel-h2">Cinematic Feature</h2>
-                <p className="panel-lead">A short visual moodboard of craft, discipline, and precision.</p>
+                <h2 className="panel-h2">
+                  Cinematic Feature
+                </h2>
+
+                <p className="panel-lead">
+                  A short visual moodboard of craft, discipline, and precision.
+                </p>
               </div>
 
               <div className="panel-body">
@@ -473,46 +621,76 @@ export default function Page() {
                     preload="metadata"
                     poster="/cinema-poster.png"
                   >
-                    <source src="/cinema.mp4" type="video/mp4" />
+                    <source
+                      src="/cinema.mp4"
+                      type="video/mp4"
+                    />
+
                     Your browser does not support the video tag.
                   </video>
 
-                  <div className="cinema-overlay" aria-hidden="true" />
-                  <div className="cinema-vignette" aria-hidden="true" />
+                  <div
+                    className="cinema-overlay"
+                    aria-hidden="true"
+                  />
+
+                  <div
+                    className="cinema-vignette"
+                    aria-hidden="true"
+                  />
                 </div>
               </div>
             </section>
 
-            <section className="panel fade-up" aria-label="Roles Panel">
+            <section
+              className="panel fade-up"
+              aria-label="Roles Panel"
+            >
               <div className="panel-head">
-                <h2 className="panel-h2">Roles & Focus</h2>
-                <p className="panel-lead">Operational leadership, creative execution, and modern digital craft.</p>
+                <h2 className="panel-h2">
+                  Roles & Focus
+                </h2>
+
+                <p className="panel-lead">
+                  Operational leadership, creative execution, and modern digital craft.
+                </p>
               </div>
 
               <div className="panel-body">
                 <div className="role-grid">
                   <article className="role-card fade-right">
-                    <h3 className="panel-h3">As a General Manager</h3>
+                    <h3 className="panel-h3">
+                      As a General Manager
+                    </h3>
+
                     <p>
                       Beyond the kitchen, Chef Alex excels as a strategic business leader. He has managed multi-brand
                       operations with over 150 employees, establishing systems that drive efficiency and growth.
                     </p>
+
                     <p>
                       His leadership balances creativity and structure, enabling smooth coordination across departments—
                       from innovation to expansion.
                     </p>
+
                     <p>
                       For Chef Alex, excellence in management comes from the same discipline as cooking:{' '}
-                      <strong>precision, structure, and vision.</strong>
+                      <strong>
+                        precision, structure, and vision.
+                      </strong>
                     </p>
                   </article>
 
                   <article className="role-card fade-left">
-                    <h3 className="panel-h3">As a Mixologist</h3>
+                    <h3 className="panel-h3">
+                      As a Mixologist
+                    </h3>
+
                     <p>
                       Chef Alex’s passion for the culinary arts extends to mixology. His cocktails reflect his cuisine—
                       infusions of technique, story, and balance. Each drink captures a narrative within the glass.
                     </p>
+
                     <Image
                       src="/about-mixology.png"
                       alt="Mixology by Chef Alex"
@@ -523,19 +701,31 @@ export default function Page() {
                   </article>
 
                   <article className="role-card fade-right">
-                    <h3 className="panel-h3">Beyond the Kitchen</h3>
+                    <h3 className="panel-h3">
+                      Beyond the Kitchen
+                    </h3>
+
                     <p>
                       Outside of his culinary and managerial pursuits, Chef Alex is also a website designer and data
                       analyst, driven by curiosity and creativity in digital design and analytics.
                     </p>
+
                     <p>
-                      He is the Founder and President of <strong>Gastronomist International</strong>, a global
-                      organization that supports and celebrates chefs worldwide, fostering collaboration and passion
-                      for modern gastronomy.
+                      He is the Founder and President of{' '}
+                      <strong>
+                        Gastronomist International
+                      </strong>
+                      , a global organization that supports and celebrates chefs worldwide, fostering collaboration and
+                      passion for modern gastronomy.
                     </p>
+
                     <p>
                       Visit{' '}
-                      <a href="https://www.gastronomistinternational.com" target="_blank" rel="noreferrer">
+                      <a
+                        href="https://www.gastronomistinternational.com"
+                        target="_blank"
+                        rel="noreferrer"
+                      >
                         www.gastronomistinternational.com
                       </a>{' '}
                       to learn more.
@@ -543,7 +733,10 @@ export default function Page() {
                   </article>
 
                   <article className="role-card fade-left">
-                    <h3 className="panel-h3">Portrait</h3>
+                    <h3 className="panel-h3">
+                      Portrait
+                    </h3>
+
                     <Image
                       src="/about-digital.png"
                       alt="Chef Alex Digital Work"
@@ -556,28 +749,63 @@ export default function Page() {
               </div>
             </section>
 
-            <section className="panel fade-up" id="gallery" aria-label="Gallery Panel">
+            <section
+              className="panel fade-up"
+              id="gallery"
+              aria-label="Gallery Panel"
+            >
               <div className="panel-head">
-                <h2 className="panel-h2">Gallery</h2>
-                <p className="panel-lead">A curated visual selection across cuisine, craft, and detail.</p>
+                <h2 className="panel-h2">
+                  Gallery
+                </h2>
+
+                <p className="panel-lead">
+                  A curated visual selection across cuisine, craft, and detail.
+                </p>
               </div>
 
               <div className="panel-body">
                 <Swiper
-                  modules={[Autoplay, Pagination]}
+                  modules={[
+                    Autoplay,
+                    Pagination,
+                  ]}
                   spaceBetween={20}
-                  pagination={{ clickable: true }}
-                  autoplay={{ delay: 2500, disableOnInteraction: false }}
-                  breakpoints={{
-                    320: { slidesPerView: 2 },
-                    768: { slidesPerView: 3 },
-                    1024: { slidesPerView: 6 },
+                  pagination={{
+                    clickable: true,
                   }}
-                  style={{ paddingBottom: '2rem' }}
+                  autoplay={{
+                    delay: 2500,
+                    disableOnInteraction: false,
+                  }}
+                  breakpoints={{
+                    320: {
+                      slidesPerView: 2,
+                    },
+                    768: {
+                      slidesPerView: 3,
+                    },
+                    1024: {
+                      slidesPerView: 6,
+                    },
+                  }}
+                  style={{
+                    paddingBottom: '2rem',
+                  }}
                 >
-                  {['/g1-v2.png', '/g2-v2.png', '/g3-v2.png', '/g4-v2.png', '/g5-v2.png', '/g6-v2.png'].map((src, i) => (
+                  {[
+                    '/g1-v2.png',
+                    '/g2-v2.png',
+                    '/g3-v2.png',
+                    '/g4-v2.png',
+                    '/g5-v2.png',
+                    '/g6-v2.png',
+                  ].map((src, i) => (
                     <SwiperSlide key={i}>
-                      <ImageCard src={src} alt={`Gallery image ${i + 1}`} />
+                      <ImageCard
+                        src={src}
+                        alt={`Gallery image ${i + 1}`}
+                      />
                     </SwiperSlide>
                   ))}
                 </Swiper>
@@ -585,56 +813,118 @@ export default function Page() {
             </section>
           </div>
 
-          <aside className="dash-rail" aria-label="Right Rail">
-            <section className="panel panel-widget fade-up" aria-label="Services Widget">
+          <aside
+            className="dash-rail"
+            aria-label="Right Rail"
+          >
+            <section
+              className="panel panel-widget fade-up"
+              aria-label="Services Widget"
+            >
               <div className="panel-head">
-                <h2 className="panel-h2">What I Can Do</h2>
-                <p className="panel-lead">Chef-driven execution + modern systems thinking.</p>
+                <h2 className="panel-h2">
+                  What I Can Do
+                </h2>
+
+                <p className="panel-lead">
+                  Chef-driven execution + modern systems thinking.
+                </p>
               </div>
 
               <div className="panel-body">
                 <ul className="widget-list">
                   <li className="widget-item">
-                    <span className="widget-title">Culinary Leadership</span>
-                    <span className="widget-meta">Operations • Training • Standards</span>
+                    <span className="widget-title">
+                      Culinary Leadership
+                    </span>
+
+                    <span className="widget-meta">
+                      Operations • Training • Standards
+                    </span>
                   </li>
+
                   <li className="widget-item">
-                    <span className="widget-title">Concept & Menu Development</span>
-                    <span className="widget-meta">Modern gastronomy • Luxury dining</span>
+                    <span className="widget-title">
+                      Concept & Menu Development
+                    </span>
+
+                    <span className="widget-meta">
+                      Modern gastronomy • Luxury dining
+                    </span>
                   </li>
+
                   <li className="widget-item">
-                    <span className="widget-title">Hospitality Systems</span>
-                    <span className="widget-meta">Process • Control • Performance</span>
+                    <span className="widget-title">
+                      Hospitality Systems
+                    </span>
+
+                    <span className="widget-meta">
+                      Process • Control • Performance
+                    </span>
                   </li>
+
                   <li className="widget-item">
-                    <span className="widget-title">Digital Design & Analytics</span>
-                    <span className="widget-meta">UI • Data • Full-stack builds</span>
+                    <span className="widget-title">
+                      Digital Design & Analytics
+                    </span>
+
+                    <span className="widget-meta">
+                      UI • Data • Full-stack builds
+                    </span>
                   </li>
                 </ul>
               </div>
             </section>
 
-            <section className="panel panel-widget fade-up" aria-label="Portfolio Preview Widget">
+            <section
+              className="panel panel-widget fade-up"
+              aria-label="Portfolio Preview Widget"
+            >
               <div className="panel-head">
-                <h2 className="panel-h2">Quick Preview</h2>
-                <p className="panel-lead">A compact snapshot from the gallery.</p>
+                <h2 className="panel-h2">
+                  Quick Preview
+                </h2>
+
+                <p className="panel-lead">
+                  A compact snapshot from the gallery.
+                </p>
               </div>
 
               <div className="panel-body">
                 <div className="rail-gallery">
-                  {['/g1-v2.png', '/g2-v2.png', '/g3-v2.png', '/g4-v2.png'].map((src, i) => (
-                    <div key={i} className="rail-thumb">
-                      <Image src={src} alt={`Preview ${i + 1}`} fill />
+                  {[
+                    '/g1-v2.png',
+                    '/g2-v2.png',
+                    '/g3-v2.png',
+                    '/g4-v2.png',
+                  ].map((src, i) => (
+                    <div
+                      key={i}
+                      className="rail-thumb"
+                    >
+                      <Image
+                        src={src}
+                        alt={`Preview ${i + 1}`}
+                        fill
+                      />
                     </div>
                   ))}
                 </div>
               </div>
             </section>
 
-            <section className="panel panel-widget fade-up" aria-label="Testimonial Widget">
+            <section
+              className="panel panel-widget fade-up"
+              aria-label="Testimonial Widget"
+            >
               <div className="panel-head">
-                <h2 className="panel-h2">Testimonial</h2>
-                <p className="panel-lead">A short signal of trust and consistency.</p>
+                <h2 className="panel-h2">
+                  Testimonial
+                </h2>
+
+                <p className="panel-lead">
+                  A short signal of trust and consistency.
+                </p>
               </div>
 
               <div className="panel-body">
@@ -642,14 +932,25 @@ export default function Page() {
                   “Precision, calm leadership, and a modern standard of execution. Every service runs like a system —
                   without losing soul.”
                 </blockquote>
-                <div className="quote-by">— Hospitality Partner</div>
+
+                <div className="quote-by">
+                  — Hospitality Partner
+                </div>
               </div>
             </section>
 
-            <section className="panel panel-widget fade-up" aria-label="CTA Widget">
+            <section
+              className="panel panel-widget fade-up"
+              aria-label="CTA Widget"
+            >
               <div className="panel-head">
-                <h2 className="panel-h2">Connect</h2>
-                <p className="panel-lead">Select the destination.</p>
+                <h2 className="panel-h2">
+                  Connect
+                </h2>
+
+                <p className="panel-lead">
+                  Select the destination.
+                </p>
               </div>
 
               <div className="panel-body">
@@ -657,13 +958,25 @@ export default function Page() {
                   <a
                     className="btn btn--primary"
                     href="/blog"
-                    onClick={(event) => handleRouteClick(event, '/blog')}
+                    onClick={(event) =>
+                      handleRouteClick(
+                        event,
+                        '/blog'
+                      )
+                    }
                   >
-                    <span className="btn-label">Culinary Journal</span>
-                    <span className="btn-arrow" aria-hidden="true">
+                    <span className="btn-label">
+                      Culinary Journal
+                    </span>
+
+                    <span
+                      className="btn-arrow"
+                      aria-hidden="true"
+                    >
                       →
                     </span>
                   </a>
+
                   <a
                     className="btn btn--ghost"
                     href="https://www.theglobeasia.com"
@@ -671,11 +984,18 @@ export default function Page() {
                     rel="noreferrer"
                     onClick={handleExternalClick}
                   >
-                    <span className="btn-label">The Globe Asia</span>
-                    <span className="btn-arrow" aria-hidden="true">
+                    <span className="btn-label">
+                      The Globe Asia
+                    </span>
+
+                    <span
+                      className="btn-arrow"
+                      aria-hidden="true"
+                    >
                       →
                     </span>
                   </a>
+
                   <a
                     className="btn btn--ghost"
                     href="https://www.gastronomistinternational.com"
@@ -683,8 +1003,14 @@ export default function Page() {
                     rel="noreferrer"
                     onClick={handleExternalClick}
                   >
-                    <span className="btn-label">Gastronomist International</span>
-                    <span className="btn-arrow" aria-hidden="true">
+                    <span className="btn-label">
+                      Gastronomist International
+                    </span>
+
+                    <span
+                      className="btn-arrow"
+                      aria-hidden="true"
+                    >
                       →
                     </span>
                   </a>
@@ -781,7 +1107,16 @@ export default function Page() {
           z-index: 2147483647;
           pointer-events: none;
           transform: translate(-50%, -50%);
-          animation: runnerMoveForward 900ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+          animation:
+            runnerMoveForward
+            900ms
+            cubic-bezier(
+              0.22,
+              1,
+              0.36,
+              1
+            )
+            forwards;
         }
 
         .chef-runner[data-direction='back'] {
@@ -793,8 +1128,23 @@ export default function Page() {
           width: 62px;
           height: 46px;
           transform-origin: center;
-          animation: runnerBounce 280ms ease-in-out infinite;
-          filter: drop-shadow(0 10px 14px rgba(11, 15, 16, 0.22));
+          animation:
+            runnerBounce
+            280ms
+            ease-in-out
+            infinite;
+          filter:
+            drop-shadow(
+              0
+              10px
+              14px
+              rgba(
+                11,
+                15,
+                16,
+                0.22
+              )
+            );
         }
 
         .runner-hat--one {
@@ -803,7 +1153,11 @@ export default function Page() {
           top: 0;
           width: 17px;
           height: 12px;
-          border-radius: 999px 999px 6px 6px;
+          border-radius:
+            999px
+            999px
+            6px
+            6px;
           background: #ffffff;
           box-shadow:
             -7px 4px 0 #ffffff,
@@ -830,7 +1184,17 @@ export default function Page() {
           height: 16px;
           border-radius: 999px;
           background: #d8a169;
-          box-shadow: inset -3px -2px 0 rgba(83, 48, 22, 0.12);
+          box-shadow:
+            inset
+            -3px
+            -2px
+            0
+            rgba(
+              83,
+              48,
+              22,
+              0.12
+            );
           z-index: 2;
         }
 
@@ -840,8 +1204,17 @@ export default function Page() {
           top: 27px;
           width: 16px;
           height: 16px;
-          border-radius: 8px 8px 6px 6px;
-          background: linear-gradient(145deg, #111827, #2a2f33);
+          border-radius:
+            8px
+            8px
+            6px
+            6px;
+          background:
+            linear-gradient(
+              145deg,
+              #111827,
+              #2a2f33
+            );
           z-index: 2;
         }
 
@@ -859,27 +1232,43 @@ export default function Page() {
         .runner-arm--front {
           left: 34px;
           top: 30px;
-          animation: runnerArmFront 280ms ease-in-out infinite;
+          animation:
+            runnerArmFront
+            280ms
+            ease-in-out
+            infinite;
         }
 
         .runner-arm--back {
           left: 16px;
           top: 30px;
-          animation: runnerArmBack 280ms ease-in-out infinite;
+          animation:
+            runnerArmBack
+            280ms
+            ease-in-out
+            infinite;
         }
 
         .runner-leg--front {
           left: 34px;
           top: 42px;
           background: #20272b;
-          animation: runnerLegFront 280ms ease-in-out infinite;
+          animation:
+            runnerLegFront
+            280ms
+            ease-in-out
+            infinite;
         }
 
         .runner-leg--back {
           left: 17px;
           top: 42px;
           background: #20272b;
-          animation: runnerLegBack 280ms ease-in-out infinite;
+          animation:
+            runnerLegBack
+            280ms
+            ease-in-out
+            infinite;
         }
 
         .runner-trail {
@@ -889,56 +1278,100 @@ export default function Page() {
           width: 18px;
           height: 4px;
           border-radius: 999px;
-          background: linear-gradient(90deg, transparent, rgba(214, 161, 58, 0.55));
-          animation: runnerTrail 280ms ease-in-out infinite;
+          background:
+            linear-gradient(
+              90deg,
+              transparent,
+              rgba(
+                214,
+                161,
+                58,
+                0.55
+              )
+            );
+          animation:
+            runnerTrail
+            280ms
+            ease-in-out
+            infinite;
         }
 
-        .chef-runner[data-direction='back'] .runner-person {
+        .chef-runner[data-direction='back']
+          .runner-person {
           transform: scaleX(-1);
         }
 
         @keyframes buttonSweep {
           from {
-            transform: translateX(-120%) rotate(10deg);
+            transform:
+              translateX(-120%)
+              rotate(10deg);
           }
+
           to {
-            transform: translateX(430%) rotate(10deg);
+            transform:
+              translateX(430%)
+              rotate(10deg);
           }
         }
 
         @keyframes runnerMoveForward {
           0% {
             opacity: 0;
-            transform: translate(-50%, -50%) translateX(-10px) scale(0.84);
+            transform:
+              translate(-50%, -50%)
+              translateX(-10px)
+              scale(0.84);
           }
+
           16% {
             opacity: 1;
           }
+
           78% {
             opacity: 1;
-            transform: translate(-50%, -50%) translateX(92px) scale(1);
+            transform:
+              translate(-50%, -50%)
+              translateX(92px)
+              scale(1);
           }
+
           100% {
             opacity: 0;
-            transform: translate(-50%, -50%) translateX(132px) scale(0.9);
+            transform:
+              translate(-50%, -50%)
+              translateX(132px)
+              scale(0.9);
           }
         }
 
         @keyframes runnerMoveBack {
           0% {
             opacity: 0;
-            transform: translate(-50%, -50%) translateX(10px) scale(0.84);
+            transform:
+              translate(-50%, -50%)
+              translateX(10px)
+              scale(0.84);
           }
+
           16% {
             opacity: 1;
           }
+
           78% {
             opacity: 1;
-            transform: translate(-50%, -50%) translateX(-92px) scale(1);
+            transform:
+              translate(-50%, -50%)
+              translateX(-92px)
+              scale(1);
           }
+
           100% {
             opacity: 0;
-            transform: translate(-50%, -50%) translateX(-132px) scale(0.9);
+            transform:
+              translate(-50%, -50%)
+              translateX(-132px)
+              scale(0.9);
           }
         }
 
@@ -947,6 +1380,7 @@ export default function Page() {
           100% {
             translate: 0 0;
           }
+
           50% {
             translate: 0 -3px;
           }
@@ -957,6 +1391,7 @@ export default function Page() {
           100% {
             transform: rotate(34deg);
           }
+
           50% {
             transform: rotate(-38deg);
           }
@@ -967,6 +1402,7 @@ export default function Page() {
           100% {
             transform: rotate(-42deg);
           }
+
           50% {
             transform: rotate(34deg);
           }
@@ -977,6 +1413,7 @@ export default function Page() {
           100% {
             transform: rotate(-35deg);
           }
+
           50% {
             transform: rotate(42deg);
           }
@@ -987,6 +1424,7 @@ export default function Page() {
           100% {
             transform: rotate(38deg);
           }
+
           50% {
             transform: rotate(-35deg);
           }
@@ -998,6 +1436,7 @@ export default function Page() {
             opacity: 0.35;
             transform: scaleX(0.7);
           }
+
           50% {
             opacity: 0.9;
             transform: scaleX(1.18);
@@ -1011,7 +1450,9 @@ export default function Page() {
 
         .journey-shell {
           display: grid;
-          grid-template-columns: minmax(0, 1.35fr) minmax(260px, 0.65fr);
+          grid-template-columns:
+            minmax(0, 1.35fr)
+            minmax(260px, 0.65fr);
           gap: 18px;
           align-items: stretch;
         }
@@ -1019,39 +1460,125 @@ export default function Page() {
         .journey-map-card {
           min-height: 390px;
           border-radius: 22px;
-          border: 1px solid rgba(214, 161, 58, 0.24);
+          border:
+            1px
+            solid
+            rgba(
+              214,
+              161,
+              58,
+              0.24
+            );
           background:
-            radial-gradient(circle at 30% 18%, rgba(240, 185, 74, 0.16), transparent 30%),
-            radial-gradient(circle at 82% 72%, rgba(255, 200, 90, 0.12), transparent 28%),
-            linear-gradient(135deg, rgba(255, 255, 255, 0.95), rgba(245, 240, 230, 0.74));
-          box-shadow: 0 22px 60px rgba(11, 15, 16, 0.1);
+            radial-gradient(
+              circle at 30% 18%,
+              rgba(
+                240,
+                185,
+                74,
+                0.16
+              ),
+              transparent 30%
+            ),
+            radial-gradient(
+              circle at 82% 72%,
+              rgba(
+                255,
+                200,
+                90,
+                0.12
+              ),
+              transparent 28%
+            ),
+            linear-gradient(
+              135deg,
+              rgba(
+                255,
+                255,
+                255,
+                0.95
+              ),
+              rgba(
+                245,
+                240,
+                230,
+                0.74
+              )
+            );
+          box-shadow:
+            0 22px 60px
+            rgba(
+              11,
+              15,
+              16,
+              0.1
+            );
           overflow: hidden;
           position: relative;
-          animation: journeyCardFloat 7s ease-in-out infinite;
+          animation:
+            journeyCardFloat
+            7s
+            ease-in-out
+            infinite;
         }
 
         .journey-map-card::before {
           content: '';
           position: absolute;
           inset: -25%;
-          background: conic-gradient(
-            from 180deg,
-            transparent,
-            rgba(214, 161, 58, 0.08),
-            rgba(255, 200, 90, 0.14),
-            transparent,
-            rgba(214, 161, 58, 0.08),
-            transparent
-          );
-          animation: journeyGlowSpin 18s linear infinite;
+          background:
+            conic-gradient(
+              from 180deg,
+              transparent,
+              rgba(
+                214,
+                161,
+                58,
+                0.08
+              ),
+              rgba(
+                255,
+                200,
+                90,
+                0.14
+              ),
+              transparent,
+              rgba(
+                214,
+                161,
+                58,
+                0.08
+              ),
+              transparent
+            );
+          animation:
+            journeyGlowSpin
+            18s
+            linear
+            infinite;
           pointer-events: none;
         }
 
         .journey-orbit {
           position: absolute;
           border-radius: 999px;
-          border: 1px solid rgba(214, 161, 58, 0.16);
-          box-shadow: 0 0 24px rgba(255, 200, 90, 0.16);
+          border:
+            1px
+            solid
+            rgba(
+              214,
+              161,
+              58,
+              0.16
+            );
+          box-shadow:
+            0 0 24px
+            rgba(
+              255,
+              200,
+              90,
+              0.16
+            );
           pointer-events: none;
         }
 
@@ -1060,7 +1587,11 @@ export default function Page() {
           height: 220px;
           right: -62px;
           top: -66px;
-          animation: journeyOrbitOne 9s ease-in-out infinite;
+          animation:
+            journeyOrbitOne
+            9s
+            ease-in-out
+            infinite;
         }
 
         .journey-orbit--two {
@@ -1068,7 +1599,11 @@ export default function Page() {
           height: 160px;
           left: -44px;
           bottom: -42px;
-          animation: journeyOrbitTwo 8s ease-in-out infinite;
+          animation:
+            journeyOrbitTwo
+            8s
+            ease-in-out
+            infinite;
         }
 
         :global(.journey-map) {
@@ -1077,27 +1612,85 @@ export default function Page() {
           min-height: 390px;
           position: relative;
           z-index: 1;
-          animation: journeyMapBreathe 9s ease-in-out infinite;
+          animation:
+            journeyMapBreathe
+            9s
+            ease-in-out
+            infinite;
         }
 
         :global(.journey-country) {
-          fill: rgba(37, 43, 45, 0.18);
-          stroke: rgba(155, 106, 32, 0.18);
+          fill:
+            rgba(
+              37,
+              43,
+              45,
+              0.18
+            );
+          stroke:
+            rgba(
+              155,
+              106,
+              32,
+              0.18
+            );
           stroke-width: 0.45;
           outline: none;
-          transition: fill 180ms ease, stroke 180ms ease, filter 180ms ease;
+          transition:
+            fill 180ms ease,
+            stroke 180ms ease,
+            filter 180ms ease;
         }
 
         :global(.journey-country:hover) {
-          fill: rgba(214, 161, 58, 0.24);
-          stroke: rgba(155, 106, 32, 0.45);
+          fill:
+            rgba(
+              214,
+              161,
+              58,
+              0.24
+            );
+          stroke:
+            rgba(
+              155,
+              106,
+              32,
+              0.45
+            );
         }
 
-        :global(.journey-country.is-highlighted) {
-          fill: rgba(214, 161, 58, 0.5);
-          stroke: rgba(155, 106, 32, 0.9);
-          filter: drop-shadow(0 0 10px rgba(255, 200, 90, 0.45));
-          animation: journeyCountryGlow 3.6s ease-in-out infinite;
+        :global(
+          .journey-country.is-highlighted
+        ) {
+          fill:
+            rgba(
+              214,
+              161,
+              58,
+              0.5
+            );
+          stroke:
+            rgba(
+              155,
+              106,
+              32,
+              0.9
+            );
+          filter:
+            drop-shadow(
+              0 0 10px
+              rgba(
+                255,
+                200,
+                90,
+                0.45
+              )
+            );
+          animation:
+            journeyCountryGlow
+            3.6s
+            ease-in-out
+            infinite;
         }
 
         :global(.journey-line) {
@@ -1106,68 +1699,199 @@ export default function Page() {
           stroke-linecap: round;
           stroke-dasharray: 10 10;
           fill: none;
-          animation: journeyDash 3.1s linear infinite;
-          filter: drop-shadow(0 0 9px rgba(255, 200, 90, 0.7));
+          animation:
+            journeyDash
+            3.1s
+            linear
+            infinite;
+          filter:
+            drop-shadow(
+              0 0 9px
+              rgba(
+                255,
+                200,
+                90,
+                0.7
+              )
+            );
         }
 
         :global(.journey-marker) {
           transform-box: fill-box;
           transform-origin: center bottom;
-          animation: journeyMarkerFloat 3.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+          animation:
+            journeyMarkerFloat
+            3.4s
+            cubic-bezier(
+              0.22,
+              1,
+              0.36,
+              1
+            )
+            infinite;
         }
 
         :global(.journey-marker-shadow) {
-          fill: rgba(23, 29, 31, 0.26);
+          fill:
+            rgba(
+              23,
+              29,
+              31,
+              0.26
+            );
           transform-box: fill-box;
           transform-origin: center;
           filter: blur(1.4px);
-          animation: journeyMarkerShadow 3.4s ease-in-out infinite;
+          animation:
+            journeyMarkerShadow
+            3.4s
+            ease-in-out
+            infinite;
         }
 
         :global(.journey-marker-aura) {
-          fill: rgba(255, 200, 90, 0.08);
-          stroke: rgba(214, 161, 58, 0.42);
+          fill:
+            rgba(
+              255,
+              200,
+              90,
+              0.08
+            );
+          stroke:
+            rgba(
+              214,
+              161,
+              58,
+              0.42
+            );
           stroke-width: 1.4;
           transform-box: fill-box;
           transform-origin: center;
-          animation: journeyAura 2.8s ease-in-out infinite;
-          filter: drop-shadow(0 0 14px rgba(255, 200, 90, 0.46));
+          animation:
+            journeyAura
+            2.8s
+            ease-in-out
+            infinite;
+          filter:
+            drop-shadow(
+              0 0 14px
+              rgba(
+                255,
+                200,
+                90,
+                0.46
+              )
+            );
         }
 
         :global(.journey-marker-pulse) {
-          fill: rgba(240, 185, 74, 0.3);
-          stroke: rgba(255, 255, 255, 0.5);
+          fill:
+            rgba(
+              240,
+              185,
+              74,
+              0.3
+            );
+          stroke:
+            rgba(
+              255,
+              255,
+              255,
+              0.5
+            );
           stroke-width: 1;
           transform-box: fill-box;
           transform-origin: center;
-          animation: journeyPulse 2.05s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+          animation:
+            journeyPulse
+            2.05s
+            cubic-bezier(
+              0.22,
+              1,
+              0.36,
+              1
+            )
+            infinite;
         }
 
         :global(.journey-marker-pin) {
           transform-box: fill-box;
           transform-origin: center bottom;
-          animation: journeyPinDepth 3.4s ease-in-out infinite;
+          animation:
+            journeyPinDepth
+            3.4s
+            ease-in-out
+            infinite;
           filter:
-            drop-shadow(0 8px 5px rgba(85, 52, 13, 0.3))
-            drop-shadow(0 15px 12px rgba(214, 161, 58, 0.28));
+            drop-shadow(
+              0 8px 5px
+              rgba(
+                85,
+                52,
+                13,
+                0.3
+              )
+            )
+            drop-shadow(
+              0 15px 12px
+              rgba(
+                214,
+                161,
+                58,
+                0.28
+              )
+            );
         }
 
-        :global(.journey-marker-pin-body) {
+        :global(
+          .journey-marker-pin-body
+        ) {
           fill: url(#journeyPinBody);
-          stroke: rgba(118, 73, 12, 0.82);
+          stroke:
+            rgba(
+              118,
+              73,
+              12,
+              0.82
+            );
           stroke-width: 1.6;
           stroke-linejoin: round;
         }
 
-        :global(.journey-marker-pin-core) {
+        :global(
+          .journey-marker-pin-core
+        ) {
           fill: url(#journeyPinCore);
-          stroke: rgba(255, 255, 255, 0.96);
+          stroke:
+            rgba(
+              255,
+              255,
+              255,
+              0.96
+            );
           stroke-width: 2.2;
-          filter: drop-shadow(0 2px 4px rgba(109, 67, 12, 0.28));
+          filter:
+            drop-shadow(
+              0 2px 4px
+              rgba(
+                109,
+                67,
+                12,
+                0.28
+              )
+            );
         }
 
-        :global(.journey-marker-pin-shine) {
-          fill: rgba(255, 255, 255, 0.82);
+        :global(
+          .journey-marker-pin-shine
+        ) {
+          fill:
+            rgba(
+              255,
+              255,
+              255,
+              0.82
+            );
           opacity: 0.9;
           transform: rotate(-24deg);
           transform-box: fill-box;
@@ -1179,23 +1903,67 @@ export default function Page() {
           font-size: 13px;
           font-weight: 900;
           paint-order: stroke;
-          stroke: rgba(255, 255, 255, 0.96);
+          stroke:
+            rgba(
+              255,
+              255,
+              255,
+              0.96
+            );
           stroke-width: 5px;
           stroke-linejoin: round;
-          filter: drop-shadow(0 3px 4px rgba(23, 29, 31, 0.16));
+          filter:
+            drop-shadow(
+              0 3px 4px
+              rgba(
+                23,
+                29,
+                31,
+                0.16
+              )
+            );
         }
 
         .journey-copy {
           border-radius: 22px;
-          border: 1px solid rgba(214, 161, 58, 0.22);
+          border:
+            1px
+            solid
+            rgba(
+              214,
+              161,
+              58,
+              0.22
+            );
           background:
-            radial-gradient(circle at top right, rgba(240, 185, 74, 0.12), transparent 36%),
-            rgba(255, 255, 255, 0.78);
+            radial-gradient(
+              circle at top right,
+              rgba(
+                240,
+                185,
+                74,
+                0.12
+              ),
+              transparent 36%
+            ),
+            rgba(
+              255,
+              255,
+              255,
+              0.78
+            );
           padding: 20px;
           display: flex;
           flex-direction: column;
           justify-content: center;
-          box-shadow: 0 18px 46px rgba(11, 15, 16, 0.08);
+          box-shadow:
+            0 18px 46px
+            rgba(
+              11,
+              15,
+              16,
+              0.08
+            );
         }
 
         .journey-kicker {
@@ -1210,14 +1978,25 @@ export default function Page() {
         .journey-title {
           margin: 0 0 10px;
           color: #171d1f;
-          font-size: clamp(22px, 2.2vw, 34px);
+          font-size:
+            clamp(
+              22px,
+              2.2vw,
+              34px
+            );
           line-height: 1.05;
           letter-spacing: -0.04em;
         }
 
         .journey-text {
           margin: 0;
-          color: rgba(23, 29, 31, 0.72);
+          color:
+            rgba(
+              23,
+              29,
+              31,
+              0.72
+            );
           font-size: 14px;
           line-height: 1.65;
         }
@@ -1233,8 +2012,22 @@ export default function Page() {
           gap: 10px;
           align-items: flex-start;
           border-radius: 16px;
-          border: 1px solid rgba(214, 161, 58, 0.18);
-          background: rgba(255, 255, 255, 0.62);
+          border:
+            1px
+            solid
+            rgba(
+              214,
+              161,
+              58,
+              0.18
+            );
+          background:
+            rgba(
+              255,
+              255,
+              255,
+              0.62
+            );
           padding: 12px;
         }
 
@@ -1244,7 +2037,14 @@ export default function Page() {
           border-radius: 999px;
           margin-top: 5px;
           background: #d6a13a;
-          box-shadow: 0 0 14px rgba(255, 200, 90, 0.72);
+          box-shadow:
+            0 0 14px
+            rgba(
+              255,
+              200,
+              90,
+              0.72
+            );
           flex: 0 0 auto;
         }
 
@@ -1256,7 +2056,13 @@ export default function Page() {
 
         .journey-item small {
           display: block;
-          color: rgba(23, 29, 31, 0.62);
+          color:
+            rgba(
+              23,
+              29,
+              31,
+              0.62
+            );
           font-size: 12px;
           margin-top: 3px;
           line-height: 1.4;
@@ -1267,10 +2073,12 @@ export default function Page() {
             transform: scale(0.62);
             opacity: 0.82;
           }
+
           52% {
             transform: scale(2.05);
             opacity: 0;
           }
+
           100% {
             transform: scale(2.05);
             opacity: 0;
@@ -1283,10 +2091,12 @@ export default function Page() {
             transform: scale(0.88);
             opacity: 0.7;
           }
+
           45% {
             transform: scale(1.22);
             opacity: 0.26;
           }
+
           68% {
             transform: scale(1.05);
             opacity: 0.48;
@@ -1299,14 +2109,17 @@ export default function Page() {
             transform: scaleX(1);
             opacity: 0.34;
           }
+
           18% {
             transform: scaleX(0.68);
             opacity: 0.16;
           }
+
           50% {
             transform: scaleX(0.78);
             opacity: 0.2;
           }
+
           72% {
             transform: scaleX(0.9);
             opacity: 0.27;
@@ -1316,16 +2129,31 @@ export default function Page() {
         @keyframes journeyPinDepth {
           0%,
           100% {
-            transform: translateY(0) rotate(-1deg) scale(1);
+            transform:
+              translateY(0)
+              rotate(-1deg)
+              scale(1);
           }
+
           18% {
-            transform: translateY(-3px) rotate(1.5deg) scale(1.04);
+            transform:
+              translateY(-3px)
+              rotate(1.5deg)
+              scale(1.04);
           }
+
           50% {
-            transform: translateY(-2px) rotate(-1.2deg) scale(1.02);
+            transform:
+              translateY(-2px)
+              rotate(-1.2deg)
+              scale(1.02);
           }
+
           72% {
-            transform: translateY(-1px) rotate(0.8deg) scale(1.01);
+            transform:
+              translateY(-1px)
+              rotate(0.8deg)
+              scale(1.01);
           }
         }
 
@@ -1338,42 +2166,97 @@ export default function Page() {
         @keyframes journeyMarkerFloat {
           0%,
           100% {
-            transform: translateY(0) scale(1) rotate(0deg);
+            transform:
+              translateY(0)
+              scale(1)
+              rotate(0deg);
           }
+
           10% {
-            transform: translateY(-3px) scale(1.04) rotate(-0.6deg);
+            transform:
+              translateY(-3px)
+              scale(1.04)
+              rotate(-0.6deg);
           }
+
           18% {
-            transform: translateY(-11px) scale(1.14) rotate(0.8deg);
+            transform:
+              translateY(-11px)
+              scale(1.14)
+              rotate(0.8deg);
           }
+
           28% {
-            transform: translateY(-5px) scale(1.04) rotate(-0.4deg);
+            transform:
+              translateY(-5px)
+              scale(1.04)
+              rotate(-0.4deg);
           }
+
           50% {
-            transform: translateY(-8px) scale(1.09) rotate(0.5deg);
+            transform:
+              translateY(-8px)
+              scale(1.09)
+              rotate(0.5deg);
           }
+
           72% {
-            transform: translateY(-3px) scale(1.03) rotate(-0.3deg);
+            transform:
+              translateY(-3px)
+              scale(1.03)
+              rotate(-0.3deg);
           }
         }
 
         @keyframes journeyCountryGlow {
           0%,
           100% {
-            filter: drop-shadow(0 0 7px rgba(255, 200, 90, 0.32));
+            filter:
+              drop-shadow(
+                0 0 7px
+                rgba(
+                  255,
+                  200,
+                  90,
+                  0.32
+                )
+              );
           }
+
           50% {
-            filter: drop-shadow(0 0 15px rgba(255, 200, 90, 0.62));
+            filter:
+              drop-shadow(
+                0 0 15px
+                rgba(
+                  255,
+                  200,
+                  90,
+                  0.62
+                )
+              );
           }
         }
 
         @keyframes journeyMapBreathe {
           0%,
           100% {
-            transform: scale(1) translate3d(0, 0, 0);
+            transform:
+              scale(1)
+              translate3d(
+                0,
+                0,
+                0
+              );
           }
+
           50% {
-            transform: scale(1.025) translate3d(-4px, -3px, 0);
+            transform:
+              scale(1.025)
+              translate3d(
+                -4px,
+                -3px,
+                0
+              );
           }
         }
 
@@ -1382,6 +2265,7 @@ export default function Page() {
           100% {
             transform: translateY(0);
           }
+
           50% {
             transform: translateY(-5px);
           }
@@ -1396,24 +2280,53 @@ export default function Page() {
         @keyframes journeyOrbitOne {
           0%,
           100% {
-            transform: translate3d(0, 0, 0) scale(1);
+            transform:
+              translate3d(
+                0,
+                0,
+                0
+              )
+              scale(1);
           }
+
           50% {
-            transform: translate3d(-14px, 18px, 0) scale(1.08);
+            transform:
+              translate3d(
+                -14px,
+                18px,
+                0
+              )
+              scale(1.08);
           }
         }
 
         @keyframes journeyOrbitTwo {
           0%,
           100% {
-            transform: translate3d(0, 0, 0) scale(1);
+            transform:
+              translate3d(
+                0,
+                0,
+                0
+              )
+              scale(1);
           }
+
           50% {
-            transform: translate3d(18px, -12px, 0) scale(1.08);
+            transform:
+              translate3d(
+                18px,
+                -12px,
+                0
+              )
+              scale(1.08);
           }
         }
 
-        @media (prefers-reduced-motion: reduce) {
+        @media (
+          prefers-reduced-motion:
+            reduce
+        ) {
           .btn,
           .btn::before,
           .btn-arrow,
@@ -1427,8 +2340,12 @@ export default function Page() {
           :global(.journey-marker-aura),
           :global(.journey-marker-pulse),
           :global(.journey-marker-pin) {
-            animation: none !important;
-            transition: none !important;
+            animation:
+              none
+              !important;
+            transition:
+              none
+              !important;
           }
         }
 
