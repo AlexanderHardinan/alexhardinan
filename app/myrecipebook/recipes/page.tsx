@@ -1556,7 +1556,11 @@ export default function RecipesPage() {
           <style>
             @page {
               size: A4;
-              margin: 16mm;
+              margin: 10mm 10mm 12mm;
+            }
+
+            * {
+              box-sizing: border-box;
             }
 
             body {
@@ -1564,74 +1568,96 @@ export default function RecipesPage() {
               color: #171d1f;
               margin: 0;
               padding: 0;
+              font-size: 10.5px;
+              line-height: 1.35;
+              -webkit-print-color-adjust: exact;
+              print-color-adjust: exact;
             }
 
             header {
-              border-bottom: 3px solid #d6a13a;
-              padding-bottom: 14px;
-              margin-bottom: 18px;
+              border-bottom: 2px solid #d6a13a;
+              padding-bottom: 8px;
+              margin-bottom: 10px;
+              break-inside: avoid;
+              page-break-inside: avoid;
             }
 
             .eyebrow {
               color: #9b6a20;
-              font-size: 11px;
+              font-size: 9px;
               font-weight: 800;
-              letter-spacing: 0.16em;
+              letter-spacing: 0.14em;
               text-transform: uppercase;
-              margin: 0 0 6px;
+              margin: 0 0 3px;
             }
 
             h1 {
               margin: 0;
-              font-size: 30px;
+              font-size: 24px;
+              line-height: 1.08;
               letter-spacing: -0.04em;
             }
 
             h2 {
-              margin: 22px 0 10px;
-              font-size: 18px;
+              margin: 12px 0 5px;
+              font-size: 15px;
+              line-height: 1.2;
               border-bottom: 1px solid #ddd;
-              padding-bottom: 6px;
+              padding-bottom: 3px;
+              break-after: avoid;
+              page-break-after: avoid;
             }
 
             .meta {
-              margin-top: 8px;
+              margin-top: 4px;
               color: #555;
-              font-size: 12px;
+              font-size: 10px;
+              line-height: 1.3;
             }
 
             .recipe-image {
-              width: 100%;
-              aspect-ratio: 1200 / 630;
+              display: block;
+              width: 68%;
               height: auto;
+              aspect-ratio: 1200 / 630;
               object-fit: cover;
-              border-radius: 14px;
+              border-radius: 9px;
               border: 1px solid #ddd;
-              margin-bottom: 14px;
+              margin: 0 auto 8px;
+              break-inside: avoid;
+              page-break-inside: avoid;
             }
 
             .recipe-image-placeholder {
               border: 1px dashed #bbb;
-              border-radius: 14px;
-              padding: 24px;
+              border-radius: 9px;
+              padding: 10px;
               color: #777;
               text-align: center;
-              font-size: 12px;
-              margin-bottom: 14px;
+              font-size: 9px;
+              margin-bottom: 8px;
+              break-inside: avoid;
+              page-break-inside: avoid;
             }
 
             .info-grid {
               display: grid;
-              grid-template-columns: repeat(3, 1fr);
-              gap: 8px;
-              margin-top: 10px;
+              grid-template-columns: repeat(4, minmax(0, 1fr));
+              gap: 4px;
+              margin-top: 5px;
+              break-inside: auto;
+              page-break-inside: auto;
             }
 
             .box {
               border: 1px solid #ddd;
               background: #fafafa;
-              padding: 9px;
-              font-size: 11px;
+              padding: 5px 6px;
+              font-size: 9px;
+              line-height: 1.25;
+              min-width: 0;
+              break-inside: avoid;
+              page-break-inside: avoid;
             }
 
             .box span {
@@ -1639,55 +1665,73 @@ export default function RecipesPage() {
               color: #777;
               font-size: 9px;
               text-transform: uppercase;
-              letter-spacing: 0.08em;
-              margin-bottom: 4px;
+              letter-spacing: 0.06em;
+              margin-bottom: 2px;
             }
 
             .box strong {
-              font-size: 12px;
+              display: block;
+              font-size: 10px;
+              line-height: 1.25;
               color: #171d1f;
+              overflow-wrap: anywhere;
             }
 
             table {
               width: 100%;
               border-collapse: collapse;
-              margin-top: 10px;
+              margin-top: 5px;
+              font-size: 10px;
+            }
+
+            thead {
+              display: table-header-group;
+            }
+
+            tr {
+              break-inside: avoid;
+              page-break-inside: avoid;
             }
 
             th {
               background: #f7efe1;
               color: #171d1f;
-              font-size: 10px;
+              font-size: 8px;
               text-transform: uppercase;
-              letter-spacing: 0.08em;
+              letter-spacing: 0.05em;
+              line-height: 1.2;
             }
 
             th,
             td {
               border: 1px solid #ddd;
-              padding: 9px;
+              padding: 4px 5px;
               text-align: left;
               vertical-align: top;
-              font-size: 11px;
+              font-size: 9px;
+              line-height: 1.3;
             }
 
             td strong {
-              font-size: 12px;
+              font-size: 10px;
             }
 
             small {
               color: #666;
-              font-size: 10px;
+              font-size: 9px;
             }
 
             .text-block {
               white-space: pre-wrap;
               border: 1px solid #ddd;
               background: #fafafa;
-              padding: 10px;
-              font-size: 11px;
-              line-height: 1.55;
-              margin-bottom: 8px;
+              padding: 6px 7px;
+              font-size: 10.5px;
+              line-height: 1.38;
+              margin-bottom: 4px;
+              overflow-wrap: anywhere;
+              orphans: 3;
+              widows: 3;
             }
 
             footer {
@@ -1696,12 +1740,13 @@ export default function RecipesPage() {
               right: 0;
               bottom: 0;
               border-top: 1px solid #ddd;
-              padding-top: 8px;
+              padding-top: 4px;
               color: #555;
-              font-size: 10px;
+              font-size: 8px;
+              line-height: 1.2;
               display: flex;
               justify-content: space-between;
-              gap: 12px;
+              gap: 8px;
             }
           </style>
         </head>
