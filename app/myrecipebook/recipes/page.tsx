@@ -2054,6 +2054,639 @@ export default function RecipesPage() {
     printWindow.document.close();
   }
 
+
+  function exportAllRecipesPdf() {
+    if (isStaffViewer) return;
+
+    if (!liveRecipes.length) {
+      alert(
+        'No saved recipes are available to export.',
+      );
+      return;
+    }
+
+    const recipeSections =
+      liveRecipes
+        .map((recipe) => {
+          const liveRecipe =
+            syncRecipeCosts(
+              recipe,
+              rawMaterials,
+            );
+
+    const ingredientRows =
+      liveRecipe.ingredients
+        .map(
+          (item) => `
+          <tr>
+            <td>
+              <strong>${escapeHtml(
+                item.name,
+              )}</strong><br />
+              <small>${escapeHtml(
+                item.code,
+              )}</small>
+            </td>
+            <td>
+              ${escapeHtml(
+                item.category || '—',
+              )}
+            </td>
+            <td>
+              ${item.qtyUsed}
+              ${item.baseUom}
+            </td>
+            <td>
+              ${
+                item.wastePercent || 0
+              }%
+            </td>
+            <td>
+              ${effectiveQty(
+                item.qtyUsed,
+                item.wastePercent,
+              ).toLocaleString(
+                'en-PH',
+                {
+                  maximumFractionDigits: 3,
+                },
+              )}
+              ${item.baseUom}
+            </td>
+          </tr>
+        `,
+        )
+        .join('');
+
+    const imageBlock =
+      liveRecipe.imageDataUrl
+        ? `<img
+            class="recipe-image"
+            src="${liveRecipe.imageDataUrl}"
+            alt="${escapeHtml(
+              liveRecipe.name,
+            )}"
+          />`
+        : `<div class="recipe-image-placeholder">
+            No recipe image uploaded
+          </div>`;
+
+          return `
+            <section class="recipe-document">
+
+          <header>
+            <p class="eyebrow">
+              Recipe Card
+            </p>
+
+            <h1>
+              ${escapeHtml(
+                liveRecipe.name ||
+                  'Unsaved Recipe Draft',
+              )}
+            </h1>
+
+            <div class="meta">
+              Recipe Code:
+              ${escapeHtml(
+                liveRecipe.code,
+              )}
+              · Created By:
+              ${escapeHtml(
+                liveRecipe.createdBy ||
+                  'Chef Alex',
+              )}
+              · Generated:
+              ${new Date().toLocaleDateString(
+                'en-PH',
+              )}
+            </div>
+          </header>
+
+          ${imageBlock}
+
+          <h2>Recipe Information</h2>
+
+          <div class="info-grid">
+            <div class="box">
+              <span>
+                Course Category
+              </span>
+              <strong>
+                ${escapeHtml(
+                  liveRecipe.courseCategory ||
+                    '—',
+                )}
+              </strong>
+            </div>
+
+            <div class="box">
+              <span>Prep Time</span>
+              <strong>
+                ${escapeHtml(
+                  liveRecipe.prepTime ||
+                    '—',
+                )}
+              </strong>
+            </div>
+
+            <div class="box">
+              <span>Cook Time</span>
+              <strong>
+                ${escapeHtml(
+                  liveRecipe.cookTime ||
+                    '—',
+                )}
+              </strong>
+            </div>
+
+            <div class="box">
+              <span>
+                Batch Yield
+              </span>
+              <strong>
+                ${escapeHtml(
+                  liveRecipe.batchYield ||
+                    '—',
+                )}
+              </strong>
+            </div>
+
+            <div class="box">
+              <span>
+                Portion Yield
+              </span>
+              <strong>
+                ${
+                  liveRecipe.portionYield ||
+                  0
+                }
+              </strong>
+            </div>
+
+            <div class="box">
+              <span>
+                Serving Size
+              </span>
+              <strong>
+                ${escapeHtml(
+                  liveRecipe.servingSize ||
+                    '—',
+                )}
+              </strong>
+            </div>
+
+            <div class="box">
+              <span>Cuisine</span>
+              <strong>
+                ${escapeHtml(
+                  liveRecipe.cuisine ||
+                    '—',
+                )}
+              </strong>
+            </div>
+
+            <div class="box">
+              <span>
+                Shelf Life
+              </span>
+              <strong>
+                ${escapeHtml(
+                  liveRecipe.shelfLife ||
+                    '—',
+                )}
+              </strong>
+            </div>
+
+            <div class="box">
+              <span>Calories</span>
+              <strong>
+                ${escapeHtml(
+                  liveRecipe.calories ||
+                    '—',
+                )}
+              </strong>
+            </div>
+
+            <div class="box">
+              <span>Allergens</span>
+              <strong>
+                ${escapeHtml(
+                  liveRecipe.allergens ||
+                    '—',
+                )}
+              </strong>
+            </div>
+
+            <div class="box">
+              <span>
+                Plate / Glass
+              </span>
+              <strong>
+                ${escapeHtml(
+                  liveRecipe.plateGlass ||
+                    '—',
+                )}
+              </strong>
+            </div>
+
+            <div class="box">
+              <span>Level</span>
+              <strong>
+                ${escapeHtml(
+                  liveRecipe.level ||
+                    '—',
+                )}
+              </strong>
+            </div>
+
+            <div class="box">
+              <span>
+                Created Date
+              </span>
+              <strong>
+                ${escapeHtml(
+                  liveRecipe.createdDate ||
+                    '—',
+                )}
+              </strong>
+            </div>
+
+            <div class="box">
+              <span>Status</span>
+              <strong>
+                ${escapeHtml(
+                  liveRecipe.status,
+                )}
+              </strong>
+            </div>
+
+            <div class="box">
+              <span>
+                Equipment Needed
+              </span>
+              <strong>
+                ${escapeHtml(
+                  liveRecipe.equipmentNeeded ||
+                    '—',
+                )}
+              </strong>
+            </div>
+          </div>
+
+          <h2>Chef Note</h2>
+
+          <div class="text-block">
+            ${escapeHtml(
+              liveRecipe.chefNote || '—',
+            )}
+          </div>
+
+          <h2>Ingredients</h2>
+
+          <table>
+            <thead>
+              <tr>
+                <th>Ingredient</th>
+                <th>Category</th>
+                <th>Qty Used</th>
+                <th>Waste %</th>
+                <th>Total Qty</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              ${
+                ingredientRows ||
+                `<tr>
+                  <td
+                    colspan="5"
+                    style="text-align:center;"
+                  >
+                    No ingredients added.
+                  </td>
+                </tr>`
+              }
+            </tbody>
+          </table>
+
+          <h2>Preparation</h2>
+
+          <div class="text-block">
+            ${escapeHtml(
+              liveRecipe.preparation ||
+                '—',
+            )}
+          </div>
+
+          <h2>
+            Cooking Procedure
+          </h2>
+
+          <div class="text-block">
+            ${escapeHtml(
+              liveRecipe.cookingProcedure ||
+                '—',
+            )}
+          </div>
+
+          <h2>Plating</h2>
+
+          <div class="text-block">
+            ${escapeHtml(
+              liveRecipe.plating || '—',
+            )}
+          </div>
+
+          <h2>Service Notes</h2>
+
+          <div class="text-block">
+            ${escapeHtml(
+              liveRecipe.serviceNotes ||
+                '—',
+            )}
+          </div>
+
+          <footer>
+            <span>
+              Copyright © Chef Alex.
+              Unauthorized duplication or distribution is prohibited.
+            </span>
+
+            <span>Recipe Card</span>
+          </footer>
+            </section>
+          `;
+        })
+        .join('');
+
+    const html = `
+      <!doctype html>
+      <html>
+        <head>
+          <title>All Recipes - Recipe Book</title>
+
+          <style>
+            @page {
+              size: A4;
+              margin: 10mm 10mm 12mm;
+            }
+
+            * {
+              box-sizing: border-box;
+            }
+
+            body {
+              font-family: Arial, Helvetica, sans-serif;
+              color: #171d1f;
+              margin: 0;
+              padding: 0;
+              font-size: 10.5px;
+              line-height: 1.35;
+              -webkit-print-color-adjust: exact;
+              print-color-adjust: exact;
+            }
+
+            header {
+              border-bottom: 2px solid #d6a13a;
+              padding-bottom: 8px;
+              margin-bottom: 10px;
+              break-inside: avoid;
+              page-break-inside: avoid;
+            }
+
+            .eyebrow {
+              color: #9b6a20;
+              font-size: 9px;
+              font-weight: 800;
+              letter-spacing: 0.14em;
+              text-transform: uppercase;
+              margin: 0 0 3px;
+            }
+
+            h1 {
+              margin: 0;
+              font-size: 24px;
+              line-height: 1.08;
+              letter-spacing: -0.04em;
+            }
+
+            h2 {
+              margin: 12px 0 5px;
+              font-size: 15px;
+              line-height: 1.2;
+              border-bottom: 1px solid #ddd;
+              padding-bottom: 3px;
+              break-after: avoid;
+              page-break-after: avoid;
+            }
+
+            .meta {
+              margin-top: 4px;
+              color: #555;
+              font-size: 10px;
+              line-height: 1.3;
+            }
+
+            .recipe-image {
+              display: block;
+              width: 68%;
+              height: auto;
+              aspect-ratio: 1200 / 630;
+              object-fit: cover;
+              border-radius: 9px;
+              border: 1px solid #ddd;
+              margin: 0 auto 8px;
+              break-inside: avoid;
+              page-break-inside: avoid;
+            }
+
+            .recipe-image-placeholder {
+              border: 1px dashed #bbb;
+              border-radius: 9px;
+              padding: 10px;
+              color: #777;
+              text-align: center;
+              font-size: 9px;
+              margin-bottom: 8px;
+              break-inside: avoid;
+              page-break-inside: avoid;
+            }
+
+            .info-grid {
+              display: grid;
+              grid-template-columns: repeat(4, minmax(0, 1fr));
+              gap: 4px;
+              margin-top: 5px;
+              break-inside: auto;
+              page-break-inside: auto;
+            }
+
+            .box {
+              border: 1px solid #ddd;
+              background: #fafafa;
+              padding: 5px 6px;
+              font-size: 9px;
+              line-height: 1.25;
+              min-width: 0;
+              break-inside: avoid;
+              page-break-inside: avoid;
+            }
+
+            .box span {
+              display: block;
+              color: #777;
+              font-size: 9px;
+              text-transform: uppercase;
+              letter-spacing: 0.06em;
+              margin-bottom: 2px;
+            }
+
+            .box strong {
+              display: block;
+              font-size: 10px;
+              line-height: 1.25;
+              color: #171d1f;
+              overflow-wrap: anywhere;
+            }
+
+            table {
+              width: 100%;
+              border-collapse: collapse;
+              margin-top: 5px;
+              font-size: 10px;
+            }
+
+            thead {
+              display: table-header-group;
+            }
+
+            tr {
+              break-inside: avoid;
+              page-break-inside: avoid;
+            }
+
+            th {
+              background: #f7efe1;
+              color: #171d1f;
+              font-size: 8px;
+              text-transform: uppercase;
+              letter-spacing: 0.05em;
+              line-height: 1.2;
+            }
+
+            th,
+            td {
+              border: 1px solid #ddd;
+              padding: 4px 5px;
+              text-align: left;
+              vertical-align: top;
+              font-size: 9px;
+              line-height: 1.3;
+            }
+
+            td strong {
+              font-size: 10px;
+            }
+
+            small {
+              color: #666;
+              font-size: 9px;
+            }
+
+            .text-block {
+              white-space: pre-wrap;
+              border: 1px solid #ddd;
+              background: #fafafa;
+              padding: 6px 7px;
+              font-size: 10.5px;
+              line-height: 1.38;
+              margin-bottom: 4px;
+              overflow-wrap: anywhere;
+              orphans: 3;
+              widows: 3;
+            }
+
+            footer {
+              position: fixed;
+              left: 0;
+              right: 0;
+              bottom: 0;
+              border-top: 1px solid #ddd;
+              padding-top: 4px;
+              color: #555;
+              font-size: 8px;
+              line-height: 1.2;
+              display: flex;
+              justify-content: space-between;
+              gap: 8px;
+            }
+
+
+            .recipe-document {
+              break-before: page;
+              page-break-before: always;
+            }
+
+            .recipe-document:first-child {
+              break-before: auto;
+              page-break-before: auto;
+            }
+
+            .recipe-document footer {
+              position: static;
+              margin-top: 8px;
+            }
+          </style>
+        </head>
+
+        <body>
+          ${recipeSections}
+
+          <script>
+            const recipeImages =
+              Array.from(document.images);
+
+            Promise.all(
+              recipeImages.map(
+                (image) =>
+                  image.complete
+                    ? Promise.resolve()
+                    : new Promise((resolve) => {
+                        image.addEventListener(
+                          'load',
+                          resolve,
+                          { once: true },
+                        );
+
+                        image.addEventListener(
+                          'error',
+                          resolve,
+                          { once: true },
+                        );
+                      }),
+              ),
+            ).then(() => {
+              window.print();
+            });
+          </script>
+        </body>
+      </html>
+    `;
+
+    const printWindow = window.open(
+      '',
+      '_blank',
+      'width=1100,height=900',
+    );
+
+    if (!printWindow) return;
+
+    printWindow.document.open();
+    printWindow.document.write(html);
+    printWindow.document.close();
+  }
+
   function renderRecipeView() {
     if (!viewingRecipe) return null;
 
@@ -2616,6 +3249,22 @@ export default function RecipesPage() {
             }
           >
             Export Current PDF
+          </button>
+
+          <button
+            type="button"
+            className="recipes-link recipes-ui-control recipes-ui-control--export"
+            onClick={(event) =>
+              runAnimatedAction(
+                event,
+                'Download All Recipes',
+                'export',
+                exportAllRecipesPdf,
+                360,
+              )
+            }
+          >
+            Download All Recipes
           </button>
 
           <button
