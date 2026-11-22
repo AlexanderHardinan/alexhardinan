@@ -750,6 +750,57 @@ export default function Page() {
             </section>
 
             <section
+              className="panel fade-up chef-untold-panel"
+              aria-label="CHEF UNTOLD Editorial Magazine"
+            >
+              <div className="panel-head">
+                <h2 className="panel-h2">CHEF UNTOLD</h2>
+                <p className="panel-lead">
+                  An original culinary editorial magazine by Chef Alexander Hardinan.
+                </p>
+              </div>
+
+              <div className="panel-body">
+                <div className="chef-untold-feature">
+                  <div className="chef-untold-cover">
+                    <Image
+                      src="/chef-untold/cover.png"
+                      alt="CHEF UNTOLD Episode 01 magazine cover"
+                      width={993}
+                      height={1404}
+                      sizes="(max-width: 640px) 70vw, 310px"
+                      className="chef-untold-cover-image"
+                    />
+                  </div>
+
+                  <div className="chef-untold-copy">
+                    <p className="chef-untold-kicker">EPISODE 01 · THE HUMAN SIDE OF GASTRONOMY</p>
+                    <h3 className="chef-untold-title">Two Roads. One Passion.</h3>
+                    <p className="chef-untold-description">
+                      Some chefs are given the opportunity to discover the world.
+                      Others must work their way through it. Explore two extraordinary
+                      paths toward culinary greatness in an interactive, illustrated magazine.
+                    </p>
+                    <p className="chef-untold-credit">
+                      Written and Storied by Chef Alexander Hardinan
+                    </p>
+                    <div className="chef-untold-actions">
+                      <a
+                        className="btn btn--primary"
+                        href="/chef-untold"
+                        onClick={(event) => handleRouteClick(event, '/chef-untold')}
+                      >
+                        <span className="btn-label">Read the Magazine</span>
+                        <span className="btn-arrow" aria-hidden="true">→</span>
+                      </a>
+                      <span className="chef-untold-languages">English · Македонски</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section
               className="panel fade-up"
               id="gallery"
               aria-label="Gallery Panel"
@@ -2379,6 +2430,93 @@ export default function Page() {
             height: 40px;
           }
         }
+        /* CHEF UNTOLD magazine feature: isolated from existing layout */
+        .chef-untold-feature {
+          display: grid;
+          grid-template-columns: minmax(210px, 0.48fr) minmax(0, 1fr);
+          gap: clamp(22px, 4vw, 52px);
+          align-items: center;
+          padding: clamp(18px, 3vw, 36px);
+          border: 1px solid rgba(214, 161, 58, 0.22);
+          border-radius: 22px;
+          background: linear-gradient(125deg, #241c1b, #3b2b26 68%, #191718);
+          color: #f7f1e7;
+          overflow: hidden;
+        }
+
+        .chef-untold-cover {
+          width: min(100%, 310px);
+          margin: 0 auto;
+          transform: rotate(-2deg);
+          box-shadow: 12px 18px 35px rgba(0, 0, 0, 0.38);
+          border-radius: 5px;
+          overflow: hidden;
+        }
+
+        :global(.chef-untold-cover-image) {
+          width: 100%;
+          height: auto;
+          display: block;
+        }
+
+        .chef-untold-kicker {
+          margin: 0 0 12px;
+          color: #e7bf8e;
+          font-size: 11px;
+          font-weight: 800;
+          letter-spacing: 0.14em;
+        }
+
+        .chef-untold-title {
+          margin: 0 0 16px;
+          color: #fff9f1;
+          font-family: Georgia, 'Times New Roman', serif;
+          font-size: clamp(28px, 3.4vw, 46px);
+          line-height: 1.08;
+        }
+
+        .chef-untold-description {
+          margin: 0;
+          color: #e6dbd0;
+          font-size: 15px;
+          line-height: 1.75;
+          max-width: 56ch;
+        }
+
+        .chef-untold-credit {
+          margin: 20px 0 0;
+          font-family: Georgia, 'Times New Roman', serif;
+          font-style: italic;
+          font-size: 15px;
+          color: #e7bf8e;
+        }
+
+        .chef-untold-actions {
+          margin-top: 25px;
+          display: flex;
+          flex-wrap: wrap;
+          gap: 14px;
+          align-items: center;
+        }
+
+        .chef-untold-languages {
+          color: #ecdbc7;
+          font-size: 12px;
+        }
+
+        @media (max-width: 680px) {
+          .chef-untold-feature {
+            grid-template-columns: 1fr;
+            text-align: center;
+          }
+          .chef-untold-cover {
+            width: min(70%, 260px);
+          }
+          .chef-untold-actions {
+            justify-content: center;
+          }
+        }
+
       `}</style>
     </main>
   );
