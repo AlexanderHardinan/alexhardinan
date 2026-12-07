@@ -326,158 +326,37 @@ export default function RecipeDashboardPage() {
     [rawMaterials],
   );
 
-  const averagePortionCost = useMemo(() => {
-    if (!recipes.length) return 0;
-
-    return (
-      recipes.reduce(
-        (sum, recipe) => sum + recipePortionCost(recipe),
-        0,
-      ) / recipes.length
-    );
-  }, [recipes]);
-
-  const averageFoodCost = useMemo(() => {
-    const values = recipes
-      .map((recipe) => {
-        const costing = costingRecords.find(
-          (item) => item.recipeId === recipe.id,
-        );
-
-        const portionCost = recipePortionCost(recipe);
-
-        const suggested =
-          portionCost +
-          portionCost * ((costing?.markupPercent ?? 30) / 100);
-
-        const sellingPrice =
-          (costing?.manualSellingPrice ?? 0) > 0
-            ? costing!.manualSellingPrice
-            : suggested;
-
-        return sellingPrice > 0
-          ? (portionCost / sellingPrice) * 100
-          : 0;
-      })
-      .filter(
-        (value) =>
-          Number.isFinite(value) && value > 0,
-      );
-
-    if (!values.length) return 0;
-
-    return (
-      values.reduce(
-        (sum, value) => sum + value,
-        0,
-      ) / values.length
-    );
-  }, [recipes, costingRecords]);
-
-  const averageMargin = useMemo(() => {
-    const values = recipes
-      .map((recipe) => {
-        const costing = costingRecords.find(
-          (item) => item.recipeId === recipe.id,
-        );
-
-        const portionCost = recipePortionCost(recipe);
-
-        const suggested =
-          portionCost +
-          portionCost * ((costing?.markupPercent ?? 30) / 100);
-
-        const sellingPrice =
-          (costing?.manualSellingPrice ?? 0) > 0
-            ? costing!.manualSellingPrice
-            : suggested;
-
-        const profit =
-          sellingPrice - portionCost;
-
-        return sellingPrice > 0
-          ? (profit / sellingPrice) * 100
-          : 0;
-      })
-      .filter(
-        (value) =>
-          Number.isFinite(value) && value > 0,
-      );
-
-    if (!values.length) return 0;
-
-    return (
-      values.reduce(
-        (sum, value) => sum + value,
-        0,
-      ) / values.length
-    );
-  }, [recipes, costingRecords]);
-
-  const mostExpensiveRecipes = useMemo(
-    () =>
-      [...recipes]
-        .sort(
-          (a, b) =>
-            recipeTotalCost(b) -
-            recipeTotalCost(a),
-        )
-        .slice(0, 5),
-    [recipes],
-  );
-
-  const lowMarginRecipes = useMemo(
-    () =>
-      recipes
-        .map((recipe) => {
-          const costing =
-            costingRecords.find(
-              (item) =>
-                item.recipeId ===
-                recipe.id,
-            );
-
-          const portionCost =
-            recipePortionCost(recipe);
-
-          const suggested =
-            portionCost +
-            portionCost *
-              ((costing?.markupPercent ??
-                30) /
-                100);
-
-          const sellingPrice =
-            (costing?.manualSellingPrice ??
-              0) > 0
-              ? costing!
-                  .manualSellingPrice
-              : suggested;
-
-          const profit =
-            sellingPrice -
-            portionCost;
-
-          const margin =
-            sellingPrice > 0
-              ? (profit /
-                  sellingPrice) *
-                100
-              : 0;
-
-          return {
-            recipe,
-            margin,
-          };
-        })
-        .filter(
-          (item) =>
-            item.margin > 0 &&
-            item.margin < 35,
-        )
-        .slice(0, 6),
-    [recipes, costingRecords],
-  );
+  // Use recorded ingredient costs; do not invent yield or selling prices.
+  const costedRecipes = useMemo(() => recipes.filter(recipe => {
+    const yieldQty = Number(recipe.portionYield);
+    return Number.isFinite(yieldQty) && yieldQty > 0 &&
+      Array.isArray(recipe.ingredients) && recipe.ingredients.length > 0 &&
+      recipe.ingredients.every(item => item.lineCost != null && String(item.lineCost).trim() !== '' && Number.isFinite(Number(item.lineCost)) && Number(item.lineCost) >= 0) &&
+      Number.isFinite(recipeTotalCost(recipe)) && recipeTotalCost(recipe) > 0;
+  }), [recipes]);
+  const averagePortionCost = costedRecipes.length
+    ? costedRecipes.reduce((sum, recipe) => sum + recipePortionCost(recipe), 0) / costedRecipes.length
+    : null;
+  const pricedRecipes = useMemo(() => {
+    const saved = new Map(costingRecords.map(record => [record.recipeId, record]));
+    return costedRecipes.flatMap(recipe => {
+      const record = saved.get(recipe.id);
+      if (!record) return [];
+      const cost = recipePortionCost(recipe);
+      const manual = Number(record.manualSellingPrice);
+      const markup = Number(record.markupPercent);
+      const price = Number.isFinite(manual) && manual > 0 ? manual :
+        record.markupPercent != null && String(record.markupPercent).trim() !== '' && Number.isFinite(markup) ? cost * (1 + markup / 100) : 0;
+      if (!Number.isFinite(price) || price <= 0) return [];
+      const foodCost = cost / price * 100;
+      const margin = (price - cost) / price * 100;
+      return Number.isFinite(foodCost) && Number.isFinite(margin) ? [{recipe, foodCost, margin}] : [];
+    });
+  }, [costedRecipes, costingRecords]);
+  const averageFoodCost = pricedRecipes.length ? pricedRecipes.reduce((sum, item) => sum + item.foodCost, 0) / pricedRecipes.length : null;
+  const averageMargin = pricedRecipes.length ? pricedRecipes.reduce((sum, item) => sum + item.margin, 0) / pricedRecipes.length : null;
+  const mostExpensiveRecipes = useMemo(() => [...costedRecipes].sort((a,b) => recipeTotalCost(b) - recipeTotalCost(a)).slice(0,5), [costedRecipes]);
+  const lowMarginRecipes = useMemo(() => pricedRecipes.filter(item => item.margin < 35).sort((a,b) => a.margin - b.margin).slice(0,6), [pricedRecipes]);
 
   const recentRecipes = useMemo(
     () =>
@@ -616,7 +495,7 @@ export default function RecipeDashboardPage() {
     }
 
     if (variant === 'module') {
-      return 'Opening management panel...';
+      return 'Opening module…';
     }
 
     return 'Staying inside the unlocked dashboard.';
@@ -948,117 +827,16 @@ export default function RecipeDashboardPage() {
       </section>
 
       <section className="dash-kpis">
-        <article>
-          <span>
-            Raw Materials
-          </span>
-
-          <strong>
-            {rawMaterials.length}
-          </strong>
-
-          <p>
-            {
-              activeRawMaterials.length
-            }{' '}
-            active
-          </p>
-        </article>
-
-        <article>
-          <span>
-            Total Recipes
-          </span>
-
-          <strong>
-            {recipes.length}
-          </strong>
-
-          <p>
-            {activeRecipes.length}{' '}
-            active
-          </p>
-        </article>
-
-        <article>
-          <span>
-            Total Raw Value
-          </span>
-
-          <strong>
-            {money(totalRawValue)}
-          </strong>
-
-          <p>purchase value</p>
-        </article>
-
-        <article>
-          <span>
-            Total Recipe Value
-          </span>
-
-          <strong>
-            {money(
-              totalRecipeValue,
-            )}
-          </strong>
-
-          <p>ingredient cost</p>
-        </article>
-
-        <article>
-          <span>
-            Average Portion Cost
-          </span>
-
-          <strong>
-            {money(
-              averagePortionCost,
-            )}
-          </strong>
-
-          <p>recipe average</p>
-        </article>
-
-        <article>
-          <span>
-            Average Cost %
-          </span>
-
-          <strong>
-            {percent(
-              averageFoodCost,
-            )}
-          </strong>
-
-          <p>selling analysis</p>
-        </article>
-
-        <article>
-          <span>
-            Average Margin
-          </span>
-
-          <strong>
-            {percent(
-              averageMargin,
-            )}
-          </strong>
-
-          <p>gross margin</p>
-        </article>
-
-        <article>
-          <span>
-            Costing Records
-          </span>
-
-          <strong>
-            {costingRecords.length}
-          </strong>
-
-          <p>saved records</p>
-        </article>
+        <article><span>Raw Materials</span><strong>{rawMaterials.length}</strong><p>{activeRawMaterials.length} active</p></article>
+        <article><span>Total Recipes</span><strong>{recipes.length}</strong><p>{activeRecipes.length} active</p></article>
+        <article><span>Costed Recipes</span><strong>{costedRecipes.length}</strong><p>Valid ingredient cost</p></article>
+        <article><span>Uncosted Recipes</span><strong>{recipes.length - costedRecipes.length}</strong><p>Missing or invalid cost / yield</p></article>
+        <article><span>Total Raw Purchase Value</span><strong>{money(totalRawValue)}</strong><p>One purchase unit per material</p></article>
+        <article><span>Total Recipe Value</span><strong>{money(totalRecipeValue)}</strong><p>Recorded ingredient costs</p></article>
+        <article><span>Average Portion Cost</span><strong>{averagePortionCost === null ? '—' : money(averagePortionCost)}</strong><p>{costedRecipes.length} costed recipes</p></article>
+        <article><span>Average Food Cost %</span><strong>{averageFoodCost === null ? '—' : percent(averageFoodCost)}</strong><p>{pricedRecipes.length} recipes with saved pricing</p></article>
+        <article><span>Average Gross Margin</span><strong>{averageMargin === null ? '—' : percent(averageMargin)}</strong><p>{pricedRecipes.length} recipes with saved pricing</p></article>
+        <article><span>Saved Costing Records</span><strong>{costingRecords.length}</strong><p>{pricedRecipes.length} valid priced recipes</p></article>
       </section>
 
       <section className="mrb-quick-grid" aria-label="Quick access">
@@ -1099,7 +877,7 @@ export default function RecipeDashboardPage() {
             {lowMarginRecipes.length ===
               0 && (
               <p className="dash-empty">
-                No low margin recipes found.
+                No saved pricing below 35% margin.
               </p>
             )}
           </div>
@@ -1132,7 +910,7 @@ export default function RecipeDashboardPage() {
             {mostExpensiveRecipes.length ===
               0 && (
               <p className="dash-empty">
-                No recipes available.
+                No valid costed recipes.
               </p>
             )}
           </div>
@@ -1212,11 +990,7 @@ export default function RecipeDashboardPage() {
                       </td>
 
                       <td>
-                        {money(
-                          recipePortionCost(
-                            recipe,
-                          ),
-                        )}
+                        {costedRecipes.some(item => item.id === recipe.id) ? money(recipePortionCost(recipe)) : '—'}
                       </td>
                     </tr>
                   ),
