@@ -4,9 +4,9 @@ import Link from 'next/link';
 import type { ChangeEvent, CSSProperties, MouseEvent } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { onAuthStateChanged } from 'firebase/auth';
+import { onAuthStateChanged } from '../../../lib/myrecipebook-auth';
 
-import { auth } from '../../../lib/firebase';
+import { auth } from '../../../lib/myrecipebook-auth';
 import {
   MY_RECIPE_BOOK_OWNER_UID,
   deleteRecipe as deleteRecipeRecord,
@@ -501,7 +501,7 @@ export default function RecipesPage() {
                   auth.currentUser?.uid === authenticatedUid
                 ) {
                   alert(
-                    'Unable to load the staff Recipe Library. Please check your connection and Firebase permissions.',
+                    'Unable to load the staff Recipe Library. Please check your connection and database permissions.',
                   );
                 }
               },
@@ -541,7 +541,7 @@ export default function RecipesPage() {
                   auth.currentUser?.uid === authenticatedUid
                 ) {
                   alert(
-                    'Unable to load your Raw Materials from Firebase. Please check your connection and Firebase permissions.',
+                    'Unable to load your Raw Materials from the database. Please check your connection and database permissions.',
                   );
                 }
               },
@@ -577,7 +577,7 @@ export default function RecipesPage() {
                 auth.currentUser?.uid === authenticatedUid
               ) {
                 alert(
-                  'Unable to load your Recipes from Firebase. Please check your connection and Firebase permissions.',
+                  'Unable to load your Recipes from the database. Please check your connection and database permissions.',
                 );
               }
             },

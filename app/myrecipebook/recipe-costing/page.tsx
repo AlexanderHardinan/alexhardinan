@@ -4,9 +4,9 @@ import Link from "next/link";
 import type { CSSProperties, MouseEvent } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { onAuthStateChanged } from "firebase/auth";
+import { onAuthStateChanged } from "../../../lib/myrecipebook-auth";
 
-import { auth } from "../../../lib/firebase";
+import { auth } from "../../../lib/myrecipebook-auth";
 import {
   saveCostingRecord,
   subscribeCostingRecords,
@@ -370,7 +370,7 @@ export default function RecipeCostingPage() {
                       authenticatedUid
                   ) {
                     alert(
-                      "Unable to load your Raw Materials from Firebase. Please check your connection and Firebase permissions.",
+                      "Unable to load your Raw Materials from the database. Please check your connection and database permissions.",
                     );
                   }
                 },
@@ -413,7 +413,7 @@ export default function RecipeCostingPage() {
                       authenticatedUid
                   ) {
                     alert(
-                      "Unable to load your Recipes from Firebase. Please check your connection and Firebase permissions.",
+                      "Unable to load your Recipes from the database. Please check your connection and database permissions.",
                     );
                   }
                 },
@@ -446,7 +446,7 @@ export default function RecipeCostingPage() {
                       authenticatedUid
                   ) {
                     alert(
-                      "Unable to load your Recipe Costing records from Firebase. Please check your connection and Firebase permissions.",
+                      "Unable to load your Recipe Costing records from the database. Please check your connection and database permissions.",
                     );
                   }
                 },

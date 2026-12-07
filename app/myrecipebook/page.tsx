@@ -10,10 +10,10 @@ import {
   onAuthStateChanged,
   signInWithPopup,
   signOut,
-} from 'firebase/auth';
-import type { User } from 'firebase/auth';
+} from '../../lib/myrecipebook-auth';
+import type { User } from '../../lib/myrecipebook-auth';
 
-import { auth } from '../../lib/firebase';
+import { auth } from '../../lib/myrecipebook-auth';
 
 type ActionToastVariant = 'module' | 'action';
 
@@ -298,7 +298,7 @@ export default function MyRecipeBook() {
       } else if (errorCode === 'auth/popup-blocked') {
         setAuthError('Your browser blocked the Google sign-in popup. Please allow popups and try again.');
       } else if (errorCode === 'auth/operation-not-allowed') {
-        setAuthError('Google sign-in is not enabled yet in Firebase Authentication.');
+        setAuthError('Google sign-in is not enabled yet in authentication.');
       } else {
         setAuthError('Unable to sign in with Google. Please try again.');
       }

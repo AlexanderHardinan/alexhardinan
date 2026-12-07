@@ -4,9 +4,9 @@ import Link from 'next/link';
 import type { CSSProperties, MouseEvent } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { onAuthStateChanged } from 'firebase/auth';
+import { onAuthStateChanged } from '../../../lib/myrecipebook-auth';
 
-import { auth } from '../../../lib/firebase';
+import { auth } from '../../../lib/myrecipebook-auth';
 import {
   deleteRawMaterial,
   saveRawMaterial,
@@ -231,7 +231,7 @@ export default function RawMaterialsPage() {
                     authenticatedUid
                 ) {
                   alert(
-                    'Unable to load your Raw Materials from Firebase. Please check your connection and Firebase permissions.',
+                    'Unable to load your Raw Materials from the database. Please check your connection and database permissions.',
                   );
                 }
               },
