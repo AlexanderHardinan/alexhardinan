@@ -1071,13 +1071,9 @@ export default function MyRecipeBook() {
           <h1 className="title">
             {isStaffRecipeViewer
               ? 'Read-Only Recipe Library'
-              : 'My Recipe Book Dashboard'}
+              : 'MyRecipeBook'}
           </h1>
-          <p className="subtitle">
-            {isStaffRecipeViewer
-              ? 'View approved recipe cards in read-only staff mode.'
-              : 'Manage raw materials, build recipe cards, and finalize recipe costing from one dashboard.'}
-          </p>
+          
 
         </div>
       </section>
@@ -1114,13 +1110,9 @@ export default function MyRecipeBook() {
               <h2>
                 {isStaffRecipeViewer
                   ? 'Available Module'
-                  : 'Management Panels'}
+                  : 'Library'}
               </h2>
-              <p>
-                {isStaffRecipeViewer
-                  ? 'Open the read-only Recipe Cards library.'
-                  : 'Choose one panel to manage the complete flow from masterlist to recipe card to recipe costing.'}
-              </p>
+              
             </div>
           </div>
 

@@ -501,6 +501,7 @@ export default function RawMaterialsPage() {
   }
 
   function resetForm() {
+    document.querySelectorAll<HTMLDetailsElement>('[data-mrb-editor="raw"]').forEach(el => { el.open = true; });
     setDraft(emptyMaterial());
     setEditingId(null);
   }
@@ -598,6 +599,7 @@ export default function RawMaterialsPage() {
   ) {
     setDraft(material);
     setEditingId(material.id);
+    document.querySelectorAll<HTMLDetailsElement>('[data-mrb-editor="raw"]').forEach(el => { el.open = true; });
 
     window.scrollTo({
       top: 0,
@@ -1168,7 +1170,7 @@ export default function RawMaterialsPage() {
         </article>
       </section>
 
-      <section className="raw-form-card">
+      <details className="raw-form-card mrb-fold" data-mrb-editor="raw"><summary>Product details</summary>
         <div className="raw-section-head">
           <div>
             <p className="raw-eyebrow">
@@ -1499,7 +1501,7 @@ export default function RawMaterialsPage() {
             Clear
           </button>
         </div>
-      </section>
+      </details>
 
       <section className="raw-table-card">
         <div className="raw-section-head">

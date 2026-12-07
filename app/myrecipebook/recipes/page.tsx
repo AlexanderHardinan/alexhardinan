@@ -1136,6 +1136,7 @@ export default function RecipesPage() {
   }
 
   function resetForm() {
+    document.querySelectorAll<HTMLDetailsElement>('[data-mrb-editor="recipes"]').forEach(el => { el.open = true; });
     setDraft(emptyRecipe());
     setEditingId(null);
     setMaterialSearch('');
@@ -1375,6 +1376,7 @@ export default function RecipesPage() {
     );
 
     setEditingId(recipe.id);
+    document.querySelectorAll<HTMLDetailsElement>('[data-mrb-editor="recipes"]').forEach(el => { el.open = true; });
     setImageStatus('');
 
     window.scrollTo({
@@ -3320,7 +3322,7 @@ export default function RecipesPage() {
         </article>
       </section>
 
-      <section className="recipes-form-card">
+      <details className="recipes-form-card mrb-fold" data-mrb-editor="recipes"><summary>Recipe details</summary>
         <div className="recipes-section-head">
           <div>
             <p className="recipes-eyebrow">
@@ -3706,9 +3708,9 @@ export default function RecipesPage() {
             />
           </label>
         </div>
-      </section>
+      </details>
 
-      <section className="recipes-form-card">
+      <details className="recipes-form-card mrb-fold" data-mrb-editor="recipes"><summary>Ingredients</summary>
         <div className="recipes-section-head">
           <div>
             <p className="recipes-eyebrow">
@@ -3908,9 +3910,9 @@ export default function RecipesPage() {
             </tbody>
           </table>
         </div>
-      </section>
+      </details>
 
-      <section className="recipes-form-card">
+      <details className="recipes-form-card mrb-fold" data-mrb-editor="recipes"><summary>Procedure</summary>
         <div className="recipes-section-head">
           <div>
             <p className="recipes-eyebrow">
@@ -4026,7 +4028,7 @@ export default function RecipesPage() {
             Clear
           </button>
         </div>
-      </section>
+      </details>
         </>
       )}
 
