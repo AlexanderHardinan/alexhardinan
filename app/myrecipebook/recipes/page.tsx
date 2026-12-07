@@ -612,8 +612,6 @@ export default function RecipesPage() {
             alert(
               'Unable to prepare your existing Recipe Book data for this account. Your browser data has not been deleted or changed.',
             );
-
-            router.replace('/myrecipebook');
           }
         }
       })();
@@ -3176,7 +3174,7 @@ export default function RecipesPage() {
     !materialsLoaded ||
     !recipesLoaded
   ) {
-    return null;
+    return <div className="mrb-loading" role="status"><span />Loading workspace… <button type="button" onClick={() => window.location.reload()}>Retry</button></div>;
   }
 
   return (
@@ -3195,11 +3193,7 @@ export default function RecipesPage() {
               : 'Recipe Cards'}
           </h1>
 
-          <p>
-            {isStaffViewer
-              ? 'Read-only recipe access for kitchen staff. Open a saved recipe to view its approved culinary information.'
-              : 'Recipe documentation with masterlist-linked ingredients, waste allowance, image upload, and PDF export.'}
-          </p>
+          
         </div>
 
         {!isStaffViewer && (
@@ -4036,7 +4030,7 @@ export default function RecipesPage() {
         </>
       )}
 
-      <section className="recipes-table-card">
+      <section className="recipes-table-card mrb-library">
         <div className="recipes-section-head">
           <div>
             <p className="recipes-eyebrow">
@@ -4081,7 +4075,7 @@ export default function RecipesPage() {
 
         {isRecipeDatabaseOpen && (
           <>
-            <div className="recipes-table-wrap">
+            <div className="recipes-table-wrap mrb-card-table">
               <table>
                 <thead>
                   <tr>
@@ -4100,6 +4094,7 @@ export default function RecipesPage() {
                     (recipe) => (
                       <tr key={recipe.id}>
                         <td>
+                          <button type="button" className="mrb-cover" onClick={() => viewRecipe(recipe)} aria-label={`View ${recipe.name}`}>{recipe.imageDataUrl ? <img src={recipe.imageDataUrl} alt="" loading="lazy" /> : <span>Recipe</span>}</button>
                           <strong>
                             {recipe.name}
                           </strong>

@@ -465,10 +465,6 @@ export default function RecipeCostingPage() {
               alert(
                 "Unable to prepare your existing Recipe Book data for this account. Your browser data has not been deleted or changed.",
               );
-
-              router.replace(
-                "/myrecipebook",
-              );
             }
           }
         })();
@@ -1238,7 +1234,7 @@ export default function RecipeCostingPage() {
     !recipesLoaded ||
     !costingLoaded
   ) {
-    return null;
+    return <div className="mrb-loading" role="status"><span />Loading workspace… <button type="button" onClick={() => window.location.reload()}>Retry</button></div>;
   }
 
   return (
@@ -1251,12 +1247,7 @@ export default function RecipeCostingPage() {
 
           <h1>Recipe Costing</h1>
 
-          <p>
-            Recipe cost, portion cost,
-            markup, selling price, food
-            cost percentage, and profit
-            analysis.
-          </p>
+          
         </div>
 
         <div className="costing-hero-actions">

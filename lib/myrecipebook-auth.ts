@@ -6,27 +6,55 @@ export { GoogleAuthProvider };
 export type User = { uid: string; email: string | null; displayName: string | null };
 let current: User | null = null;
 export const auth = { get currentUser(): User | null { return useSupabaseRecipeBook ? current : firebaseAuth.currentUser; } };
-export function onAuthStateChanged(_auth: typeof auth, callback: (user: User | null) => void) {
-  if (!useSupabaseRecipeBook) return firebaseListen(firebaseAuth, callback);
-  let active = true, version = 0;
-  const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-    const seq = ++version;
-    if (!session) { current = null; callback(null); return; }
-    // Defer database requests outside the auth callback lock.
-    setTimeout(async () => {
-      if (!active || seq !== version) return;
-      const u = session.user;
+type Listener = (user: User | null) => void;
+const listeners = new Set<Listener>();
+let started = false, ready = false, generation = 0;
+let verifiedId: string | null = null;
+function publish(user: User | null) {
+  if (ready && current?.uid === user?.uid && current?.email === user?.email) return;
+  current = user; ready = true;
+  listeners.forEach(fn => fn(user));
+}
+function start() {
+  if (started) return;
+  started = true;
+  supabase.auth.onAuthStateChange((event, session) => {
+    if (!session) {
+      if (event === 'SIGNED_OUT' || event === 'INITIAL_SESSION') {
+        ++generation; verifiedId = null; publish(null);
+      }
+      return;
+    }
+    const u = session.user;
+    if (verifiedId === u.id && current?.uid === u.id) return;
+    const seq = ++generation;
+    if (current && current.uid !== u.id) { current = null; ready = false; }
+    const verify = async (attempt = 0) => {
+      if (seq !== generation) return;
       try {
         const result = u.id === SUPABASE_OWNER_UID
           ? await supabase.from('profiles').select('user_id').eq('user_id', u.id).maybeSingle()
           : await supabase.from('staff_access').select('staff_id').eq('owner_id', SUPABASE_OWNER_UID).eq('staff_id', u.id).maybeSingle();
-        if (!active || seq !== version) return;
-        current = !result.error && result.data ? { uid: u.id, email: u.email ?? null, displayName: u.user_metadata?.full_name ?? null } : null;
-        callback(current);
-      } catch { if (active && seq === version) { current = null; callback(null); } }
-    }, 0);
+        if (seq !== generation) return;
+        if (result.error) throw result.error;
+        if (!result.data) { verifiedId = null; publish(null); return; }
+        verifiedId = u.id;
+        publish({uid:u.id,email:u.email ?? null,displayName:u.user_metadata?.full_name ?? null});
+      } catch {
+        if (seq !== generation) return;
+        // A network or database error is not a sign-out.
+        window.setTimeout(() => void verify(attempt + 1), Math.min(1000 * 2 ** Math.min(attempt, 4), 15000));
+      }
+    };
+    window.setTimeout(() => void verify(), 0);
   });
-  return () => { active = false; subscription.unsubscribe(); };
+}
+export function onAuthStateChanged(_auth: typeof auth, callback: Listener) {
+  if (!useSupabaseRecipeBook) return firebaseListen(firebaseAuth, callback);
+  listeners.add(callback);
+  if (ready) callback(current);
+  start();
+  return () => { listeners.delete(callback); };
 }
 export async function signInWithPopup(_auth: typeof auth, provider: GoogleAuthProvider) {
   if (!useSupabaseRecipeBook) { await firebasePopup(firebaseAuth, provider); return; }

@@ -249,7 +249,6 @@ export default function RawMaterialsPage() {
             alert(
               'Unable to prepare your existing Recipe Book data for this account. Your browser data has not been deleted or changed.',
             );
-            router.replace('/myrecipebook');
           }
         }
       })();
@@ -1055,7 +1054,7 @@ export default function RawMaterialsPage() {
   }
 
   if (!authReady || !userId) {
-    return null;
+    return <div className="mrb-loading" role="status"><span />Loading workspace… <button type="button" onClick={() => window.location.reload()}>Retry</button></div>;
   }
 
   return (
@@ -1068,10 +1067,7 @@ export default function RawMaterialsPage() {
 
           <h1>Raw Materials</h1>
 
-          <p>
-            Masterlist for product pricing,
-            supplier details, and UOM costing.
-          </p>
+          
         </div>
 
         <div className="raw-hero-actions">

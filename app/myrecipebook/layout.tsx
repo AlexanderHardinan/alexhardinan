@@ -1,14 +1,5 @@
-import BackToMyRecipe from '../../components/BackToMyRecipe';
-
-export default function MyRecipeBookLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
-  return (
-    <>
-      <BackToMyRecipe />
-      {children}
-    </>
-  );
+import MyRecipeWorkspace from '../../components/MyRecipeWorkspace';
+import './workspace.css';
+export default function MyRecipeBookLayout({children}:{children:React.ReactNode}) {
+ return <MyRecipeWorkspace>{children}</MyRecipeWorkspace>;
 }

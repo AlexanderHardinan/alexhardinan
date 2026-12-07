@@ -68,7 +68,8 @@ export default function MyRecipeBook() {
         isStaffRecipeViewerEmail(user?.email);
 
       if (activeUserIdRef.current !== nextUserId) {
-        setAccessGranted(false);
+        setAccessGranted(!!nextUserId && sessionStorage.getItem('mrb-unlocked-user') === nextUserId);
+        if (!nextUserId) sessionStorage.removeItem('mrb-unlocked-user');
         setPassword('');
         setGateStatus('idle');
       }
@@ -342,6 +343,8 @@ export default function MyRecipeBook() {
       setGateStatus('unlocking');
 
       gateTimerRef.current = window.setTimeout(() => {
+        if (activeUserIdRef.current !== authUser.uid) return;
+        sessionStorage.setItem('mrb-unlocked-user', authUser.uid);
         setAccessGranted(true);
       }, 950);
     } else {

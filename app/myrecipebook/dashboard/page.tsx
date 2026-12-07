@@ -257,8 +257,6 @@ export default function RecipeDashboardPage() {
             alert(
               'Unable to prepare your existing Recipe Book data for this account. Your browser data has not been deleted or changed.',
             );
-
-            router.replace('/myrecipebook');
           }
         }
       })();
@@ -800,7 +798,7 @@ export default function RecipeDashboardPage() {
     !recipesLoaded ||
     !costingLoaded
   ) {
-    return null;
+    return <div className="mrb-loading" role="status"><span />Loading workspace… <button type="button" onClick={() => window.location.reload()}>Retry</button></div>;
   }
 
   return (
@@ -813,10 +811,7 @@ export default function RecipeDashboardPage() {
 
           <h1>Dashboard</h1>
 
-          <p>
-            Commercial recipe control center for raw materials, recipe cards,
-            costing, and reports.
-          </p>
+          
         </div>
 
         <div className="dashboard-actions">
