@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { Boxes, BookOpen, Calculator, LayoutDashboard, TrendingDown, ChartNoAxesColumnIncreasing, History, ChevronDown, ArrowUpRight } from 'lucide-react';
 import type { CSSProperties, MouseEvent } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -1060,77 +1061,16 @@ export default function RecipeDashboardPage() {
         </article>
       </section>
 
-      <section className="module-grid">
-        {moduleLinks.map(
-          (item, index) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={`module-card module-card--${item.motion}`}
-              onClick={(event) =>
-                runAnimatedNavigation(
-                  event,
-                  item.href,
-                  item.label,
-                  item.href ===
-                    '/myrecipebook/dashboard'
-                    ? 'dashboard'
-                    : 'module',
-                )
-              }
-            >
-              <span
-                className={`module-live-icon module-live-icon--${item.motion}`}
-                aria-hidden="true"
-              >
-                {item.icon}
-              </span>
-
-              <span className="module-card__index">
-                {String(
-                  index + 1,
-                ).padStart(
-                  2,
-                  '0',
-                )}
-              </span>
-
-              <h2>
-                {item.label}
-              </h2>
-
-              <p>
-                {item.text}
-              </p>
-
-              <span
-                className="module-motion-footer"
-                aria-hidden="true"
-              >
-                <span>
-                  Open
-                </span>
-
-                <strong>
-                  →
-                </strong>
-              </span>
-            </Link>
-          ),
-        )}
+      <section className="mrb-quick-grid" aria-label="Quick access">
+        {moduleLinks.map(item => {
+          const Icon = item.motion === 'gear' ? Boxes : item.motion === 'chef' ? BookOpen : item.motion === 'money' ? Calculator : LayoutDashboard;
+          return <Link key={item.href} href={item.href} className="mrb-quick-link"><span className="mrb-tile-icon"><Icon size={21}/></span><span>{item.label}</span><ArrowUpRight size={15} className="mrb-tile-arrow"/></Link>;
+        })}
       </section>
 
       <section className="dash-board-grid">
-        <article className="dash-panel">
-          <div className="dash-panel-head">
-            <p className="dash-eyebrow">
-              Cost Risk
-            </p>
-
-            <h2>
-              Low Margin Recipes
-            </h2>
-          </div>
+        <details className="dash-panel mrb-dash-fold">
+          <summary><TrendingDown size={19}/><span>Low Margin Recipes</span><ChevronDown size={17} className="mrb-fold-chevron"/></summary>
 
           <div className="dash-list">
             {lowMarginRecipes.map(
@@ -1163,18 +1103,10 @@ export default function RecipeDashboardPage() {
               </p>
             )}
           </div>
-        </article>
+        </details>
 
-        <article className="dash-panel">
-          <div className="dash-panel-head">
-            <p className="dash-eyebrow">
-              Recipe Cost
-            </p>
-
-            <h2>
-              Most Expensive
-            </h2>
-          </div>
+        <details className="dash-panel mrb-dash-fold">
+          <summary><ChartNoAxesColumnIncreasing size={19}/><span>Most Expensive</span><ChevronDown size={17} className="mrb-fold-chevron"/></summary>
 
           <div className="dash-list">
             {mostExpensiveRecipes.map(
@@ -1204,18 +1136,10 @@ export default function RecipeDashboardPage() {
               </p>
             )}
           </div>
-        </article>
+        </details>
 
-        <article className="dash-panel dash-panel--wide">
-          <div className="dash-panel-head">
-            <p className="dash-eyebrow">
-              Recent
-            </p>
-
-            <h2>
-              Recent Recipes
-            </h2>
-          </div>
+        <details className="dash-panel dash-panel--wide mrb-dash-fold">
+          <summary><History size={19}/><span>Recent Recipes</span><ChevronDown size={17} className="mrb-fold-chevron"/></summary>
 
           <div className="dash-table-wrap">
             <table>
@@ -1312,7 +1236,7 @@ export default function RecipeDashboardPage() {
               </tbody>
             </table>
           </div>
-        </article>
+        </details>
       </section>
 
       {renderActionFeedback()}
