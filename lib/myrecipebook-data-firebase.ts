@@ -5,6 +5,7 @@ import {
   doc,
   getDocs,
   onSnapshot,
+  runTransaction,
   setDoc,
   writeBatch,
   type DocumentData,
@@ -18,6 +19,7 @@ import {
 } from 'firebase/storage';
 
 import { db, storage } from './firebase';
+import { FIREBASE_OWNER_UID } from './myrecipebook-mode';
 
 const ROOT_COLLECTION = 'myrecipebook_users';
 const RAW_COLLECTION = 'raw_materials';
@@ -25,8 +27,7 @@ const RECIPE_COLLECTION = 'recipes';
 const STAFF_RECIPE_COLLECTION = 'staff_recipes';
 const COSTING_COLLECTION = 'costing';
 
-export const MY_RECIPE_BOOK_OWNER_UID =
-  'eyAjJmcGFqdWSjpqbdHUGt6ftey1';
+export const MY_RECIPE_BOOK_OWNER_UID = FIREBASE_OWNER_UID;
 
 const FIRESTORE_BATCH_LIMIT = 400;
 const STAFF_RECIPE_SCHEMA_VERSION = 1;
@@ -653,6 +654,7 @@ export async function saveRecipe<
 >(
   uid: string,
   recipe: T,
+  expectedUpdatedAt?: number,
 ) {
   const cleanUid =
     ensureUid(uid);
@@ -687,43 +689,24 @@ export async function saveRecipe<
    * A successful save therefore cannot update
    * one collection without the other.
    */
-  const batch =
-    writeBatch(db);
-
-  batch.set(
-    doc(
-      recipesCollection(
-        cleanUid,
-      ),
-      recipe.id,
-    ),
-
-    {
-      ...cleanRecipe,
-      ownerUid: cleanUid,
-    },
-
-    {
-      merge: false,
-    },
-  );
-
-  batch.set(
-    doc(
-      staffRecipesCollection(
-        cleanUid,
-      ),
-      recipe.id,
-    ),
-
-    staffRecipe,
-
-    {
-      merge: false,
-    },
-  );
-
-  await batch.commit();
+  const ownerRef = doc(recipesCollection(cleanUid), recipe.id);
+  const staffRef = doc(staffRecipesCollection(cleanUid), recipe.id);
+  const ownerRecipe = { ...cleanRecipe, ownerUid: cleanUid };
+  if (expectedUpdatedAt !== undefined) {
+    await runTransaction(db, async (transaction) => {
+      const current = await transaction.get(ownerRef);
+      if (!current.exists() || (Number(current.data().updatedAt) || 0) !== expectedUpdatedAt) {
+        throw new Error('The recipe changed while the command was running. Run the command again.');
+      }
+      transaction.set(ownerRef, ownerRecipe);
+      transaction.set(staffRef, staffRecipe);
+    });
+  } else {
+    const batch = writeBatch(db);
+    batch.set(ownerRef, ownerRecipe);
+    batch.set(staffRef, staffRecipe);
+    await batch.commit();
+  }
 
   return recipeWithStoredImage;
 }
