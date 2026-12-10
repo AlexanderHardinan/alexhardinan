@@ -1,5 +1,5 @@
 import * as legacy from './myrecipebook-data-firebase';
-import { supabase } from './supabase';
+import { getSupabase } from './supabase';
 import { prepareRecipeImage, resolveRecipeImage } from './myrecipebook-storage';
 import { useSupabaseRecipeBook as enabled, SUPABASE_OWNER_UID } from './myrecipebook-mode';
 export const MY_RECIPE_BOOK_OWNER_UID = enabled ? SUPABASE_OWNER_UID : legacy.MY_RECIPE_BOOK_OWNER_UID;
@@ -14,7 +14,7 @@ function subscribe<T>(table: Table, uid: string, onData: (items:T[])=>void, onEr
     try {
       const items: T[] = [];
       for (let offset = 0; ; offset += 200) {
-        const { data, error } = await supabase.from(table).select('id,data').eq('owner_id',uid).order('id').range(offset,offset+199);
+        const { data, error } = await getSupabase().from(table).select('id,data').eq('owner_id',uid).order('id').range(offset,offset+199);
         if (error) throw error;
         if (!active) return;
         items.push(...(data ?? []).map(row => row.data as T));
@@ -25,11 +25,11 @@ function subscribe<T>(table: Table, uid: string, onData: (items:T[])=>void, onEr
     } catch (e) { if (active) onError?.(new Error(e instanceof Error ? e.message : String((e as {message?:string})?.message ?? e))); }
     finally { running = false; if (pending && active) { pending = false; void refresh(); } }
   }
-  const channel = supabase.channel(`mrb-${table}-${uid}-${Math.random()}`).on('postgres_changes', {event:'*',schema:'myrecipebook',table}, () => void refresh()).subscribe(status => { if (status === 'SUBSCRIBED') void refresh(); });
+  const channel = getSupabase().channel(`mrb-${table}-${uid}-${Math.random()}`).on('postgres_changes', {event:'*',schema:'myrecipebook',table}, () => void refresh()).subscribe(status => { if (status === 'SUBSCRIBED') void refresh(); });
   void refresh();
   // Reconcile missed events, including deletes and reconnects.
   const timer = setInterval(() => void refresh(), 30000);
-  return () => { active = false; clearInterval(timer); void supabase.removeChannel(channel); };
+  return () => { active = false; clearInterval(timer); void getSupabase().removeChannel(channel); };
 }
 export function subscribeRawMaterials<T>(uid:string, cb:(items:T[])=>void, err?:ErrorHandler) { return enabled ? subscribe('raw_materials',uid,cb,err) : legacy.subscribeRawMaterials(uid,cb,err); }
 export function subscribeRecipes<T>(uid:string, cb:(items:T[])=>void, err?:ErrorHandler) { return enabled ? subscribe('recipes',uid,cb,err) : legacy.subscribeRecipes(uid,cb,err); }
@@ -37,12 +37,12 @@ export function subscribeStaffRecipes<T>(uid:string, cb:(items:T[])=>void, err?:
 export function subscribeCostingRecords<T>(uid:string, cb:(items:T[])=>void, err?:ErrorHandler) { return enabled ? subscribe('costing',uid,cb,err) : legacy.subscribeCostingRecords(uid,cb,err); }
 async function save(table:Table,uid:string,id:string,value:object) {
   if (!id || !uid) throw new Error('Owner and record ID required');
-  const {error} = await supabase.from(table).upsert({owner_id:uid,id,data:JSON.parse(JSON.stringify({...value,ownerUid:uid}))},{onConflict:'owner_id,id'});
+  const {error} = await getSupabase().from(table).upsert({owner_id:uid,id,data:JSON.parse(JSON.stringify({...value,ownerUid:uid}))},{onConflict:'owner_id,id'});
   if(error) throw new Error(error.message);
 }
 async function remove(table:Table,uid:string,id:string) {
   if (!id) return;
-  const {error} = await supabase.from(table).delete().eq('owner_id',uid).eq('id',id);
+  const {error} = await getSupabase().from(table).delete().eq('owner_id',uid).eq('id',id);
   if(error) throw new Error(error.message);
 }
 export async function saveRawMaterial<T extends {id:string}>(uid:string,value:T) { if(!enabled) return legacy.saveRawMaterial(uid,value); await save('raw_materials',uid,value.id,value); }
@@ -53,7 +53,7 @@ export async function saveRecipe<T extends {id:string;imageDataUrl?:string}>(uid
   if (expectedUpdatedAt === undefined) {
     await save('recipes', uid, value.id, stored);
   } else {
-    const update = supabase.from('recipes')
+    const update = getSupabase().from('recipes')
       .update({ data: { ...stored, ownerUid: uid } })
       .eq('owner_id', uid)
       .eq('id', value.id);
@@ -72,7 +72,7 @@ export async function deleteCostingRecord(uid:string,id:string) { if(!enabled) r
 export async function syncStaffRecipesFromOwner(uid:string) {
   if(!enabled) return legacy.syncStaffRecipesFromOwner(uid);
   // Phase 07A trigger maintains the projection atomically; no client writes.
-  const {count,error} = await supabase.from('recipes').select('id',{count:'exact',head:true}).eq('owner_id',uid);
+  const {count,error} = await getSupabase().from('recipes').select('id',{count:'exact',head:true}).eq('owner_id',uid);
   if(error) throw new Error(error.message);
   return {totalRecipes:count ?? 0,changedRecords:0};
 }

@@ -1,6 +1,6 @@
 import { auth as firebaseAuth } from './firebase';
 import { onAuthStateChanged as firebaseListen, signOut as firebaseSignOut, signInWithPopup as firebasePopup, GoogleAuthProvider } from 'firebase/auth';
-import { supabase } from './supabase';
+import { getSupabase } from './supabase';
 import { useSupabaseRecipeBook, SUPABASE_OWNER_UID } from './myrecipebook-mode';
 export { GoogleAuthProvider };
 export type User = { uid: string; email: string | null; displayName: string | null };
@@ -18,7 +18,7 @@ function publish(user: User | null) {
 function start() {
   if (started) return;
   started = true;
-  supabase.auth.onAuthStateChange((event, session) => {
+  getSupabase().auth.onAuthStateChange((event, session) => {
     if (!session) {
       if (event === 'SIGNED_OUT' || event === 'INITIAL_SESSION') {
         ++generation; verifiedId = null; publish(null);
@@ -33,8 +33,8 @@ function start() {
       if (seq !== generation) return;
       try {
         const result = u.id === SUPABASE_OWNER_UID
-          ? await supabase.from('profiles').select('user_id').eq('user_id', u.id).maybeSingle()
-          : await supabase.from('staff_access').select('staff_id').eq('owner_id', SUPABASE_OWNER_UID).eq('staff_id', u.id).maybeSingle();
+          ? await getSupabase().from('profiles').select('user_id').eq('user_id', u.id).maybeSingle()
+          : await getSupabase().from('staff_access').select('staff_id').eq('owner_id', SUPABASE_OWNER_UID).eq('staff_id', u.id).maybeSingle();
         if (seq !== generation) return;
         if (result.error) throw result.error;
         if (!result.data) { verifiedId = null; publish(null); return; }
@@ -58,17 +58,17 @@ export function onAuthStateChanged(_auth: typeof auth, callback: Listener) {
 }
 export async function signInWithPopup(_auth: typeof auth, provider: GoogleAuthProvider) {
   if (!useSupabaseRecipeBook) { await firebasePopup(firebaseAuth, provider); return; }
-  const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: `${window.location.origin}/myrecipebook`, queryParams: { prompt: 'select_account' } } });
+  const { error } = await getSupabase().auth.signInWithOAuth({ provider: 'google', options: { redirectTo: `${window.location.origin}/myrecipebook`, queryParams: { prompt: 'select_account' } } });
   if (error) throw error;
 }
 export async function signOut(_auth: typeof auth) {
   if (!useSupabaseRecipeBook) { await firebaseSignOut(firebaseAuth); return; }
-  const { error } = await supabase.auth.signOut(); if (error) throw error;
+  const { error } = await getSupabase().auth.signOut(); if (error) throw error;
 }
 
 export async function getRecipeBookAccessToken() {
   if (!useSupabaseRecipeBook) return firebaseAuth.currentUser?.getIdToken();
-  const { data, error } = await supabase.auth.getSession();
+  const { data, error } = await getSupabase().auth.getSession();
   if (error) throw error;
   return data.session?.access_token;
 }
