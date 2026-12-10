@@ -65,3 +65,10 @@ export async function signOut(_auth: typeof auth) {
   if (!useSupabaseRecipeBook) { await firebaseSignOut(firebaseAuth); return; }
   const { error } = await supabase.auth.signOut(); if (error) throw error;
 }
+
+export async function getRecipeBookAccessToken() {
+  if (!useSupabaseRecipeBook) return firebaseAuth.currentUser?.getIdToken();
+  const { data, error } = await supabase.auth.getSession();
+  if (error) throw error;
+  return data.session?.access_token;
+}

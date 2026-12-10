@@ -47,10 +47,24 @@ async function remove(table:Table,uid:string,id:string) {
 }
 export async function saveRawMaterial<T extends {id:string}>(uid:string,value:T) { if(!enabled) return legacy.saveRawMaterial(uid,value); await save('raw_materials',uid,value.id,value); }
 export async function deleteRawMaterial(uid:string,id:string) { if(!enabled) return legacy.deleteRawMaterial(uid,id); await remove('raw_materials',uid,id); }
-export async function saveRecipe<T extends {id:string;imageDataUrl?:string}>(uid:string,value:T):Promise<T> {
-  if(!enabled) return legacy.saveRecipe(uid,value);
+export async function saveRecipe<T extends {id:string;imageDataUrl?:string}>(uid:string,value:T,expectedUpdatedAt?:number):Promise<T> {
+  if(!enabled) return legacy.saveRecipe(uid,value,expectedUpdatedAt);
   const stored = await prepareRecipeImage(uid,value);
-  await save('recipes',uid,value.id,stored); return resolveRecipeImage(stored);
+  if (expectedUpdatedAt === undefined) {
+    await save('recipes', uid, value.id, stored);
+  } else {
+    const update = supabase.from('recipes')
+      .update({ data: { ...stored, ownerUid: uid } })
+      .eq('owner_id', uid)
+      .eq('id', value.id);
+    const { data, error } = await (expectedUpdatedAt === 0
+      ? update.or('data->>updatedAt.is.null,data->>updatedAt.eq.0')
+      : update.eq('data->>updatedAt', String(expectedUpdatedAt)))
+      .select('id').maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!data) throw new Error('The recipe changed while the command was running. Run the command again.');
+  }
+  return resolveRecipeImage(stored);
 }
 export async function deleteRecipe(uid:string,id:string) { if(!enabled) return legacy.deleteRecipe(uid,id); await remove('recipes',uid,id); }
 export async function saveCostingRecord<T extends {recipeId:string}>(uid:string,value:T) { if(!enabled) return legacy.saveCostingRecord(uid,value); await save('costing',uid,value.recipeId,value); }
