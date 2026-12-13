@@ -207,7 +207,7 @@ export default function Page() {
               <div className="panel-hero__content">
                 <div className="panel-hero__text">
                   <p className="panel-kicker">
-                    Executive Chef • Operations Leader • Full-Stack Developer
+                    Multi Brand Executive Chef • Operations Leader • Full-Stack Developer
                   </p>
 
                   <h1 className="panel-title">
