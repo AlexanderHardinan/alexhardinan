@@ -1,4 +1,3 @@
-
 import { createClient } from "@supabase/supabase-js";
 
 const supabaseUrl =
@@ -7,7 +6,7 @@ const supabaseUrl =
 const supabasePublishableKey =
   process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!;
 
-export const supabase = createClient(
+const createRecipeBookClient = () => createClient(
   supabaseUrl,
   supabasePublishableKey,
   {
@@ -21,3 +20,9 @@ export const supabase = createClient(
     },
   }
 );
+
+let client: ReturnType<typeof createRecipeBookClient> | undefined;
+
+export function getSupabase() {
+  return client ??= createRecipeBookClient();
+}

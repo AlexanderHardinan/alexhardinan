@@ -1,12 +1,18 @@
 'use client';
 
 import Link from 'next/link';
-import type { ChangeEvent, CSSProperties, MouseEvent } from 'react';
+import type { ChangeEvent, CSSProperties, FormEvent, MouseEvent } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { onAuthStateChanged } from '../../../lib/myrecipebook-auth';
 
-import { auth } from '../../../lib/myrecipebook-auth';
+import { auth, getRecipeBookAccessToken } from '../../../lib/myrecipebook-auth';
+import {
+  isRecipeFieldBlank,
+  parseRecipeCommand,
+  recipeCompletionFields,
+  recipeCompletionPatch,
+} from '../../../lib/recipe-completion';
 import {
   MY_RECIPE_BOOK_OWNER_UID,
   deleteRecipe as deleteRecipeRecord,
@@ -370,6 +376,9 @@ export default function RecipesPage() {
   const [draft, setDraft] = useState<Recipe>(emptyRecipe());
   const [editingId, setEditingId] = useState<string | null>(null);
   const [recipeSearch, setRecipeSearch] = useState('');
+  const [recipeCommand, setRecipeCommand] = useState('');
+  const [completionBusy, setCompletionBusy] = useState(false);
+  const [completionStatus, setCompletionStatus] = useState('');
   const [isRecipeDatabaseOpen, setIsRecipeDatabaseOpen] =
     useState(true);
 
@@ -1264,6 +1273,84 @@ export default function RecipesPage() {
       alert(
         'Unable to save the Recipe. Please try again.',
       );
+    }
+  }
+
+  async function completeRecipe(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (completionBusy || !recipesLoaded || isStaffViewer || userId !== MY_RECIPE_BOOK_OWNER_UID) return;
+
+    const code = parseRecipeCommand(recipeCommand);
+    if (!code) {
+      setCompletionStatus('Enter COMPLETE RECIPE followed by the recipe code.');
+      return;
+    }
+
+    const matches = recipes.filter((recipe) => recipe.code?.trim().toUpperCase() === code);
+    if (matches.length !== 1) {
+      setCompletionStatus(matches.length ? `Multiple recipes use ${code}.` : `Recipe ${code} was not found.`);
+      return;
+    }
+
+    const [recipe] = matches;
+    if (editingId === recipe.id) {
+      setCompletionStatus('Save or close the open recipe edit before completing it.');
+      return;
+    }
+
+    if (recipeCompletionFields.every((field) => !isRecipeFieldBlank(field, recipe[field]))) {
+      setCompletionStatus(`Recipe ${code} already has all completion fields filled.`);
+      return;
+    }
+
+    setCompletionBusy(true);
+    setCompletionStatus(`Completing ${code}…`);
+    try {
+      const token = await getRecipeBookAccessToken();
+      if (!token) throw new Error('Sign in again to complete a recipe.');
+
+      const source = {
+        code: recipe.code,
+        name: recipe.name,
+        ingredients: recipe.ingredients.map(({ name, qtyUsed, baseUom, wastePercent }) => ({
+          name, qtyUsed, baseUom, wastePercent,
+        })),
+        ...Object.fromEntries(recipeCompletionFields.map((field) => [field, recipe[field]])),
+      };
+      const response = await fetch('/api/myrecipebook/complete', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(source),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Unable to complete the recipe.');
+
+      const patch = recipeCompletionPatch(recipe, result.fields);
+      const filled = Object.keys(patch).length;
+      if (!filled) {
+        setCompletionStatus(`The saved source did not support any additions for ${code}.`);
+        return;
+      }
+
+      if (auth.currentUser?.uid !== userId) throw new Error('Your sign-in changed. Run the command again.');
+      const previousVersion = Number(recipe.updatedAt) || 0;
+      const saved = await saveRecipeRecord(userId, {
+        ...recipe,
+        ...patch,
+        updatedAt: Math.max(Date.now(), previousVersion + 1),
+      }, previousVersion);
+      setRecipes((current) => current.map((item) =>
+        item.id === saved.id && (Number(item.updatedAt) || 0) < saved.updatedAt ? saved : item,
+      ));
+      setViewingRecipe((current) => current?.id === saved.id ? saved : current);
+      const remaining = recipeCompletionFields.filter((field) => isRecipeFieldBlank(field, saved[field])).length;
+      setCompletionStatus(`Saved ${filled} ${filled === 1 ? 'field' : 'fields'} for ${code}.${
+        remaining ? ` ${remaining} still need source details.` : ''
+      }`);
+    } catch (error) {
+      setCompletionStatus(error instanceof Error ? error.message : 'Unable to complete the recipe.');
+    } finally {
+      setCompletionBusy(false);
     }
   }
 
@@ -3281,6 +3368,34 @@ export default function RecipesPage() {
           </div>
         )}
       </section>
+
+      {!isStaffViewer && userId === MY_RECIPE_BOOK_OWNER_UID && (
+        <section className="recipes-table-card">
+          <form onSubmit={completeRecipe}>
+            <label htmlFor="recipe-command">Recipe command</label>
+            <div className="recipes-database-controls">
+              <input
+                id="recipe-command"
+                className="recipes-search"
+                value={recipeCommand}
+                onChange={(event) => setRecipeCommand(event.target.value)}
+                placeholder="COMPLETE RECIPE RC-802962"
+                maxLength={100}
+                disabled={completionBusy}
+                required
+              />
+              <button
+                className="recipes-primary recipes-ui-control"
+                type="submit"
+                disabled={completionBusy || !recipesLoaded}
+              >
+                {completionBusy ? 'Completing…' : 'Run command'}
+              </button>
+            </div>
+            <p role="status">{completionStatus}</p>
+          </form>
+        </section>
+      )}
 
       {!isStaffViewer && (
         <>
