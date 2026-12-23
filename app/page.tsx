@@ -6,56 +6,9 @@ import Bubbles from '../components/Bubbles';
 import ImageCard from '../components/ImageCard';
 import { Swiper, SwiperSlide } from 'swiper/react';
 import { Autoplay, Pagination } from 'swiper/modules';
-import {
-  ComposableMap,
-  Geographies,
-  Geography,
-  Marker,
-  Line,
-  Graticule,
-} from 'react-simple-maps';
+import CinematicUniverse from '../components/CinematicUniverse';
 import 'swiper/css';
 import 'swiper/css/pagination';
-
-const geoUrl = 'https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json';
-
-const journeyCountries = [
-  {
-    name: 'Thailand',
-    coordinates: [100.5018, 13.7563] as [number, number],
-    note: 'Pattaya, Thailand',
-  },
-  {
-    name: 'Saudi Arabia',
-    coordinates: [36.565, 28.3835] as [number, number],
-    note: 'Tabuk, Saudi Arabia',
-  },
-  {
-    name: 'Philippines',
-    coordinates: [122.0, 12.8797] as [number, number],
-    note: 'Philippines',
-  },
-  {
-    name: 'Malaysia',
-    coordinates: [101.6869, 3.139] as [number, number],
-    note: 'Kuala Lumpur, Malaysia',
-  },
-  {
-    name: 'Singapore',
-    coordinates: [103.8198, 1.3521] as [number, number],
-    note: 'Singapore',
-  },
-  {
-    name: 'France',
-    coordinates: [2.2137, 46.2276] as [number, number],
-    note: 'France',
-  },
-  {
-    name: 'Europe',
-    coordinates: [15.2551, 54.526] as [number, number],
-    note: 'Europe',
-  },
-];
 
 type RunnerState = {
   key: number;
@@ -168,7 +121,9 @@ export default function Page() {
   };
 
   return (
-    <main className="dash">
+    <main>
+      <CinematicUniverse />
+      <div className="dash">
       {runner ? (
         <div
           key={runner.key}
@@ -355,62 +310,7 @@ export default function Page() {
               </div>
             </section>
 
-            <section className="holo-journey" aria-label="Global Culinary Journey">
-              <div className="holo-stage" onPointerMove={(event) => {
-                const rect = event.currentTarget.getBoundingClientRect();
-                event.currentTarget.style.setProperty('--rx', `${(0.5 - (event.clientY - rect.top) / rect.height) * 12}deg`);
-                event.currentTarget.style.setProperty('--ry', `${((event.clientX - rect.left) / rect.width - 0.5) * 16}deg`);
-              }} onPointerLeave={(event) => {
-                event.currentTarget.style.setProperty('--rx', '0deg');
-                event.currentTarget.style.setProperty('--ry', '0deg');
-              }}>
-                <div className="holo-plane">
-                  <ComposableMap width={1000} height={560} projection="geoEqualEarth"
-                    projectionConfig={{ scale: 175, center: [0, 0] }} className="holo-map">
-                    <defs>
-                      <pattern id="holoDots" width="5" height="5" patternUnits="userSpaceOnUse">
-                        <circle cx="2" cy="2" r="0.85" fill="#20bde9" opacity="0.75" />
-                      </pattern>
-                      <linearGradient id="holoScan" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0" stopColor="#4deaff" stopOpacity="0" />
-                        <stop offset="0.85" stopColor="#4deaff" stopOpacity="0.18" />
-                        <stop offset="1" stopColor="#4deaff" stopOpacity="0.8" />
-                      </linearGradient>
-                    </defs>
-                    <Graticule stroke="#1687b2" strokeWidth={0.45} opacity={0.23} />
-                    <Geographies geography={geoUrl}>
-                      {({ geographies }) => geographies.map((geo) => (
-                        <Geography key={geo.rsmKey} geography={geo} className="holo-country"
-                          fill="url(#holoDots)" stroke="#149bc9" strokeWidth={0.65}
-                          style={{ default: { outline: 'none' }, hover: { outline: 'none' }, pressed: { outline: 'none' } }} />
-                      ))}
-                    </Geographies>
-                    {journeyCountries.filter((_, i) => i !== 2).map((country, i) => (
-                      <g key={country.name}>
-                        <Line from={journeyCountries[2].coordinates} to={country.coordinates} className="holo-route-base" />
-                        <Line from={journeyCountries[2].coordinates} to={country.coordinates} className="holo-route" style={{ animationDelay: `${-i * 0.7}s` }} />
-                      </g>
-                    ))}
-                    {journeyCountries.map((country, i) => {
-                      const offsets = [[-72,-42],[-38,-42],[66,-20],[-92,20],[62,48],[-66,-28],[34,-52]];
-                      const [x,y] = offsets[i];
-                      return <Marker key={country.name} coordinates={country.coordinates}>
-                        <g className="holo-node">
-                          <title>{country.note}</title>
-                          <circle r="15" className="holo-pulse" style={{ animationDelay: `${-i * 0.38}s` }} />
-                          <circle r="9" fill="none" stroke="#168fbd" strokeWidth="1.2" />
-                          <circle r="4" fill="#e2fcff" stroke="#00a8e2" strokeWidth="2" />
-                          <path d={`M0 0 L${x * 0.55} ${y} H${x}`} fill="none" stroke="#168fbd" strokeWidth="0.9" />
-                          <text x={x + (x > 0 ? 4 : -4)} y={y - 4} textAnchor={x > 0 ? 'start' : 'end'} className="holo-label">{country.name}</text>
-                        </g>
-                      </Marker>;
-                    })}
-                    <rect className="holo-scan" x="40" y="0" width="920" height="65" fill="url(#holoScan)" pointerEvents="none" />
-                  </ComposableMap>
-                  <div className="holo-orbit" aria-hidden="true" />
-                </div>
-              </div>
-            </section>
+
 
             <section
               className="panel fade-up"
@@ -1310,29 +1210,9 @@ export default function Page() {
           }
         }
 
-        .holo-journey { width: 100%; min-width: 0; background: transparent; border: 0; box-shadow: none; }
-        .holo-stage { perspective: 1000px; position: relative; padding: 12px 0 24px; background: transparent; }
-        .holo-plane { position: relative; transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform 350ms ease-out; }
-        :global(.holo-map) { width: 100%; height: auto; display: block; overflow: visible; animation: holoFloat 7s ease-in-out infinite; filter: drop-shadow(0 0 5px rgba(0,170,230,.24)); }
-        :global(.holo-country) { animation: holoLand 5s ease-in-out infinite; }
-        :global(.holo-route-base) { fill: none; stroke: #1586bb; stroke-width: 1.2; opacity: .5; }
-        :global(.holo-route) { fill: none; stroke: #00b8ed; stroke-width: 2.8; stroke-linecap: round; stroke-dasharray: 3 9 24 95; animation: holoFlow 2.5s linear infinite; filter: drop-shadow(0 0 4px #00cfff); }
-        :global(.holo-pulse) { fill: none; stroke: #00b8ed; stroke-width: 1.5; transform-box: fill-box; transform-origin: center; animation: holoPulse 2.4s ease-out infinite; }
-        :global(.holo-label) { fill: #08749a; stroke: #e8fbff; stroke-width: 2.5; paint-order: stroke; font-size: 14px; font-weight: 800; letter-spacing: .3px; }
-        :global(.holo-scan) { animation: holoSweep 5s linear infinite; opacity: .5; }
-        .holo-orbit { position: absolute; bottom: 0; left: 20%; width: 60%; height: 9%; border: 1px dashed rgba(0,150,200,.45); border-radius: 50%; box-shadow: 0 0 12px rgba(0,180,230,.18); pointer-events: none; animation: holoOrbit 4s ease-in-out infinite; }
-        @keyframes holoFloat { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
-        @keyframes holoLand { 0%,100% { opacity: .65; } 50% { opacity: 1; } }
-        @keyframes holoFlow { to { stroke-dashoffset: -131; } }
-        @keyframes holoPulse { 0% { transform: scale(.35); opacity: 1; } 100% { transform: scale(2); opacity: 0; } }
-        @keyframes holoSweep { from { transform: translateY(-65px); } to { transform: translateY(560px); } }
-        @keyframes holoOrbit { 0%,100% { opacity: .4; transform: scale(.95); } 50% { opacity: .9; transform: scale(1.04); } }
-        @media (max-width: 560px) { :global(.holo-label) { font-size: 19px; } .chef-runner { width: 52px; height: 40px; } }
+        @media (max-width: 560px) { .chef-runner { width: 52px; height: 40px; } }
         @media (prefers-reduced-motion: reduce) {
-          .btn, .btn::before, .btn-arrow, .chef-runner, .runner-person, .runner-arm, .runner-leg, .runner-trail,
-          .holo-plane, .holo-orbit, :global(.holo-map), :global(.holo-country), :global(.holo-route), :global(.holo-pulse), :global(.holo-scan) { animation: none !important; transition: none !important; }
-          .holo-plane { transform: none !important; }
-          :global(.holo-scan) { display: none; }
+          .btn, .btn::before, .btn-arrow, .chef-runner, .runner-person, .runner-arm, .runner-leg, .runner-trail { animation: none !important; transition: none !important; }
         }
         /* CHEF UNTOLD magazine feature: isolated from existing layout */
         .chef-untold-feature {
@@ -1422,6 +1302,7 @@ export default function Page() {
         }
 
       `}</style>
+      </div>
     </main>
   );
 }
